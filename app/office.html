@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Progress Review</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="office.css">
+</head>
+<body class="office">
+  <header class="topbar">
+    <div class="brand">Progress Review</div>
+    <div id="who" class="who"></div>
+  </header>
+  <nav class="otabs" id="otabs" hidden>
+    <button data-tab="review" class="active" type="button">Review updates</button>
+    <button data-tab="summary" type="button">Progress summary</button>
+    <button data-tab="export" type="button">Export for P6</button>
+  </nav>
+  <main id="view" class="wide"></main>
+  <dialog id="sheet" class="sheet"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script type="module" src="js/office.js"></script>
+</body>
+</html>

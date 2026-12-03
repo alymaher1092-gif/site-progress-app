@@ -1,0 +1,124 @@
+-- Site Progress app: database setup for Supabase.
+-- Run once in Supabase: Dashboard > SQL Editor > New query > paste > Run.
+
+-- 1. User profiles and roles ------------------------------------------------
+create table if not exists public.profiles (
+  id          uuid primary key references auth.users on delete cascade,
+  full_name   text,
+  role        text not null default 'site' check (role in ('site', 'reviewer', 'admin')),
+  created_at  timestamptz not null default now()
+);
+
+-- Create a profile automatically when a user is added.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, full_name)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1)))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users for each row execute function public.handle_new_user();
+
+create or replace function public.is_reviewer()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role in ('reviewer', 'admin'));
+$$;
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+-- 2. Progress entries recorded on site ------------------------------------
+create table if not exists public.progress_entries (
+  id             uuid primary key,                      -- generated on the phone, makes sync safe to retry
+  activity_id    text not null,                         -- P6 Activity ID
+  element_id     text,                                  -- network element (manhole, pipe run...) or null for the whole activity
+  user_id        uuid not null default auth.uid() references auth.users,
+  actual_start   date,
+  actual_finish  date,
+  pct_complete   numeric(5,1) not null check (pct_complete between 0 and 100),
+  note           text,
+  photo_paths    text[] not null default '{}',
+  lat            double precision,
+  lng            double precision,
+  gps_accuracy_m double precision,
+  recorded_at    timestamptz not null,                  -- when it was entered on site
+  synced_at      timestamptz not null default now(),
+  review_status  text not null default 'pending' check (review_status in ('pending', 'approved', 'rejected')),
+  reviewed_by    uuid references auth.users,
+  reviewed_at    timestamptz,
+  review_note    text,
+  constraint finish_needs_start check (actual_finish is null or actual_start is not null),
+  constraint finish_after_start check (actual_finish is null or actual_finish >= actual_start)
+);
+
+-- for databases created before element tracking:
+alter table public.progress_entries add column if not exists element_id text;
+create index if not exists progress_entries_activity_idx on public.progress_entries (activity_id, element_id, recorded_at desc);
+create index if not exists progress_entries_review_idx on public.progress_entries (review_status, recorded_at desc);
+
+alter table public.profiles enable row level security;
+alter table public.progress_entries enable row level security;
+
+drop policy if exists "profiles readable by team" on public.profiles;
+create policy "profiles readable by team" on public.profiles for select to authenticated using (true);
+
+drop policy if exists "admins manage profiles" on public.profiles;
+create policy "admins manage profiles" on public.profiles for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "team reads progress" on public.progress_entries;
+create policy "team reads progress" on public.progress_entries for select to authenticated using (true);
+
+drop policy if exists "users add own progress" on public.progress_entries;
+create policy "users add own progress" on public.progress_entries for insert to authenticated
+  with check (user_id = auth.uid() and review_status = 'pending');
+
+drop policy if exists "reviewers review progress" on public.progress_entries;
+create policy "reviewers review progress" on public.progress_entries for update to authenticated
+  using (public.is_reviewer()) with check (public.is_reviewer());
+
+-- Latest non-rejected entry per activity (what the phones show as current progress).
+drop view if exists public.latest_progress;
+create view public.latest_progress with (security_invoker = true) as
+  select distinct on (activity_id, coalesce(element_id, ''))
+    e.activity_id, e.element_id, e.actual_start, e.actual_finish, e.pct_complete, e.recorded_at,
+    e.review_status, p.full_name as recorded_by
+  from public.progress_entries e
+  left join public.profiles p on p.id = e.user_id
+  where e.review_status <> 'rejected'
+  order by activity_id, coalesce(element_id, ''), recorded_at desc;
+
+-- 3. Photo storage ---------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('progress-photos', 'progress-photos', false)
+on conflict (id) do nothing;
+
+drop policy if exists "team views photos" on storage.objects;
+create policy "team views photos" on storage.objects for select to authenticated
+  using (bucket_id = 'progress-photos');
+
+drop policy if exists "users upload own photos" on storage.objects;
+create policy "users upload own photos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- 4. Site map calibration (two points measured on site) -------------------
+create table if not exists public.map_calibration (
+  id          bigint generated always as identity primary key,
+  points      jsonb not null,            -- [{grid:[x,y], gps:[lat,lng], acc}, {...}]
+  created_by  uuid not null default auth.uid() references auth.users,
+  created_at  timestamptz not null default now()
+);
+alter table public.map_calibration enable row level security;
+
+drop policy if exists "team reads calibration" on public.map_calibration;
+create policy "team reads calibration" on public.map_calibration for select to authenticated using (true);
+
+drop policy if exists "reviewers calibrate map" on public.map_calibration;
+create policy "reviewers calibrate map" on public.map_calibration for insert to authenticated
+  with check (public.is_reviewer() and created_by = auth.uid());

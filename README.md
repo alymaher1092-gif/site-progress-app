@@ -1,0 +1,66 @@
+# Site Progress app
+
+A web app the site team adds to their phone's home screen (Android and iPhone) to record progress on P6 activities while on site.
+
+## What it does (version 1)
+
+- Lists the 9,459 site activities from the P6 update of 26-Nov-2026, filtered by Area > Building > Trade, with search by activity ID or name.
+- Quick lists: Due now (planned to have started and not finished), In progress, Not started, Completed, Updated by me.
+- For each activity: record **actual start**, **actual finish**, **% complete**, **photos** (camera or gallery) and an optional note.
+- The phone's GPS position is saved with each update (used later for the site map).
+- Works with no signal. Updates and photos are kept on the phone until they are synced.
+- **Sync:** automatic once a day when the app is opened with internet, plus a **Sync now** button. After syncing, everyone sees the team's latest progress.
+- Photos are shrunk to about 200 KB each to stay within the free storage plan.
+- Checks before saving: finish needs a start, finish can't be before start, no future dates, 100% needs a finish date.
+
+## Office review page (`office.html`)
+
+Open `<your app address>/office.html` on a computer. Only users whose role is `reviewer` or `admin` can sign in.
+
+- **Review updates:** filter by status, area, building, trade, person and date. Approve or reject one by one or in bulk. View photos and the GPS position.
+- **Progress summary:** completed, in progress and average % by area. Pick an area to see buildings, and a building to see trades.
+- **Export for P6:** Excel with the newest approved update per activity up to a cut-off date.
+  - `TASK` sheet in P6 import layout: row 1 field names (`task_code`, `wbs_id`, `status_code`, `act_start_date`, `act_end_date`, `complete_pct`), row 2 titles.
+  - `Progress` sheet for checking, with the P6 values before the update.
+  - `All updates` sheet with every site entry.
+  - Test the first import on a copy of the project. Export a few activities from your P6 to Excel once and confirm row 1 field names match your P6 version.
+
+## Folders
+
+| Path | What it is |
+|---|---|
+| `app/` | The web app. Upload this folder to any static web host (GitHub Pages, Netlify, Vercel). |
+| `app/config.js` | The only file to edit: Supabase Project URL and anon key. Empty = demo mode. |
+| `app/data/activities.json` | Activity list generated from the P6 export. Replace it after each P6 update. |
+| `supabase/schema.sql` | Database, security rules and photo storage. Run once in Supabase. |
+
+## Setup (one time)
+
+1. Create a free project at supabase.com.
+2. In Supabase, open **SQL Editor**, paste `supabase/schema.sql` and run it.
+3. In **Authentication > Users**, add each team member with an email and password (about 20 people).
+   In **Authentication > Sign In / Providers**, turn off "Allow new users to sign up" so only people you add can log in.
+4. Make yourself a reviewer: in **Table Editor > profiles**, set your `role` to `admin`.
+5. Put the Project URL and anon public key from **Project Settings > API** into `app/config.js`.
+6. Publish the `app/` folder on a static host with HTTPS (needed for camera, GPS and offline use).
+
+## Installing on phones
+
+- **iPhone (Safari):** open the link, tap Share, then "Add to Home Screen".
+- **Android (Chrome):** open the link, tap the ⋮ menu, then "Install app".
+
+## Known limits
+
+- On iPhone, automatic sync happens when the app is opened, not in the background (an Apple limit for web apps).
+- Signing in the first time needs internet. After that the app opens offline.
+- Uninstalling the app or clearing browser data before syncing deletes unsynced updates. Sync before leaving site.
+
+## Site map (Map tab)
+
+- Shows the site coordination layout (28-11-2026) with 131 structures outlined and coloured by progress: grey not started, orange started, yellow over half, green complete.
+- Tap a structure to see its P6 activities and record progress. 3,713 of the 9,459 site activities are linked to a structure on the map. Network work (raceways, drainage, duct banks, HV, circulating water) is not tied to one spot, so it is found from the Activities tab.
+- **Near me:** uses the phone's GPS (about ±3 to 10 m) and lists the structures around you, closest first.
+- **Calibrate map (once, by a reviewer):** Settings > Calibrate map. Stand on a point you can find exactly on the drawing, tap it on the map, press Measure (hold still 12 seconds). Repeat at a second point at least 50 m away, ideally 100 m or more. The app checks that the distance between the points matches on the drawing and by GPS, then saves it for everyone.
+- The links between drawing blocks and P6 buildings are listed in `map-links.xlsx`. Tell Claude about any wrong link.
+- **Networks (Infra and Raceways manholes & duct banks):** 1,452 elements from the tracking sheets (manholes, duct banks, chambers, catch basins, sumps, pipe runs) linked to 3,998 P6 activities. 1,143 are placed from their labels in the layout, 89 at their group's position (dashed outline, approximate) and 220 have no label in the drawing, so they are reached from their activity. Progress is recorded per element and activity; the P6 activity % is the amount-weighted average of its elements (equal weights where the sheet has no amount). Elements without a site update keep the tracking sheet's progress (data date 19-Nov-2026).
+- When the layout drawing is revised, the map images and links need to be regenerated from the new DXF.

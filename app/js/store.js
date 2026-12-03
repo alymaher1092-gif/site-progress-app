@@ -1,7 +1,7 @@
 // Small IndexedDB wrapper. Everything the user records is kept here first,
 // so the app works with no signal and nothing is lost before sync.
 const DB_NAME = 'site-progress';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 let dbPromise;
 
 function open() {
@@ -11,11 +11,16 @@ function open() {
       req.onupgradeneeded = ev => {
         const db = req.result;
         if (ev.oldVersion >= 1) {
-          // v2: remote progress is keyed per activity and element
-          db.deleteObjectStore('remote');
-          db.createObjectStore('remote', { keyPath: 'key' });
+          if (ev.oldVersion < 2) {
+            // v2: remote progress is keyed per activity and element
+            db.deleteObjectStore('remote');
+            db.createObjectStore('remote', { keyPath: 'key' });
+          }
+          // v3: areas of concern (mine waiting to sync + the team's, downloaded)
+          if (ev.oldVersion < 3) db.createObjectStore('concerns', { keyPath: 'id' });
           return;
         }
+        db.createObjectStore('concerns', { keyPath: 'id' });
         // entries: progress records made on this phone (synced or not)
         const entries = db.createObjectStore('entries', { keyPath: 'id' });
         entries.createIndex('activity_id', 'activity_id');

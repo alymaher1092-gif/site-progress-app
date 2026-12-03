@@ -1,8 +1,10 @@
 // Keeps the app and the activity list available with no signal on site.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = [
   './', 'index.html', 'styles.css', 'config.js', 'manifest.webmanifest',
-  'js/app.js', 'js/store.js', 'js/sync.js', 'js/photos.js', 'js/map.js', 'data/map.json', 'data/network.json', 'data/site.jpg', 'data/block.jpg',
+  'js/app.js', 'js/store.js', 'js/sync.js', 'js/photos.js', 'js/map.js', 'data/layout.json', 'data/network.json',
+  'data/plans/site-infra.svg', 'data/plans/gt-13.svg', 'data/plans/gt-12.svg', 'data/plans/gt-11.svg', 'data/plans/hrsg-13.svg', 'data/plans/hrsg-12.svg',
+  'data/plans/hrsg-11.svg', 'data/plans/steam.svg', 'data/plans/common.svg', 'data/plans/ct-10.svg', 'data/plans/ct-20.svg', 'data/plans/admin.svg', 'data/plans/hv.svg',
   'vendor/supabase.js', 'data/activities.json', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

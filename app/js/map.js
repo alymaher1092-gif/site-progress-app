@@ -58,63 +58,99 @@ export async function getCalibration() { return (await store.get('meta', 'calibr
 export async function setCalibration(c) { await store.put('meta', c, 'calibration'); }
 
 // ---------- Distances ----------
-function distToBox(x, y, bb) {
-  const dx = Math.max(bb[0] - x, 0, x - bb[2]);
-  const dy = Math.max(bb[1] - y, 0, y - bb[3]);
-  return Math.hypot(dx, dy);
-}
 function distToSeg(x, y, [a, b]) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
   const t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0;
   return Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
 }
+function inPoly(x, y, P) {
+  let inside = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+export function distToShape(x, y, P) {
+  if (P.length > 2 && inPoly(x, y, P)) return 0;
+  let d = Infinity;
+  for (let i = 0; i < P.length; i++) d = Math.min(d, distToSeg(x, y, [P[i], P[(i + 1) % P.length]]));
+  return d;
+}
+const shapeArea = P => Math.abs(P.reduce((t, p, i) => { const q = P[(i + 1) % P.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
+
+// Network elements tracked per element that are not drawn as a shape on the layout.
 export function nearbyNet(elements, x, y, radius) {
   return elements.filter(e => e.p || e.l).map(e => ({ e, d: e.l ? distToSeg(x, y, e.l) : Math.hypot(x - e.p[0], y - e.p[1]) }))
     .filter(r => r.d <= radius).sort((p, q) => p.d - q.d);
 }
-export function nearby(elements, x, y, radius) {
-  return elements.map(e => ({ e, d: distToBox(x, y, e.bb), area: (e.bb[2] - e.bb[0]) * (e.bb[3] - e.bb[1]) }))
-    .filter(r => r.d <= radius)
-    .sort((p, q) => p.d - q.d || p.area - q.area);
+// Shapes near a point: one row per building, or per network element when the shape is one.
+export function nearby(buildings, x, y, radius) {
+  const best = new Map();
+  for (const b of buildings) {
+    const [a, c, d, e] = b.bb;
+    if (x < a - radius || x > d + radius || y < c - radius || y > e + radius) continue;
+    for (const s of b.shapes) {
+      const dist = distToShape(x, y, s.pts);
+      if (dist > radius) continue;
+      const key = s.el ? 'el:' + s.el : 'b:' + b.id;
+      const prev = best.get(key);
+      const area = shapeArea(s.pts);
+      if (!prev || dist < prev.d) best.set(key, { b, s, d: dist, area });
+    }
+  }
+  return [...best.values()].sort((p, q) => p.d - q.d || p.area - q.area);
 }
 
 // ---------- Map view (SVG with pan / pinch zoom) ----------
-export function createMapView(container, { bounds, elements, images = [], colorFor, onTapElement, onTapPoint, network = [], colorForNet, onTapNet }) {
+// buildings: [{id, name, bb, shapes:[{pts, label?, el?}]}]; areas: background plans [{href, bounds}].
+export function createMapView(container, { bounds, buildings, areas = [], lines = [], colorFor, colorForShape, onTapShape, onTapPoint, network = [], colorForNet, onTapNet, start }) {
   const [X0, Y0, X1, Y1] = bounds;
-  const W = X1 - X0, H = Y1 - Y0;
+  const W = X1 - X0;
   const sy = y => Y1 - y; // drawing Y goes up, screen Y goes down
   const ns = 'http://www.w3.org/2000/svg';
+  const NETCOL = { chem: '#8e44ad', oily: '#e67e22', storm: '#2f6db5' };
+  const P = pts => pts.map(p => `${(p[0] - X0).toFixed(2)},${(Y1 - p[1]).toFixed(2)}`).join(' ');
   container.innerHTML = '';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('class', 'map-svg');
   svg.innerHTML = `
-    ${images.map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}
-    <g id="els"></g><g id="net"></g><g id="me"></g><g id="pins"></g>`;
+    ${areas.map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}
+    <g id="lines">${lines.map(l => `<polyline points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
+    <g id="els"></g><g id="labels"></g><g id="net"></g><g id="me"></g><g id="pins"></g>`;
   container.appendChild(svg);
-  const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
+  const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gLab = svg.querySelector('#labels'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
 
-  // Zoom to the power block by default.
-  let vb = { x: 4950 - X0, y: sy(10100), w: 260, h: 320 };
+  let vb = start ? { x: start[0] - X0, y: sy(start[3]), w: start[2] - start[0], h: start[3] - start[1] } : { x: 0, y: 0, w: W, h: Y1 - Y0 };
+  let fitTo = start ? { w: vb.w, h: vb.h } : null;
   const apply = () => {
     const r = container.getBoundingClientRect();
     if (!r.width || !r.height) return; // not on screen yet; ResizeObserver calls again
     const aspect = r.width / r.height;
-    if (vb.w / vb.h > aspect) vb.h = vb.w / aspect; else vb.w = vb.h * aspect;
+    if (fitTo) { // show the whole requested box, centred
+      const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
+      vb.w = fitTo.w; vb.h = fitTo.h;
+      if (vb.w / vb.h > aspect) vb.h = vb.w / aspect; else vb.w = vb.h * aspect;
+      vb.x = cx - vb.w / 2; vb.y = cy - vb.h / 2; fitTo = null;
+    } else if (vb.w / vb.h > aspect) vb.h = vb.w / aspect; else vb.w = vb.h * aspect;
     svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
     const px = vb.w / r.width; // metres per screen pixel
     svg.style.setProperty('--px', px);
-    labelsVisible(px);
+    gLab.style.display = px < 0.12 ? '' : 'none';
+    gNet.style.display = px < 0.9 ? '' : 'none';
   };
-  const labelsVisible = px => { gEls.querySelectorAll('text').forEach(t => { t.style.display = px < 0.25 ? '' : 'none'; }); gNet.style.display = px < 0.9 ? '' : 'none'; };
 
   function drawElements() {
-    // big structures first so smaller ones sit on top and can be tapped
-    gEls.innerHTML = [...elements].sort((p, q) => (q.bb[2] - q.bb[0]) * (q.bb[3] - q.bb[1]) - (p.bb[2] - p.bb[0]) * (p.bb[3] - p.bb[1])).map(e => {
-      const [a, b, c, d] = e.bb;
-      const col = colorFor(e);
-      return `<g data-el="${e.id}">
-        <rect x="${a - X0}" y="${sy(d)}" width="${c - a}" height="${d - b}" fill="${col}" fill-opacity=".18" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.5"/>
-        <text x="${(a + c) / 2 - X0}" y="${sy((b + d) / 2)}" font-size="1.2" text-anchor="middle" dominant-baseline="middle" class="map-label">${e.label.replace(/[<&>]/g, '')}</text></g>`;
+    const all = [];
+    buildings.forEach(b => b.shapes.forEach((s, i) => all.push({ b, s, i, area: shapeArea(s.pts) })));
+    all.sort((p, q) => q.area - p.area); // big shapes first so small ones sit on top and can be tapped
+    gEls.innerHTML = all.map(({ b, s, i }) => {
+      const col = s.el && colorForShape ? colorForShape(b, s) : colorFor(b);
+      return `<polygon data-b="${b.id}" data-s="${i}" points="${P(s.pts)}" fill="${col}" fill-opacity=".35" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.2"/>`;
+    }).join('');
+    gLab.innerHTML = buildings.filter(b => !b.shapes.some(s => s.el)).map(b => {
+      const [a, c, d, e] = b.bb;
+      return `<text x="${(a + d) / 2 - X0}" y="${sy((c + e) / 2)}" font-size="1.1" text-anchor="middle" dominant-baseline="middle" class="map-label">${b.name.replace(/[<&>]/g, '')}</text>`;
     }).join('');
   }
   function drawNetwork() {
@@ -126,6 +162,7 @@ export function createMapView(container, { bounds, elements, images = [], colorF
     }).join('');
   }
   drawElements(); drawNetwork();
+  const byId = new Map(buildings.map(b => [b.id, b]));
 
   const toDrawing = (clientX, clientY) => {
     const r = svg.getBoundingClientRect();
@@ -135,25 +172,25 @@ export function createMapView(container, { bounds, elements, images = [], colorF
   };
 
   // Pointer handling: drag to pan, pinch or wheel to zoom, tap to select.
-  const pts = new Map(); let start = null, moved = false, downEl = null, downNet = null;
-  svg.addEventListener('pointerdown', e => { if (pts.size === 0) { downEl = e.target.closest?.('[data-el]'); downNet = e.target.closest?.('[data-ne]'); } svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); start = { vb: { ...vb }, pts: new Map(pts) }; moved = false; });
+  const pts = new Map(); let startP = null, moved = false, downEl = null, downNet = null;
+  svg.addEventListener('pointerdown', e => { if (pts.size === 0) { downEl = e.target.closest?.('[data-b]'); downNet = e.target.closest?.('[data-ne]'); } svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); startP = { vb: { ...vb }, pts: new Map(pts) }; moved = false; });
   svg.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     const r = svg.getBoundingClientRect();
-    if (pts.size === 1 && start.pts.size === 1) {
-      const [sx0, sy0] = [...start.pts.values()][0];
+    if (pts.size === 1 && startP.pts.size === 1) {
+      const [sx0, sy0] = [...startP.pts.values()][0];
       const dx = e.clientX - sx0, dy = e.clientY - sy0;
       if (Math.hypot(dx, dy) > 6) moved = true;
-      vb.x = start.vb.x - dx / r.width * start.vb.w; vb.y = start.vb.y - dy / r.height * start.vb.h; apply();
-    } else if (pts.size === 2 && start.pts.size === 2) {
+      vb.x = startP.vb.x - dx / r.width * startP.vb.w; vb.y = startP.vb.y - dy / r.height * startP.vb.h; apply();
+    } else if (pts.size === 2 && startP.pts.size === 2) {
       moved = true;
-      const [p, q] = [...pts.values()], [p0, q0] = [...start.pts.values()];
+      const [p, q] = [...pts.values()], [p0, q0] = [...startP.pts.values()];
       const d = Math.hypot(p[0] - q[0], p[1] - q[1]), d0 = Math.hypot(p0[0] - q0[0], p0[1] - q0[1]);
       const k = d0 / Math.max(d, 1);
       const cx = ((p0[0] + q0[0]) / 2 - r.left) / r.width, cy = ((p0[1] + q0[1]) / 2 - r.top) / r.height;
-      const w = Math.min(Math.max(start.vb.w * k, 10), W * 1.2), h = start.vb.h * (w / start.vb.w);
-      vb = { x: start.vb.x + cx * (start.vb.w - w), y: start.vb.y + cy * (start.vb.h - h), w, h }; apply();
+      const w = Math.min(Math.max(startP.vb.w * k, 5), W * 1.5), h = startP.vb.h * (w / startP.vb.w);
+      vb = { x: startP.vb.x + cx * (startP.vb.w - w), y: startP.vb.y + cy * (startP.vb.h - h), w, h }; apply();
     }
   });
   const end = e => {
@@ -161,12 +198,11 @@ export function createMapView(container, { bounds, elements, images = [], colorF
     pts.delete(e.pointerId);
     if (!moved && pts.size === 0) {
       const [x, y] = toDrawing(e.clientX, e.clientY);
-      const el = downEl;
       if (onTapPoint && onTapPoint(x, y)) return;
       if (downNet && onTapNet) { onTapNet(network[Number(downNet.dataset.ne)]); return; }
-      if (el) onTapElement(elements.find(z => z.id === el.dataset.el), x, y);
+      if (downEl) { const b = byId.get(downEl.dataset.b); onTapShape(b, b.shapes[Number(downEl.dataset.s)]); }
     }
-    start = { vb: { ...vb }, pts: new Map(pts) };
+    startP = { vb: { ...vb }, pts: new Map(pts) };
   };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', end);
@@ -175,7 +211,7 @@ export function createMapView(container, { bounds, elements, images = [], colorF
     const r = svg.getBoundingClientRect();
     const k = Math.exp(e.deltaY * 0.0015);
     const cx = (e.clientX - r.left) / r.width, cy = (e.clientY - r.top) / r.height;
-    const w = Math.min(Math.max(vb.w * k, 10), W * 1.2), h = vb.h * (w / vb.w);
+    const w = Math.min(Math.max(vb.w * k, 5), W * 1.5), h = vb.h * (w / vb.w);
     vb = { x: vb.x + cx * (vb.w - w), y: vb.y + cy * (vb.h - h), w, h }; apply();
   }, { passive: false });
 
@@ -189,7 +225,9 @@ export function createMapView(container, { bounds, elements, images = [], colorF
         <circle cx="${x - X0}" cy="${sy(y)}" r="${Math.max(vb.w / 90, 0.6)}" class="me-dot"/>`;
     },
     centerOn(x, y, width = 80) { const r = container.getBoundingClientRect(); vb = { x: x - X0 - width / 2, y: sy(y) - (width * r.height / r.width) / 2, w: width, h: width * r.height / r.width }; apply(); },
+    fit(bb) { vb = { x: bb[0] - X0, y: sy(bb[3]), w: bb[2] - bb[0], h: bb[3] - bb[1] }; fitTo = { w: vb.w, h: vb.h }; apply(); },
+    view() { return [vb.x + X0, Y1 - vb.y - vb.h, vb.x + X0 + vb.w, Y1 - vb.y]; },
     pins(list) { gPins.innerHTML = list.map(p => `<circle cx="${p.x - X0}" cy="${sy(p.y)}" r="${Math.max(vb.w / 70, 0.8)}" class="pin"/><text x="${p.x - X0}" y="${sy(p.y) - vb.w / 40}" text-anchor="middle" class="pin-label" font-size="${vb.w / 30}">${p.label}</text>`).join(''); },
-    highlight(id) { gEls.querySelectorAll('[data-el]').forEach(g => g.classList.toggle('hl', g.dataset.el === id)); },
+    highlight(id, si) { gEls.querySelectorAll('[data-b]').forEach(g => g.classList.toggle('hl', g.dataset.b === id && (si == null || g.dataset.s === String(si)))); },
   };
 }

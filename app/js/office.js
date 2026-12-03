@@ -320,7 +320,7 @@ export function exportExcel({ upTo, includePending, onlyChanged }) {
 // ---------- Shell ----------
 function render() {
   document.querySelectorAll('#otabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
-  if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else renderExport();
+  if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else renderExport();
 }
 
 function renderLogin(msg = '') {
@@ -336,6 +336,59 @@ function renderLogin(msg = '') {
     if (error) return renderLogin(error.message);
     start(data.user);
   };
+}
+
+// ---------- Areas of concern ----------
+S.cf = { area: '', status: 'open' };
+async function loadConcerns() {
+  const { data, error } = await supa.from('concerns').select('*').order('created_at', { ascending: false });
+  if (error) throw error;
+  S.concerns = data;
+}
+const cScope = c => c.general ? 'General (all buildings)' : [...(c.areas || []), ...(c.buildings || []).map(b => b.split('|')[1] || b)].join(' · ');
+function shownConcerns() {
+  const f = S.cf;
+  return (S.concerns || []).filter(c => (f.status === 'all' || c.status === f.status) &&
+    (!f.area || (f.area === '__general' ? c.general : c.general || (c.areas || []).includes(f.area))));
+}
+async function renderConcerns() {
+  if (!S.concerns) { $('#view').innerHTML = '<div class="empty">Loading concerns…</div>'; try { await loadConcerns(); } catch (e) { $('#view').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; } }
+  const areas = [...new Set(S.actList.map(a => a.a).filter(Boolean))].sort();
+  const list = shownConcerns();
+  $('#view').innerHTML = `<div class="filters">
+      <label>Area <select id="cfa"><option value="">All areas</option><option value="__general" ${S.cf.area === '__general' ? 'selected' : ''}>General only</option>${areas.map(a => `<option ${a === S.cf.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+      <label>Status <select id="cfs">${[['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => `<option value="${k}" ${S.cf.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <button type="button" id="cRefresh">Refresh</button><button type="button" id="cExport">Export to Excel</button>
+    </div>
+    <div class="hint">${list.length} concern${list.length === 1 ? '' : 's'}. Filtering by an area also shows the general ones.</div>
+    <div class="tablewrap"><table><thead><tr><th>Raised</th><th>By</th><th>Concern</th><th>Affects</th><th>Status</th><th>Photos</th><th></th></tr></thead><tbody>
+      ${list.map(c => `<tr><td>${fmtTime(c.created_at)}</td><td>${esc(S.names.get(c.user_id) || '')}</td>
+        <td><b>${esc(c.title)}</b>${c.details ? `<div class="hint" style="white-space:pre-wrap">${esc(c.details)}</div>` : ''}</td>
+        <td>${esc(cScope(c))}</td>
+        <td>${c.status === 'open' ? 'Open' : `Closed ${fmtDate(c.closed_at?.slice(0, 10))}${c.close_note ? '<div class="hint">' + esc(c.close_note) + '</div>' : ''}`}</td>
+        <td>${c.photo_paths?.length ? `<button type="button" data-cph="${c.id}">${c.photo_paths.length} photo${c.photo_paths.length > 1 ? 's' : ''}</button>` : ''}</td>
+        <td><button type="button" data-ctog="${c.id}">${c.status === 'open' ? 'Close' : 'Reopen'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No concerns.</td></tr>'}
+    </tbody></table></div>`;
+  $('#cfa').onchange = e => { S.cf.area = e.target.value; renderConcerns(); };
+  $('#cfs').onchange = e => { S.cf.status = e.target.value; renderConcerns(); };
+  $('#cRefresh').onclick = async () => { S.concerns = null; renderConcerns(); };
+  $('#cExport').onclick = () => {
+    const rows = shownConcerns().map(c => ({ Raised: fmtTime(c.created_at), By: S.names.get(c.user_id) || '', Concern: c.title, Details: c.details || '',
+      General: c.general ? 'Yes' : '', Areas: (c.areas || []).join(', '), Buildings: (c.buildings || []).map(b => b.split('|')[1] || b).join(', '),
+      Status: c.status, Closed: c.closed_at ? fmtTime(c.closed_at) : '', 'Closing note': c.close_note || '', Photos: (c.photo_paths || []).length }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Concerns');
+    XLSX.writeFile(wb, `Areas of concern ${isoDay(new Date())}.xlsx`);
+  };
+  $('#view').querySelectorAll('[data-cph]').forEach(b => b.onclick = () => { const c = S.concerns.find(x => x.id === b.dataset.cph); showPhotos({ activity_id: c.title, recorded_at: c.created_at, photo_paths: c.photo_paths }); });
+  $('#view').querySelectorAll('[data-ctog]').forEach(b => b.onclick = async () => {
+    const c = S.concerns.find(x => x.id === b.dataset.ctog), closing = c.status === 'open';
+    const note = closing ? prompt('Closing note (optional)', '') : null;
+    if (closing && note === null) return;
+    const upd = { status: closing ? 'closed' : 'open', closed_by: closing ? S.user.id : null, closed_at: closing ? new Date().toISOString() : null, close_note: closing ? (note || null) : null };
+    const { error } = await supa.from('concerns').update(upd).eq('id', c.id);
+    if (error) return toast(error.message);
+    Object.assign(c, upd); renderConcerns(); toast(closing ? 'Concern closed' : 'Concern reopened');
+  });
 }
 
 async function start(user) {

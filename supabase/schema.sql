@@ -128,3 +128,38 @@ create policy "team reads calibration" on public.map_calibration for select to a
 drop policy if exists "reviewers calibrate map" on public.map_calibration;
 create policy "reviewers calibrate map" on public.map_calibration for insert to authenticated
   with check (public.is_reviewer() and created_by = auth.uid());
+
+-- 5. Areas of concern raised on site --------------------------------------
+create table if not exists public.concerns (
+  id           uuid primary key,                       -- generated on the phone
+  title        text not null check (length(title) between 1 and 200),
+  details      text,
+  general      boolean not null default false,         -- true = affects all buildings
+  areas        text[] not null default '{}',           -- affected P6 areas
+  buildings    text[] not null default '{}',           -- optional: affected buildings within those areas
+  photo_paths  text[] not null default '{}',
+  lat          double precision,
+  lng          double precision,
+  status       text not null default 'open' check (status in ('open', 'closed')),
+  user_id      uuid not null default auth.uid() references auth.users,
+  created_at   timestamptz not null,
+  synced_at    timestamptz not null default now(),
+  closed_by    uuid references auth.users,
+  closed_at    timestamptz,
+  close_note   text,
+  constraint concern_has_scope check (general or cardinality(areas) > 0)
+);
+create index if not exists concerns_created_idx on public.concerns (created_at desc);
+alter table public.concerns enable row level security;
+grant select, insert, update on public.concerns to authenticated;
+
+drop policy if exists "team reads concerns" on public.concerns;
+create policy "team reads concerns" on public.concerns for select to authenticated using (true);
+
+drop policy if exists "users add own concerns" on public.concerns;
+create policy "users add own concerns" on public.concerns for insert to authenticated
+  with check (user_id = auth.uid() and status = 'open');
+
+drop policy if exists "owner or reviewer updates concerns" on public.concerns;
+create policy "owner or reviewer updates concerns" on public.concerns for update to authenticated
+  using (user_id = auth.uid() or public.is_reviewer()) with check (user_id = auth.uid() or public.is_reviewer());

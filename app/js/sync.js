@@ -14,7 +14,8 @@ export async function lastSyncAt() {
 }
 
 export async function pendingCount() {
-  return (await store.all('entries')).filter(e => !e.synced).length;
+  return (await store.all('entries')).filter(e => !e.synced).length
+    + (await store.all('concerns')).filter(c => c.dirty).length;
 }
 
 export async function isAutoSyncDue() {
@@ -73,6 +74,43 @@ export function syncNow(onProgress = () => {}) {
       for (let i = 0; i < (entry.photo_count || 0); i++) await store.del('photos', `${entry.id}/${i}`);
       done++;
     }
+
+    // Areas of concern: upload new ones and status changes, then download the team's list.
+    const myConcerns = (await store.all('concerns')).filter(c => c.dirty);
+    for (const c of myConcerns) {
+      onProgress('Uploading concerns');
+      if (c.isNew) {
+        const paths = [];
+        for (let i = 0; i < (c.photo_count || 0); i++) {
+          const path = `${uid}/concerns/${c.id}/${i}.jpg`;
+          const blob = await store.get('photos', `c:${c.id}/${i}`);
+          if (blob) {
+            const { error } = await supa.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+            if (error && !/exists|duplicate/i.test(error.message)) throw new Error(`Photo upload failed: ${error.message}`);
+          }
+          paths.push(path);
+        }
+        const { error } = await supa.from('concerns').upsert({
+          id: c.id, title: c.title, details: c.details || null, general: !!c.general, areas: c.areas || [], buildings: c.buildings || [],
+          photo_paths: paths, lat: c.lat ?? null, lng: c.lng ?? null, user_id: uid, created_at: c.created_at,
+        }, { onConflict: 'id', ignoreDuplicates: true });
+        if (error) throw new Error(`Saving concern failed: ${error.message}`);
+        for (let i = 0; i < (c.photo_count || 0); i++) await store.del('photos', `c:${c.id}/${i}`);
+      }
+      if (c.statusChanged) {
+        const { error } = await supa.from('concerns').update({ status: c.status, closed_by: c.status === 'closed' ? uid : null,
+          closed_at: c.status === 'closed' ? c.closed_at : null, close_note: c.close_note || null }).eq('id', c.id);
+        if (error) throw new Error(`Updating concern failed: ${error.message}`);
+      }
+      await store.put('concerns', { ...c, dirty: false, isNew: false, statusChanged: false });
+    }
+    const { data: team, error: cErr } = await supa.from('concerns').select('*').order('created_at', { ascending: false }).limit(2000);
+    if (cErr) throw new Error(`Download failed: ${cErr.message}`);
+    const stillDirty = new Set((await store.all('concerns')).filter(c => c.dirty).map(c => c.id));
+    await store.putMany('concerns', team.filter(c => !stillDirty.has(c.id)).map(c => ({ ...c, dirty: false })));
+
+    const { data: people } = await supa.from('profiles').select('id, full_name, role');
+    if (people) await store.put('meta', Object.fromEntries(people.map(p => [p.id, { name: p.full_name, role: p.role }])), 'people');
 
     onProgress('Downloading team progress');
     const latest = [];

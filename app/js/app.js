@@ -28,8 +28,9 @@ const state = {
 };
 
 function loadFilters() {
-  try { return { area: '', building: '', trade: '', q: '', chip: 'due', ...JSON.parse(localStorage.getItem('filters') || '{}') }; }
-  catch { return { area: '', building: '', trade: '', q: '', chip: 'due' }; }
+  const base = { area: '', building: '', trade: '', net: '', grp: '', el: '', q: '', chip: 'due' };
+  try { return { ...base, ...JSON.parse(localStorage.getItem('filters') || '{}') }; }
+  catch { return base; }
 }
 function saveFilters() { try { localStorage.setItem('filters', JSON.stringify(state.f)); } catch { /* private mode */ } }
 
@@ -123,21 +124,55 @@ async function maybeAutoSync() {
 // ---------- Views ----------
 function uniq(list, key) { return [...new Set(list.map(x => x[key]).filter(Boolean))].sort(); }
 
+// Network filters (Infra, Raceways...): network type > group > element.
+function netType(el) {
+  if (/^Valve Chambers/i.test(el.g)) return 'Valve chambers';
+  if (/^Raceways/i.test(el.net)) return 'Manholes & duct banks';
+  return el.net.replace(/ - (GT|HRSG)-\d+$/i, '').replace(/ (network|networks)$/i, '');
+}
+function groupLabel(g) {
+  const m = /^Part\s*0?(\d+)\s*-?\s*[A-Za-z]+\s*-?\s*\(+\s*(.*?)\s*\)?$/.exec(g);
+  return m ? `Group ${m[1]} · ${m[2].replace(/\s*,\s*/g, ', ')}` : g.replace(/^Group 0(\d)/, 'Group $1');
+}
+const natural = (x, y) => x.localeCompare(y, undefined, { numeric: true });
+function netScope(acts) {
+  const seen = new Map();
+  for (const a of acts) for (const el of state.net.byAct.get(a.id) || []) seen.set(el.k, el);
+  return [...seen.values()];
+}
+function netFilterSets() {
+  const { area, building, trade, net, grp } = state.f;
+  if (!building) return null;
+  const acts = state.activities.filter(a => (!area || a.a === area) && a.b === building && (!trade || a.t === trade));
+  const els = netScope(acts);
+  if (!els.length) return null;
+  const types = [...new Set(els.map(netType))].sort(natural);
+  const inType = net ? els.filter(e => netType(e) === net) : els;
+  const groups = [...new Set(inType.map(e => e.g))].sort((x, y) => (/^Group/.test(groupLabel(y)) - /^Group/.test(groupLabel(x))) || natural(groupLabel(x), groupLabel(y)));
+  const inGroup = grp ? inType.filter(e => e.g === grp) : null;
+  return { types, groups, inType, inGroup };
+}
+
 function filtered() {
-  const { area, building, trade, q, chip } = state.f;
+  const { area, building, trade, q, chip, net, grp, el: elKeyF } = state.f;
   const today = todayISO();
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const nf = (net || grp || elKeyF) && building ? netFilterSets() : null;
+  const el = elKeyF ? state.net.byKey.get(elKeyF) : null;
+  const allowed = el ? new Set(el.a.map(x => x[0])) : nf ? new Set((nf.inGroup || nf.inType).flatMap(e => e.a.map(x => x[0]))) : null;
   return state.activities.filter(a => {
     if (area && a.a !== area) return false;
     if (building && a.b !== building) return false;
     if (trade && a.t !== trade) return false;
+    if (allowed && !allowed.has(a.id)) return false;
     if (words.length) {
       const hay = (a.id + ' ' + a.n + ' ' + a.w).toLowerCase();
       if (!words.every(w => hay.includes(w))) return false;
     }
     if (chip !== 'all' && !words.length) { // a search looks across every status
-      const c = current(a);
+      const c = el ? elState(el, a.id) : current(a);
       if (chip === 'due' && !(c.status !== 'C' && a.ps && a.ps <= today)) return false;
+      if (chip === 'rem' && c.status === 'C') return false;
       if (chip === 'A' && c.status !== 'A') return false;
       if (chip === 'N' && c.status !== 'N') return false;
       if (chip === 'C' && c.status !== 'C') return false;
@@ -151,9 +186,9 @@ function options(values, selected, label) {
   return `<option value="">${label}</option>` + values.map(v => `<option ${v === selected ? 'selected' : ''}>${esc(v)}</option>`).join('');
 }
 
-function activityCard(a) {
-  const c = current(a);
-  return `<button class="card" type="button" data-open="${esc(a.id)}">
+function activityCard(a, el = null) {
+  const c = el ? elState(el, a.id) : current(a);
+  return `<button class="card" type="button" ${el ? `data-elact="${esc(el.k)}" data-act="${esc(a.id)}"` : `data-open="${esc(a.id)}"`}>
     <div class="id">${esc(a.id)}</div>
     <div class="name">${esc(a.n)}</div>
     <div class="meta">
@@ -171,7 +206,15 @@ function renderActivities() {
   const inArea = f.area ? state.activities.filter(a => a.a === f.area) : state.activities;
   const inBuilding = f.building ? inArea.filter(a => a.b === f.building) : inArea;
   const list = filtered();
-  const chips = [['due', 'Due now'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['mine', 'Updated by me'], ['all', 'All']];
+  const chips = [['due', 'Due now'], ['rem', 'Remaining'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['mine', 'Updated by me'], ['all', 'All']];
+  const nf = netFilterSets();
+  const isRw = nf && nf.types.length === 1 && nf.types[0] === 'Manholes & duct banks';
+  const el = f.el ? state.net.byKey.get(f.el) : null;
+  const netHtml = !nf ? '' : `<div class="row">
+      ${nf.types.length > 1 ? `<select id="fNet"><option value="">All network types</option>${nf.types.map(t => `<option ${t === f.net ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      <select id="fGrp"><option value="">All groups</option>${nf.groups.map(g => `<option value="${esc(g)}" ${g === f.grp ? 'selected' : ''}>${esc(groupLabel(g))}</option>`).join('')}</select>
+    </div>
+    ${nf.inGroup ? `<select id="fEl"><option value="">${isRw ? 'All manholes & duct banks' : 'All elements in this group'}</option>${[...nf.inGroup].sort((x, y) => natural(x.n, y.n)).map(e => `<option value="${esc(e.k)}" ${e.k === f.el ? 'selected' : ''}>${esc(e.n)}${isRw ? '' : ' · ' + esc(e.t)}</option>`).join('')}</select>` : ''}`;
   $('#view').innerHTML = `
     <div class="filters">
       <input type="search" id="q" placeholder="Search activity ID or name" value="${esc(f.q)}" autocomplete="off">
@@ -180,16 +223,22 @@ function renderActivities() {
         <select id="fBuilding">${options(uniq(inArea, 'b'), f.building, 'All buildings')}</select>
         <select id="fTrade">${options(uniq(inBuilding, 't'), f.trade, 'All trades')}</select>
       </div>
+      ${netHtml}
       <div class="chips">${chips.map(([k, l]) => `<button type="button" data-chip="${k}" class="${f.chip === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     </div>
     <div class="count">${list.length.toLocaleString()} activit${list.length === 1 ? 'y' : 'ies'}${f.chip === 'due' && !f.q.trim() ? ' planned to have started by today and not finished' : ''}</div>
-    <div class="list">${list.slice(0, state.limit).map(activityCard).join('') || '<div class="empty">No activities match these filters.</div>'}</div>
+    ${el ? `<div class="hint" style="margin:0 2px 8px">Updates here are for <b>${esc(el.n)}</b> only. The P6 activity % is worked out from all its elements.</div>` : ''}
+    <div class="list">${list.slice(0, state.limit).map(a => activityCard(a, el)).join('') || '<div class="empty">No activities match these filters.</div>'}</div>
     ${list.length > state.limit ? `<button class="btn more" id="more" type="button">Show more (${(list.length - state.limit).toLocaleString()} left)</button>` : ''}`;
 
   const set = (k, v, reset = []) => { f[k] = v; reset.forEach(r => f[r] = ''); state.limit = PAGE; saveFilters(); render(); };
-  $('#fArea').onchange = e => set('area', e.target.value, ['building', 'trade']);
-  $('#fBuilding').onchange = e => set('building', e.target.value, ['trade']);
-  $('#fTrade').onchange = e => set('trade', e.target.value);
+  $('#fArea').onchange = e => set('area', e.target.value, ['building', 'trade', 'net', 'grp', 'el']);
+  $('#fBuilding').onchange = e => set('building', e.target.value, ['trade', 'net', 'grp', 'el']);
+  $('#fTrade').onchange = e => set('trade', e.target.value, ['net', 'grp', 'el']);
+  $('#fNet')?.addEventListener('change', e => set('net', e.target.value, ['grp', 'el']));
+  $('#fGrp')?.addEventListener('change', e => set('grp', e.target.value, ['el']));
+  $('#fEl')?.addEventListener('change', e => set('el', e.target.value));
+  bindElCards($('#view'));
   let tmr; $('#q').oninput = e => { clearTimeout(tmr); tmr = setTimeout(() => { f.q = e.target.value; state.limit = PAGE; saveFilters(); render(); $('#q').focus(); const v = $('#q').value; $('#q').setSelectionRange(v.length, v.length); }, 250); };
   $('#view').querySelectorAll('[data-chip]').forEach(b => b.onclick = () => set('chip', b.dataset.chip));
   $('#more')?.addEventListener('click', () => { state.limit += PAGE; render(); });
@@ -287,11 +336,156 @@ function render() {
   $('#tabs').hidden = false;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
   document.body.classList.toggle('map-mode', state.tab === 'map');
-  if (state.tab !== 'map') state.mapView = null;
+  if (state.tab !== 'map') state.mapView = null; else if (state.mapView && !state.mapView0) state.mapView0 = state.mapView.view();
   if (state.tab === 'activities') renderActivities();
   else if (state.tab === 'map') renderMap();
   else if (state.tab === 'updates') renderUpdates();
+  else if (state.tab === 'concerns') renderConcerns();
   else renderSettings();
+}
+
+// ---------- Areas of concern ----------
+// Anyone can raise a concern, tagged with the areas (and optionally buildings) it affects,
+// or as General for all buildings. The person who raised it, or a reviewer, can close it.
+async function concernCtx() {
+  const [list, people] = await Promise.all([store.all('concerns'), store.get('meta', 'people')]);
+  const me = state.user?.id ? people?.[state.user.id] : null;
+  return { list: list.sort((x, y) => y.created_at.localeCompare(x.created_at)), people: people || {}, canReview: ['reviewer', 'admin'].includes(me?.role) };
+}
+const scopeText = c => c.general ? 'General (all buildings)' : [...(c.areas || []), ...(c.buildings || []).map(b => b.split('|')[1] || b)].join(' · ');
+
+async function renderConcerns() {
+  const { list, people } = await concernCtx();
+  if (state.tab !== 'concerns') return;
+  const cf = state.cf || (state.cf = { area: '', status: 'open' });
+  const areas = uniq(state.activities, 'a');
+  const shown = list.filter(c => (cf.status === 'all' || c.status === cf.status) &&
+    (!cf.area || (cf.area === '__general' ? c.general : c.general || (c.areas || []).includes(cf.area))));
+  $('#view').innerHTML = `
+    <div class="filters">
+      <button class="btn primary block" id="newConcern" type="button">＋ New concern</button>
+      <select id="cArea"><option value="">All areas</option><option value="__general" ${cf.area === '__general' ? 'selected' : ''}>General (all buildings) only</option>${areas.map(a => `<option ${a === cf.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+      <div class="chips">${[['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => `<button type="button" data-cs="${k}" class="${cf.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    </div>
+    <div class="count">${shown.length} concern${shown.length === 1 ? '' : 's'}${cf.area && cf.area !== '__general' ? ' affecting ' + esc(cf.area) + ' (including general ones)' : ''}</div>
+    <div class="list">${shown.map(c => `<button class="card" type="button" data-cid="${esc(c.id)}">
+      <div class="id">${fmtTime(c.created_at)} · ${esc(people[c.user_id]?.name || (c.isNew ? 'me' : 'team'))}</div>
+      <div class="name">${esc(c.title)}</div>
+      <div class="meta"><span class="tag ${c.status === 'open' ? 'A' : 'C'}">${c.status === 'open' ? 'Open' : 'Closed'}</span><span>${esc(scopeText(c))}</span>
+        ${(c.photo_count || c.photo_paths?.length) ? `<span>${c.photo_count || c.photo_paths.length} photo(s)</span>` : ''}${c.dirty ? '<span class="tag local">Not synced</span>' : ''}</div>
+    </button>`).join('') || '<div class="empty">No concerns here yet. They appear after you add one or sync.</div>'}</div>`;
+  $('#newConcern').onclick = () => openConcernForm();
+  $('#cArea').onchange = e => { cf.area = e.target.value; renderConcerns(); };
+  $('#view').querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { cf.status = b.dataset.cs; renderConcerns(); });
+  $('#view').querySelectorAll('[data-cid]').forEach(b => b.onclick = () => openConcern(list.find(c => c.id === b.dataset.cid)));
+}
+
+function openConcernForm() {
+  const sheet = $('#sheet');
+  const areas = uniq(state.activities, 'a');
+  const sel = { general: false, areas: new Set(), buildings: new Set() };
+  const photos = [];
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>New area of concern</h2><div class="hint">Saved on this phone, shared with the team at the next sync.</div></div>
+      <button class="close" type="button" aria-label="Close">×</button></div>
+    <form class="body" id="cForm" novalidate>
+      <label class="field">Concern<input id="cTitle" maxlength="200" placeholder="e.g. Clash between duct bank and foundation"></label>
+      <label class="field">Details <span class="hint">optional</span><textarea id="cDetails" placeholder="What is the problem, what is needed, who should act"></textarea></label>
+      <div class="field" style="display:grid;gap:6px"><b style="font-size:14px">Affected area</b>
+        <div class="chips wrap"><button type="button" id="cGeneral">General (all buildings)</button>${areas.map(a => `<button type="button" data-ca="${esc(a)}">${esc(a)}</button>`).join('')}</div>
+        <div id="cBuildings"></div>
+      </div>
+      <div class="field" style="display:grid;gap:6px"><b style="font-size:14px">Photos</b>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="photo-add">
+          <label class="btn">📷 Take photo<input type="file" id="cam" accept="image/*" capture="environment"></label>
+          <label class="btn">🖼 From gallery<input type="file" id="gal" accept="image/*" multiple></label>
+        </div>
+      </div>
+      <div class="err" id="formErr"></div>
+      <button class="btn primary block" type="submit" id="saveBtn">Save concern</button>
+    </form>`;
+  const drawScope = () => {
+    $('#cGeneral', sheet).classList.toggle('on', sel.general);
+    sheet.querySelectorAll('[data-ca]').forEach(b => { b.classList.toggle('on', sel.areas.has(b.dataset.ca)); b.disabled = sel.general; });
+    const groups = sel.general ? [] : [...sel.areas].map(a => [a, uniq(state.activities.filter(x => x.a === a), 'b')]);
+    $('#cBuildings', sheet).innerHTML = groups.map(([a, bs]) => `<details class="bpick"><summary>${esc(a)}: ${[...sel.buildings].filter(k => k.startsWith(a + '|')).length || 'all'} building(s) <span class="hint">(optional, tap to narrow)</span></summary>
+      ${bs.map(b => `<label><input type="checkbox" data-cb="${esc(a + '|' + b)}" ${sel.buildings.has(a + '|' + b) ? 'checked' : ''}> ${esc(b)}</label>`).join('')}</details>`).join('');
+    sheet.querySelectorAll('[data-cb]').forEach(c => c.onchange = () => { c.checked ? sel.buildings.add(c.dataset.cb) : sel.buildings.delete(c.dataset.cb); const open = c.closest('details'); drawScope(); [...sheet.querySelectorAll('details.bpick')].find(d => d.querySelector('summary').textContent.startsWith(open.querySelector('summary').textContent.split(':')[0]))?.setAttribute('open', ''); });
+  };
+  $('#cGeneral', sheet).onclick = () => { sel.general = !sel.general; drawScope(); };
+  sheet.querySelectorAll('[data-ca]').forEach(b => b.onclick = () => {
+    const a = b.dataset.ca;
+    if (sel.areas.has(a)) { sel.areas.delete(a); [...sel.buildings].filter(k => k.startsWith(a + '|')).forEach(k => sel.buildings.delete(k)); } else sel.areas.add(a);
+    drawScope();
+  });
+  const drawThumbs = () => {
+    $('#thumbs', sheet).innerHTML = photos.map((p, i) => `<figure><img src="${p.url}" alt=""><button type="button" data-rm="${i}" aria-label="Remove">×</button></figure>`).join('');
+    sheet.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { URL.revokeObjectURL(photos[b.dataset.rm].url); photos.splice(Number(b.dataset.rm), 1); drawThumbs(); });
+  };
+  const addFiles = async files => { for (const file of files) { try { const blob = await compressPhoto(file); photos.push({ blob, url: URL.createObjectURL(blob) }); } catch { toast('Could not read that photo'); } } drawThumbs(); };
+  $('#cam', sheet).onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+  $('#gal', sheet).onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+  const close = () => { photos.forEach(p => URL.revokeObjectURL(p.url)); sheet.close(); };
+  $('.close', sheet).onclick = close;
+  $('#cForm', sheet).onsubmit = async e => {
+    e.preventDefault();
+    const title = $('#cTitle', sheet).value.trim();
+    const problem = !title ? 'Describe the concern in a few words.' : !sel.general && !sel.areas.size ? 'Pick the affected area, or General (all buildings).' : '';
+    if (problem) { $('#formErr', sheet).textContent = problem; return; }
+    $('#saveBtn', sheet).disabled = true; $('#saveBtn', sheet).textContent = 'Saving…';
+    const pos = await getPosition();
+    const c = {
+      id: uuid(), title, details: $('#cDetails', sheet).value.trim(), general: sel.general,
+      areas: sel.general ? [] : [...sel.areas], buildings: sel.general ? [] : [...sel.buildings],
+      photo_count: photos.length, photo_paths: [], lat: pos?.lat ?? null, lng: pos?.lng ?? null,
+      status: 'open', user_id: state.user?.id || null, created_at: new Date().toISOString(), dirty: true, isNew: true,
+    };
+    for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i].blob, `c:${c.id}/${i}`);
+    await store.put('concerns', c);
+    close(); refreshSyncButton(); state.tab = 'concerns'; render();
+    toast('Concern saved. It will be shared at the next sync.');
+  };
+  drawScope();
+  sheet.showModal();
+}
+
+async function openConcern(c) {
+  const { people, canReview } = await concernCtx();
+  const mine = c.user_id && c.user_id === state.user?.id;
+  const canClose = mine || canReview || c.isNew;
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(c.title)}</h2>
+      <div class="hint">Raised ${fmtTime(c.created_at)} by ${esc(people[c.user_id]?.name || (c.isNew ? 'me' : 'team'))}</div></div>
+      <button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body">
+      <dl class="facts"><dt>Status</dt><dd><span class="tag ${c.status === 'open' ? 'A' : 'C'}">${c.status === 'open' ? 'Open' : 'Closed'}</span>${c.dirty ? ' <span class="tag local">Not synced</span>' : ''}</dd>
+        <dt>Affects</dt><dd>${esc(scopeText(c))}</dd>
+        ${c.closed_at ? `<dt>Closed</dt><dd>${fmtTime(c.closed_at)}${c.closed_by && people[c.closed_by] ? ' by ' + esc(people[c.closed_by].name) : ''}${c.close_note ? ' · ' + esc(c.close_note) : ''}</dd>` : ''}</dl>
+      ${c.details ? `<p style="white-space:pre-wrap;margin:0">${esc(c.details)}</p>` : ''}
+      <div class="thumbs" id="cPhotos"></div>
+      ${canClose ? (c.status === 'open'
+        ? `<label class="field">Closing note <span class="hint">optional</span><input id="cNote" placeholder="e.g. resolved by RFI-112"></label><button class="btn primary block" id="cToggle" type="button">Mark as closed</button>`
+        : '<button class="btn block" id="cToggle" type="button">Reopen</button>') : ''}
+    </div>`;
+  $('.close', sheet).onclick = () => sheet.close();
+  // photos: local ones before sync, otherwise from the server when online
+  const host = $('#cPhotos', sheet);
+  if (c.isNew) for (let i = 0; i < (c.photo_count || 0); i++) { const b = await store.get('photos', `c:${c.id}/${i}`); if (b) host.insertAdjacentHTML('beforeend', `<figure><img src="${URL.createObjectURL(b)}" alt=""></figure>`); }
+  else if (c.photo_paths?.length && isConfigured && navigator.onLine) {
+    const { data } = await supa.storage.from('progress-photos').createSignedUrls(c.photo_paths, 3600);
+    (data || []).forEach(d => d.signedUrl && host.insertAdjacentHTML('beforeend', `<a href="${d.signedUrl}" target="_blank" rel="noopener"><figure><img src="${d.signedUrl}" alt=""></figure></a>`));
+  } else if (c.photo_paths?.length) host.insertAdjacentHTML('beforeend', '<div class="hint">Photos show when you are online.</div>');
+  $('#cToggle', sheet)?.addEventListener('click', async () => {
+    const closing = c.status === 'open';
+    const upd = { ...c, status: closing ? 'closed' : 'open', closed_at: closing ? new Date().toISOString() : null, closed_by: closing ? state.user?.id || null : null,
+      close_note: closing ? ($('#cNote', sheet)?.value.trim() || null) : null, dirty: true, statusChanged: !c.isNew || c.statusChanged };
+    if (c.isNew) upd.statusChanged = false; // a new concern is uploaded with its final status below
+    if (c.isNew && closing) { upd.statusChanged = true; }
+    await store.put('concerns', upd);
+    sheet.close(); refreshSyncButton(); render();
+    toast(closing ? 'Marked as closed. It updates for everyone at the next sync.' : 'Reopened.');
+  });
+  sheet.showModal();
 }
 
 // ---------- Activity sheet: record progress ----------
@@ -428,7 +622,7 @@ function elCard(el, actId) {
 }
 function bindElCards(sheet) {
   sheet.querySelectorAll('[data-elact]').forEach(b => b.onclick = async () => {
-    state._entries = await store.all('entries'); sheet.close(); openActivity(b.dataset.act, b.dataset.elact);
+    state._entries = await store.all('entries'); keepMapView(); sheet.close?.(); openActivity(b.dataset.act, b.dataset.elact);
   });
 }
 function openActivityElements(a) {
@@ -446,12 +640,12 @@ function openActivityElements(a) {
 }
 function openNetElement(el) {
   const sheet = $('#sheet');
-  const acts = el.a.map(x => state.byId.get(x[0])).filter(Boolean);
-  const done = acts.filter(a => elState(el, a.id).status === 'C').length;
+  const all = el.a.map(x => state.byId.get(x[0])).filter(Boolean);
+  const acts = all.filter(a => elState(el, a.id).status !== 'C');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(el.n)}</h2>
-      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.ax ? ' · position approximate' : ''}. ${done} of ${acts.length} activities complete.</div></div>
+      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.ax ? ' · position approximate' : ''}. ${acts.length} remaining of ${all.length} activities.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body"><div class="list">${acts.map(a => {
+    <div class="body"><div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
       return `<button class="card" type="button" data-elact="${esc(el.k)}" data-act="${esc(a.id)}">
         <div class="id">${esc(a.id)}</div><div class="name">${esc(a.n.split('#')[0])}</div>
@@ -474,30 +668,32 @@ function colorForPct(p) {
 }
 
 // ---------- Site map ----------
+// Layout from the Mourjan dashboard: area plans plus every building / foundation outline,
+// each linked to its P6 activities. Network shapes (manholes, duct banks, pipes, drain
+// points) are linked to their tracked element.
 const PROGRESS_COLORS = [[0, '#9aa5b1', 'Not started'], [1, '#f0a640', 'Started'], [50, '#e0c341', 'Over half'], [100, '#2e9e5b', 'Complete']];
-function elementProgress(e) {
-  const list = e.ids.map(id => state.byId.get(id)).filter(Boolean);
+function buildingProgress(b) {
+  const list = b.ids.map(id => state.byId.get(id)).filter(Boolean);
   if (!list.length) return null;
   return list.reduce((s, a) => s + Math.min(100, current(a).pct), 0) / list.length;
 }
-function colorFor(e) {
-  const p = elementProgress(e);
-  if (p == null) return '#7b8794';
-  if (p >= 99.9) return PROGRESS_COLORS[3][1];
-  if (p >= 50) return PROGRESS_COLORS[2][1];
-  if (p > 0) return PROGRESS_COLORS[1][1];
-  return PROGRESS_COLORS[0][1];
-}
+const colorFor = b => colorForPct(buildingProgress(b));
+const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? colorForPct(netElProgress(el)) : colorFor(b); };
 
 async function loadMapData() {
-  if (!state.map) state.map = await (await fetch('data/map.json')).json();
-  return state.map;
+  if (!state.layout) {
+    state.layout = await (await fetch('data/layout.json')).json();
+    state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
+  }
+  return state.layout;
 }
 
 async function renderMap() {
-  const map = await loadMapData();
+  const L = await loadMapData();
   if (state.tab !== 'map') return;
+  const area = L.areas.find(x => x.name === state.mapArea);
   $('#view').innerHTML = `<div class="map-wrap" id="mapWrap">
+    <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
     <div class="map-legend">${PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
@@ -506,29 +702,41 @@ async function renderMap() {
   const top = document.querySelector('.topbar').getBoundingClientRect().height + ($('#banner').hidden ? 0 : $('#banner').getBoundingClientRect().height);
   $('#mapWrap').style.setProperty('--top', top + 'px');
   state.mapView = createMapView($('#mapHost'), {
-    bounds: map.bounds, elements: map.elements, images: map.images, colorFor,
-    network: state.net.elements.filter(e => e.p || e.l), colorForNet: el => colorForPct(netElProgress(el)),
+    bounds: [L.bounds[0], Math.min(L.bounds[1], ...L.areas.map(x => x.bounds[1])), L.bounds[2], Math.max(L.bounds[3], ...L.areas.map(x => x.bounds[3]))],
+    buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape,
+    start: state.mapView0 || (area ? area.bounds : L.bounds),
+    network: state.net.elements.filter(e => (e.p || e.l) && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
     onTapNet: el => openNetElement(el),
-    onTapElement: e => { state.mapView.highlight(e.id); openElement(e); },
+    onTapShape: (b, s) => { state.mapView.highlight(b.id, s.el ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(b); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
   });
+  state.mapView0 = null;
   window.__mapView = state.mapView; // handy for testing
+  $('#mapAreas').querySelectorAll('[data-area]').forEach(btn => btn.onclick = () => {
+    state.mapArea = btn.dataset.area;
+    $('#mapAreas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+    const ar = L.areas.find(x => x.name === btn.dataset.area);
+    state.mapView.fit(ar ? ar.bounds : L.bounds);
+  });
   $('#nearMe').onclick = nearMe;
   if (state.calib) drawCalibBanner();
 }
 
-function openElement(e) {
-  const acts = e.ids.map(id => state.byId.get(id)).filter(Boolean);
-  const p = elementProgress(e);
+// Tapping a building lists the work still to do there (in progress or not started).
+function openBuilding(b) {
+  const acts = b.ids.map(id => state.byId.get(id)).filter(Boolean);
+  const left = acts.filter(a => current(a).status !== 'C').sort((x, y) => (x.ps || '').localeCompare(y.ps || ''));
+  const p = buildingProgress(b);
   const sheet = $('#sheet');
-  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(e.label)}</h2>
-      <div class="hint">${acts.length} activities · average ${p == null ? '–' : Math.round(p) + '%'}</div></div>
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2>
+      <div class="hint">${esc(b.area)} · ${left.length} remaining of ${acts.length} activities · average ${p == null ? '–' : Math.round(p) + '%'}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body"><div class="list">${acts.sort((x, y) => (x.ps || '').localeCompare(y.ps || '')).map(activityCard).join('') || '<div class="empty">No P6 activities are linked to this structure.</div>'}</div></div>`;
+    <div class="body"><div class="list">${left.map(activityCard).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div></div>`;
   $('.close', sheet).onclick = () => sheet.close();
-  sheet.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); sheet.close(); state._entries = state._entries || []; store.all('entries').then(en => { state._entries = en; openActivity(b.dataset.open); }); }));
+  sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   sheet.showModal();
 }
+const keepMapView = () => { if (state.mapView) state.mapView0 = state.mapView.view(); };
 
 async function nearMe() {
   const cal = await getCalibration();
@@ -539,15 +747,20 @@ async function nearMe() {
     const [x, y] = gpsToGrid(cal, pos.lat, pos.lng);
     state.mapView?.showMe(x, y, pos.acc);
     state.mapView?.centerOn(x, y, Math.max(60, pos.acc * 6));
-    const near = nearby(state.map.elements, x, y, Math.max(pos.acc, 5) + 10).slice(0, 8);
-    const nearNet = nearbyNet(state.net.elements, x, y, Math.max(pos.acc, 5) + 5).slice(0, 10);
+    const near = nearby(state.layout.buildings, x, y, Math.max(pos.acc, 5) + 10).slice(0, 12);
+    const nearNet = nearbyNet(state.net.elements.filter(e => !state.drawnEls.has(e.k)), x, y, Math.max(pos.acc, 5) + 5).slice(0, 6);
+    const dist = d => d < 0.5 ? 'You are inside its footprint' : Math.round(d) + ' m away';
     const sheet = $('#sheet');
     sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Near you</h2><div class="hint">GPS accuracy about ±${Math.round(pos.acc)} m. Closest first.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
-      <div class="body"><div class="list">${near.map(({ e, d }) => {
-        const p = elementProgress(e);
-        return `<button class="card" type="button" data-elid="${e.id}"><div class="name">${esc(e.label)}</div>
-          <div class="meta"><span>${d < 0.5 ? 'You are inside its footprint' : Math.round(d) + ' m away'}</span><span>${e.ids.length} activities</span><span>${p == null ? '' : Math.round(p) + '% average'}</span></div></button>`;
+      <div class="body"><div class="list">${near.map(({ b, s, d }) => {
+        const el = s.el && state.net.byKey.get(s.el);
+        if (el) { const p = netElProgress(el);
+          return `<button class="card" type="button" data-netid="${esc(el.k)}"><div class="name">${esc(el.n)}</div>
+            <div class="meta"><span>${esc(b.name)}</span><span>${dist(d)}</span><span>${p == null ? '' : Math.round(p) + '%'}</span></div></button>`; }
+        const p = buildingProgress(b);
+        return `<button class="card" type="button" data-bid="${esc(b.id)}"><div class="name">${esc(b.name)}${s.label ? ' · ' + esc(s.label) : ''}</div>
+          <div class="meta"><span>${esc(b.area)}</span><span>${dist(d)}</span><span>${b.ids.length} activities</span><span>${p == null ? '' : Math.round(p) + '% average'}</span></div></button>`;
       }).join('')}${nearNet.map(({ e, d }) => {
         const p = netElProgress(e);
         return `<button class="card" type="button" data-netid="${esc(e.k)}"><div class="name">${esc(e.n)}</div>
@@ -555,7 +768,7 @@ async function nearMe() {
       }).join('')}${near.length + nearNet.length ? '' : '<div class="empty">Nothing mapped within reach. You may be on a road or outside the mapped area.</div>'}</div></div>`;
     $('.close', sheet).onclick = () => sheet.close();
     sheet.querySelectorAll('[data-netid]').forEach(b => b.onclick = () => { sheet.close(); openNetElement(state.net.byKey.get(b.dataset.netid)); });
-    sheet.querySelectorAll('[data-elid]').forEach(b => b.onclick = () => { const e = state.map.elements.find(z => z.id === b.dataset.elid); sheet.close(); state.mapView?.highlight(e.id); openElement(e); });
+    sheet.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { const bd = state.layout.buildings.find(z => z.id === b.dataset.bid); sheet.close(); state.mapView?.highlight(bd.id); openBuilding(bd); });
     sheet.showModal();
   } catch (err) { toast(err.message); }
   finally { if ($('#nearMe')) { btn.disabled = false; btn.textContent = '📍 Near me'; } }

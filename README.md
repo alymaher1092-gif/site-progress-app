@@ -29,7 +29,7 @@ Open `<your app address>/office.html` on a computer. Only users whose role is `r
 
 | Path | What it is |
 |---|---|
-| `app/` | The web app. Upload this folder to any static web host (GitHub Pages, Netlify, Vercel). |
+| `app/` | The web app. Published by Vercel from this repository (vercel.json sets the folder). |
 | `app/config.js` | The only file to edit: Supabase Project URL and anon key. Empty = demo mode. |
 | `app/data/activities.json` | Activity list generated from the P6 export. Replace it after each P6 update. |
 | `supabase/schema.sql` | Database, security rules and photo storage. Run once in Supabase. |

@@ -1,7 +1,0 @@
-[build]
-  publish = "app"
-
-[[headers]]
-  for = "/sw.js"
-  [headers.values]
-    Cache-Control = "no-cache"

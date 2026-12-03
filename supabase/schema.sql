@@ -65,6 +65,10 @@ create index if not exists progress_entries_review_idx on public.progress_entrie
 alter table public.profiles enable row level security;
 alter table public.progress_entries enable row level security;
 
+-- Newer Supabase projects don't grant table access by default; RLS below still limits each row.
+grant select, update on public.profiles to authenticated;
+grant select, insert, update on public.progress_entries to authenticated;
+
 drop policy if exists "profiles readable by team" on public.profiles;
 create policy "profiles readable by team" on public.profiles for select to authenticated using (true);
 
@@ -93,6 +97,7 @@ create view public.latest_progress with (security_invoker = true) as
   left join public.profiles p on p.id = e.user_id
   where e.review_status <> 'rejected'
   order by activity_id, coalesce(element_id, ''), recorded_at desc;
+grant select on public.latest_progress to authenticated;
 
 -- 3. Photo storage ---------------------------------------------------------
 insert into storage.buckets (id, name, public)
@@ -115,6 +120,7 @@ create table if not exists public.map_calibration (
   created_at  timestamptz not null default now()
 );
 alter table public.map_calibration enable row level security;
+grant select, insert on public.map_calibration to authenticated;
 
 drop policy if exists "team reads calibration" on public.map_calibration;
 create policy "team reads calibration" on public.map_calibration for select to authenticated using (true);

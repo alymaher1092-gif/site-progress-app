@@ -127,7 +127,7 @@ function uniq(list, key) { return [...new Set(list.map(x => x[key]).filter(Boole
 // Network filters (Infra, Raceways...): network type > group > element.
 function netType(el) {
   if (/^Valve Chambers/i.test(el.g)) return 'Valve chambers';
-  if (/^Raceways/i.test(el.net)) return 'Manholes & duct banks';
+  if (/^Raceways/i.test(el.net)) return /duct/i.test(el.t) ? 'Duct banks' : 'Manholes';
   return el.net.replace(/ - (GT|HRSG)-\d+$/i, '').replace(/ (network|networks)$/i, '');
 }
 function groupLabel(g) {
@@ -208,13 +208,13 @@ function renderActivities() {
   const list = filtered();
   const chips = [['due', 'Due now'], ['rem', 'Remaining'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['mine', 'Updated by me'], ['all', 'All']];
   const nf = netFilterSets();
-  const isRw = nf && nf.types.length === 1 && nf.types[0] === 'Manholes & duct banks';
+  const isRw = nf && nf.types.every(t => t === 'Manholes' || t === 'Duct banks');
   const el = f.el ? state.net.byKey.get(f.el) : null;
   const netHtml = !nf ? '' : `<div class="row">
-      ${nf.types.length > 1 ? `<select id="fNet"><option value="">All network types</option>${nf.types.map(t => `<option ${t === f.net ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      ${nf.types.length > 1 ? `<select id="fNet"><option value="">${isRw ? 'Manholes & duct banks' : 'All network types'}</option>${nf.types.map(t => `<option ${t === f.net ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       <select id="fGrp"><option value="">All groups</option>${nf.groups.map(g => `<option value="${esc(g)}" ${g === f.grp ? 'selected' : ''}>${esc(groupLabel(g))}</option>`).join('')}</select>
     </div>
-    ${nf.inGroup ? `<select id="fEl"><option value="">${isRw ? 'All manholes & duct banks' : 'All elements in this group'}</option>${[...nf.inGroup].sort((x, y) => natural(x.n, y.n)).map(e => `<option value="${esc(e.k)}" ${e.k === f.el ? 'selected' : ''}>${esc(e.n)}${isRw ? '' : ' · ' + esc(e.t)}</option>`).join('')}</select>` : ''}`;
+    ${nf.inGroup ? `<select id="fEl"><option value="">${isRw ? (f.net === 'Duct banks' ? 'All duct banks in this group' : f.net === 'Manholes' ? 'All manholes in this group' : 'All manholes & duct banks') : 'All elements in this group'}</option>${[...nf.inGroup].sort((x, y) => natural(x.n, y.n)).map(e => `<option value="${esc(e.k)}" ${e.k === f.el ? 'selected' : ''}>${esc(e.n)}${isRw ? '' : ' · ' + esc(e.t)}</option>`).join('')}</select>` : ''}`;
   $('#view').innerHTML = `
     <div class="filters">
       <input type="search" id="q" placeholder="Search activity ID or name" value="${esc(f.q)}" autocomplete="off">
@@ -341,7 +341,103 @@ function render() {
   else if (state.tab === 'map') renderMap();
   else if (state.tab === 'updates') renderUpdates();
   else if (state.tab === 'concerns') renderConcerns();
+  else if (state.tab === 'dashboard') renderDashboard();
   else renderSettings();
+}
+
+// ---------- Dashboard ----------
+// 1) Whole project, value of work: planned to date from the baseline (value x elapsed share of
+//    baseline dates) against earned (value x current %, including site updates on this phone).
+// 2) The agreed monthly lookahead target: increment from the start-of-month % to the target %,
+//    planned to date spread over the lookahead dates, actual = increment earned so far.
+const sar = v => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : Math.round(v)) + ' SAR';
+const pc = v => (Math.round(v * 10) / 10) + '%';
+const dayMs = d => new Date(d + 'T00:00:00').getTime();
+function shareElapsed(start, finish, todayEnd) {
+  if (!start || !finish) return 0;
+  const s0 = dayMs(start), f0 = dayMs(finish) + 86400000;
+  if (todayEnd <= s0) return 0;
+  if (todayEnd >= f0) return 1;
+  return (todayEnd - s0) / (f0 - s0);
+}
+async function loadDashData() {
+  if (!state.dash) state.dash = await (await fetch('data/dashboard.json')).json();
+  return state.dash;
+}
+function dashRows(list, keyFn) {
+  const m = new Map();
+  for (const r of list) {
+    const k = keyFn(r) || 'Other';
+    const t = m.get(k) || { k, total: 0, plan: 0, act: 0 };
+    t.total += r.total; t.plan += r.plan; t.act += r.act; m.set(k, t);
+  }
+  return [...m.values()].sort((x, y) => y.total - x.total);
+}
+function barRow(t, unitLabel) {
+  const pPct = t.total ? t.plan / t.total * 100 : 0, aPct = t.total ? t.act / t.total * 100 : 0;
+  const behind = aPct + 0.05 < pPct;
+  return `<div class="drow"><div class="top"><b>${esc(t.k)}</b><span>${unitLabel === '%' ? `${pc(aPct)} vs ${pc(pPct)} planned` : `${sar(t.act)} of ${sar(t.total)}`}</span></div>
+    <div class="dbar"><i style="width:${Math.min(100, aPct)}%;${behind ? 'background:var(--warn)' : ''}"></i><s style="left:${Math.min(99.5, pPct)}%"></s></div>
+    ${unitLabel === '%' ? '' : `<div class="hint">Planned to date ${sar(t.plan)} · ${t.total ? pc(t.act / t.total * 100) : '–'} of target achieved${behind ? ' · behind plan by ' + sar(t.plan - t.act) : ''}</div>`}</div>`;
+}
+async function renderDashboard() {
+  const D = await loadDashData();
+  if (state.tab !== 'dashboard') return;
+  const today = todayISO(), todayEnd = dayMs(today) + 86400000;
+  const view = state.dashView || (state.dashView = { split: 'area' });
+
+  // 1) Overall value of work
+  const ov = [];
+  for (const [id, [v, bs, bf]] of Object.entries(D.values)) {
+    const a = state.byId.get(id); if (!a) continue;
+    ov.push({ a, total: v, plan: v * shareElapsed(bs, bf, todayEnd), act: v * Math.min(100, current(a).pct) / 100 });
+  }
+  const T = dashRows(ov, () => 'Whole project')[0] || { total: 0, plan: 0, act: 0 };
+  const spi = T.plan ? T.act / T.plan : 0;
+
+  // 2) Monthly lookahead
+  const L = D.lookahead;
+  const la = L.rows.map(([id, b, p0, t, st, fi, area, eng, trade]) => {
+    const a = state.byId.get(id);
+    const cur = a ? Math.min(100, current(a).pct) : p0;
+    const inc = b * (t - p0) / 100;
+    return { id, a, area, eng, trade, total: inc, plan: inc * shareElapsed(st, fi, todayEnd), act: Math.max(0, Math.min(inc, b * (cur - p0) / 100)), fi };
+  });
+  const LT = dashRows(la, () => 'all')[0] || { total: 0, plan: 0, act: 0 };
+  const monthName = L.month ? new Date(L.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Month';
+  const splitKey = { area: r => r.area, eng: r => r.eng, trade: r => r.trade }[view.split];
+  const behind = la.filter(r => r.plan - r.act > 1).sort((x, y) => (y.plan - y.act) - (x.plan - x.act)).slice(0, 15);
+
+  $('#view').innerHTML = `<div class="dash">
+    <div class="section"><h3>Overall progress (value of work)</h3>
+      <div class="hint">Planned from the baseline to ${fmtDate(today)}; actual from P6 ${fmtDate(state.dataDate)} plus site updates on this phone.</div>
+      <div class="kpis" style="margin-top:8px">
+        <div class="kpi"><b>${pc(T.total ? T.act / T.total * 100 : 0)}</b><span>Actual · ${sar(T.act)}</span></div>
+        <div class="kpi"><b>${pc(T.total ? T.plan / T.total * 100 : 0)}</b><span>Planned to date · ${sar(T.plan)}</span></div>
+        <div class="kpi ${spi >= 0.95 ? 'good' : 'bad'}"><b>${spi.toFixed(2)}</b><span>SPI (actual ÷ planned)</span></div>
+        <div class="kpi"><b>${sar(T.total)}</b><span>Total value of work</span></div>
+      </div>
+      <div class="dkey" style="margin-top:8px"><span><i></i>Actual</span><span><s></s>Planned to date</span></div>
+      ${dashRows(ov, r => r.a.a).map(t => barRow(t, '%')).join('')}
+    </div>
+    <div class="section"><h3>${esc(monthName)} lookahead target</h3>
+      <div class="hint">Agreed target from the ${esc(L.name)} sheet: ${la.length.toLocaleString()} activities. Planned to date is spread over each activity's lookahead dates.</div>
+      <div class="kpis" style="margin-top:8px">
+        <div class="kpi"><b>${sar(LT.total)}</b><span>Month target</span></div>
+        <div class="kpi"><b>${sar(LT.plan)}</b><span>Planned to ${fmtDate(today)}</span></div>
+        <div class="kpi ${LT.act + 1 >= LT.plan ? 'good' : 'bad'}"><b>${sar(LT.act)}</b><span>Actual so far</span></div>
+        <div class="kpi"><b>${pc(LT.total ? LT.act / LT.total * 100 : 0)}</b><span>Of target achieved</span></div>
+      </div>
+      <div class="chips" style="margin:10px 0 2px">${[['area', 'By area'], ['eng', 'By engineer'], ['trade', 'By trade']].map(([k, l]) => `<button type="button" data-split="${k}" class="${view.split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="dkey"><span><i></i>Actual</span><span><s></s>Planned to date</span><span>bar = month target</span></div>
+      ${dashRows(la, splitKey).map(t => barRow(t, 'sar')).join('')}
+    </div>
+    <div class="section"><h3>Furthest behind the lookahead plan</h3>
+      <div class="list">${behind.map(r => r.a ? `<button class="card" type="button" data-open="${esc(r.id)}"><div class="id">${esc(r.id)} · ${esc(r.eng)}</div><div class="name">${esc(r.a.n)}</div>
+        <div class="meta"><span class="tag A">${sar(r.plan - r.act)} behind</span><span>target ${sar(r.total)}</span><span>finish ${fmtDate(r.fi)}</span></div></button>` : '').join('') || '<div class="empty">Nothing is behind the plan yet.</div>'}</div>
+    </div>
+  </div>`;
+  $('#view').querySelectorAll('[data-split]').forEach(b => b.onclick = () => { view.split = b.dataset.split; renderDashboard(); });
 }
 
 // ---------- Areas of concern ----------

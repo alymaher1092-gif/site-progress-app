@@ -262,24 +262,47 @@ def zone_of(x, y, dx):
         return 'G11' if y >= 9941 else 'G12'
     if x < 5101:
         return 'G15'
-    return None
+    return 'G15' if x < 5106.5 else ('G11' if y >= 9941 else 'G12')  # under the HRSG: nearest side
 
 
-zone_geo = collections.defaultdict(lambda: {'ls': [], 'ps': []})
-for key in ('chem', 'oily', 'storm'):
-    blk = BLK[key][0]
-    for unit in ('11', '12', '13'):
-        dx = -55 * (13 - int(unit)); x0 = 5076 + dx
-        inside = lambda q: x0 - 4 <= q[0] <= x0 + 74 and 9888 <= q[1] <= 9961
-        for c in chains(polys(key)):
-            m = mid(c)
-            if length(c) > 0.5 and inside(m):
-                z = zone_of(m[0], m[1], dx)
-                if z: zone_geo[(key, unit, z)]['ls'].append([r2(q) for q in c])
-        for g in G:
-            if g[0].startswith(blk) and g[2].startswith('INSERT:') and not SKIP.match(g[2][7:]) and inside(g[3]):
-                z = zone_of(g[3][0], g[3][1], dx)
-                if z: zone_geo[(key, unit, z)]['ps'].append(r2(g[3]))
+zone_geo = collections.defaultdict(lambda: {'ls': [], 'ps': [], 'labels': []})
+# Only the items Aly's "HRSG Area.pdf" shows for the HRSG networks (tools/hrsg_area_labels.txt), found by their
+# label on the DXF; items that are elements of another tracked network (site Storm Water etc.) are left out.
+HL = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'hrsg_area_labels.txt')) if l.strip() and not l.startswith('#')]
+tracked = {tok for e in E if not e.get('z') for tok in re.findall(r'(?:CH-DP|DP-OILY|BC|CB|MH|CH|P)-[\d.]+[AB]?', e['n'])}
+UNITOF = {'3': '13', '4': '12', '5': '11'}
+net_chains = {k: [c for c in chains(polys(k)) if length(c) > 0.3] for k in ('chem', 'oily', 'storm')}
+net_ins = {k: [g[3] for g in G if g[0].startswith(BLK[k][0]) and g[2].startswith('INSERT:') and not SKIP.match(g[2][7:])] for k in ('chem', 'oily', 'storm')}
+hrsg_unplaced = []
+zone13 = {}
+HL.sort(key=lambda l: (not re.search(r'\.3(\.B)?$', l), l))
+for lab in HL:
+    if lab in tracked:
+        continue
+    unit = UNITOF[re.search(r'\.([345])(\.B)?$', lab).group(1)]; dx = -55 * (13 - int(unit))
+    hits = [(k, t) for k in ('chem', 'oily', 'storm') for t in T if t[0].startswith(BLK[k][0]) and t[2].strip().split('\n')[0].strip() == lab]
+    if not hits:
+        hrsg_unplaced.append(lab); continue
+    k, t = min(hits, key=lambda h: abs(h[1][3] - (5110 + dx)) + abs(h[1][4] - 9930))
+    q = t[3:5]
+    if lab.startswith('P-'):
+        best = min(net_chains[k], key=lambda c: min(math.dist(q, c[a]) if a == len(c) - 1 else math.dist(q, c[a]) for a in range(len(c))) if False else min(min(math.dist(q, c[a]), math.dist(q, c[a + 1]), math.dist(q, [(c[a][0] + c[a + 1][0]) / 2, (c[a][1] + c[a + 1][1]) / 2])) for a in range(len(c) - 1)))
+        m = mid(best); z = zone13.get(re.sub(r'\.[345](?=(\.B)?$)', '', lab)) or zone_of(m[0], m[1], dx)
+        zone13.setdefault(re.sub(r'\.[345](?=(\.B)?$)', '', lab), z)
+        if z: zone_geo[(k, unit, z)]['ls'].append([r2(p) for p in best]); zone_geo[(k, unit, z)]['labels'].append(lab)
+    else:
+        ins = min(net_ins[k], key=lambda p: math.dist(p, q), default=None)
+        pos = ins if ins and math.dist(ins, q) < 4 else q
+        z = zone13.get(re.sub(r'\.[345](?=(\.B)?$)', '', lab)) or zone_of(pos[0], pos[1], dx)
+        zone13.setdefault(re.sub(r'\.[345](?=(\.B)?$)', '', lab), z)
+        if z: zone_geo[(k, unit, z)]['ps'].append(r2(pos)); zone_geo[(k, unit, z)]['labels'].append(lab)
+site_pts = [q for e in E if not e.get('z') and e['net'] == 'Storm Water' for q in ([e['p']] if e.get('p') else []) + (e.get('l') or [])]
+for (k, unit, z), geo in zone_geo.items():
+    if k != 'storm':
+        continue
+    for c in net_chains['storm']:
+        if any(min(math.dist(c[0], p), math.dist(c[-1], p)) < 1.5 for p in geo['ps']) and length(c) < 40:
+            geo['ls'].append([r2(p) for p in c])
 for e in E:
     m = re.match(r'(Chemical|Oily|Storm) .*HRSG-(1[123])$', e['net'])
     z = re.search(r'Zone (G1[1-5])', e['g'])
@@ -299,8 +322,8 @@ for e in E:
         e['ls'] = geo['ls']
     else:
         e['hide'] = 1  # earthworks share the pipe routes; opened from the zone's pipes
-    if e in todo:
-        rows.append((e['net'], e['g'], e['n'], f"zone {z.group(1)}: {len(geo['ls'])} pipe runs, {len(geo['ps'])} structures", *e['p']))
+    if True:
+        rows.append((e['net'], e['g'], e['n'], f"zone {z.group(1)}: " + ' '.join(sorted(geo['labels'])), *e['p']))
 
 json.dump(N, open(os.path.join(ROOT, 'network.json'), 'w'), separators=(',', ':'))
 left = [e for e in todo if (not (e.get('p') or e.get('l')) or e.get('ax')) and not e.get('z')]
@@ -310,6 +333,7 @@ with open(os.path.join(os.path.dirname(__file__), 'infra-placement.csv'), 'w') a
         f.write(','.join('"%s"' % str(x).replace('"', "'") for x in r) + '\n')
     for e in left:
         f.write(','.join('"%s"' % str(x).replace('"', "'") for x in (e['net'], e['g'], e['n'], 'NOT PLACED' if not (e.get('p') or e.get('l')) else 'still approximate', '', '')) + '\n')
+print('HRSG labels not found on the DXF:', hrsg_unplaced)
 print('reference lines', nlines, '| missing or approximate before', before, '| placed', len(rows), '| still missing or approximate', len(left))
 print(collections.Counter(r[3].split(' ')[0] for r in rows))
 print(collections.Counter(e['net'] for e in left))

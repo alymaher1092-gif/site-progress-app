@@ -125,7 +125,7 @@ export function syncNow(onProgress = () => {}) {
       const { solveCalibration } = await import('./map.js');
       const local = await store.get('meta', 'calibration');
       if (!local || local.savedAt < cal[0].created_at) {
-        const r = solveCalibration(cal[0].points[0], cal[0].points[1]);
+        const r = solveCalibration(cal[0].points);
         await store.put('meta', { ...r, points: cal[0].points, savedAt: cal[0].created_at }, 'calibration');
       }
     }

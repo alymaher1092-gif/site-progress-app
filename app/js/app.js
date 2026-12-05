@@ -140,11 +140,22 @@ function netScope(acts) {
   for (const a of acts) for (const el of state.net.byAct.get(a.id) || []) seen.set(el.k, el);
   return [...seen.values()];
 }
+// The status chip (Due now, Remaining, ...) also narrows every drop list.
+function chipOk(a, el = null) {
+  const chip = state.f.chip;
+  if (chip === 'all') return true;
+  if (chip === 'mine') return state.local.has(a.id);
+  const c = el ? elState(el, a.id) : current(a);
+  if (chip === 'due') return c.status !== 'C' && a.ps && a.ps <= todayISO();
+  if (chip === 'rem') return c.status !== 'C';
+  return c.status === chip;
+}
 function netFilterSets() {
   const { area, building, trade, net, grp } = state.f;
   if (!building) return null;
   const acts = state.activities.filter(a => (!area || a.a === area) && a.b === building && (!trade || a.t === trade));
-  const els = netScope(acts);
+  const byId = new Set(acts.map(a => a.id));
+  const els = netScope(acts).filter(el => el.a.some(x => byId.has(x[0]) && chipOk(state.byId.get(x[0]), el)));
   if (!els.length) return null;
   const types = [...new Set(els.map(netType))].sort(natural);
   const inType = net ? els.filter(e => netType(e) === net) : els;
@@ -169,15 +180,7 @@ function filtered() {
       const hay = (a.id + ' ' + a.n + ' ' + a.w).toLowerCase();
       if (!words.every(w => hay.includes(w))) return false;
     }
-    if (chip !== 'all' && !words.length) { // a search looks across every status
-      const c = el ? elState(el, a.id) : current(a);
-      if (chip === 'due' && !(c.status !== 'C' && a.ps && a.ps <= today)) return false;
-      if (chip === 'rem' && c.status === 'C') return false;
-      if (chip === 'A' && c.status !== 'A') return false;
-      if (chip === 'N' && c.status !== 'N') return false;
-      if (chip === 'C' && c.status !== 'C') return false;
-      if (chip === 'mine' && !state.local.has(a.id)) return false;
-    }
+    if (!words.length && !chipOk(a, el)) return false; // a search looks across every status
     return true;
   });
 }
@@ -203,7 +206,9 @@ function activityCard(a, el = null) {
 
 function renderActivities() {
   const f = state.f;
-  const inArea = f.area ? state.activities.filter(a => a.a === f.area) : state.activities;
+  const pool = f.chip === 'all' ? state.activities : state.activities.filter(a => chipOk(a));
+  const keep = (list, k) => f[k] && !list.includes(f[k]) ? [...list, f[k]].sort() : list; // keep a chosen value visible
+  const inArea = f.area ? pool.filter(a => a.a === f.area) : pool;
   const inBuilding = f.building ? inArea.filter(a => a.b === f.building) : inArea;
   const list = filtered();
   const chips = [['due', 'Due now'], ['rem', 'Remaining'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['mine', 'Updated by me'], ['all', 'All']];
@@ -218,10 +223,10 @@ function renderActivities() {
   $('#view').innerHTML = `
     <div class="filters">
       <input type="search" id="q" placeholder="Search activity ID or name" value="${esc(f.q)}" autocomplete="off">
-      <select id="fArea">${options(uniq(state.activities, 'a'), f.area, 'All areas')}</select>
+      <select id="fArea">${options(keep(uniq(pool, 'a'), 'area'), f.area, 'All areas')}</select>
       <div class="row">
-        <select id="fBuilding">${options(uniq(inArea, 'b'), f.building, 'All buildings')}</select>
-        <select id="fTrade">${options(uniq(inBuilding, 't'), f.trade, 'All trades')}</select>
+        <select id="fBuilding">${options(keep(uniq(inArea, 'b'), 'building'), f.building, 'All buildings')}</select>
+        <select id="fTrade">${options(keep(uniq(inBuilding, 't'), 'trade'), f.trade, 'All trades')}</select>
       </div>
       ${netHtml}
       <div class="chips">${chips.map(([k, l]) => `<button type="button" data-chip="${k}" class="${f.chip === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -296,6 +301,14 @@ async function renderSettings() {
       <div id="calInfo" class="hint">Checking calibration…</div>
       <button class="btn" id="calBtn" type="button">Calibrate map</button>
     </div>
+    <div class="section" id="exportSec" hidden><h3>Export for P6 (admin)</h3>
+      <div class="hint">Same Excel as the office page: newest approved update per activity up to the cut-off, laid out for the P6 import. Needs internet.</div>
+      <label class="field">Cut-off (data date)<input type="date" id="exCut" value="${todayISO()}"></label>
+      <label class="check"><input type="checkbox" id="exPend"> Also include updates still waiting for review</label>
+      <label class="check"><input type="checkbox" id="exChanged" checked> Only activities that differ from P6 (${fmtDate(state.dataDate)})</label>
+      <button class="btn primary" id="exGo" type="button">Download Excel</button>
+      <div class="hint" id="exInfo"></div>
+    </div>
     <div class="section"><h3>Schedule data</h3>
       <div>${state.activities.length.toLocaleString()} site activities from the P6 update of <b>${fmtDate(state.dataDate)}</b>.</div>
     </div>
@@ -305,11 +318,49 @@ async function renderSettings() {
   </div>`;
   $('#syncHere').onclick = () => runSync();
   $('#calBtn').onclick = startCalibration;
-  getCalibration().then(c => { const el = $('#calInfo'); if (el) el.textContent = c ? `Calibrated ${fmtTime(c.savedAt)} (points ${c.gridDist.toFixed(0)} m apart). Recalibrate only if "Near me" looks wrong.` : 'Not calibrated yet. Stand at two known points on site to line up GPS with the drawing.'; });
+  myRole().then(r => { if (r === 'admin' && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; } });
+  getCalibration().then(c => { const el = $('#calInfo'); if (el) el.textContent = c ? `Calibrated ${fmtTime(c.savedAt)} from ${c.points?.length || 2} points${c.points?.length > 2 && c.rms != null ? ` (average error ${c.rms.toFixed(1)} m)` : ` (${c.gridDist.toFixed(0)} m apart)`}. Recalibrate only if "Near me" looks wrong.` : 'Not calibrated yet. Stand at two or more known points on site to line up GPS with the drawing.'; });
   $('#signOut')?.addEventListener('click', async () => {
     if (await pendingCount() && !confirm('Some updates are not synced yet. They stay on this phone. Sign out anyway?')) return;
     await supa.auth.signOut(); state.user = null; render();
   });
+}
+
+// Role of the signed-in user (admin sees the P6 export). Cached for use offline.
+async function myRole() {
+  if (!isConfigured || !state.user) return null;
+  const key = 'role:' + state.user.id;
+  if (navigator.onLine) {
+    const { data } = await supa.from('profiles').select('role').eq('id', state.user.id).maybeSingle();
+    if (data?.role) { try { localStorage.setItem(key, data.role); } catch { /* private mode */ } return data.role; }
+  }
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const t = document.createElement('script'); t.src = src; t.onload = res; t.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(t); });
+}
+async function exportFromPhone() {
+  const info = $('#exInfo'), btn = $('#exGo');
+  if (!navigator.onLine) { info.textContent = 'No internet. The export reads everyone\'s updates from the server.'; return; }
+  btn.disabled = true;
+  try {
+    info.textContent = 'Downloading updates…';
+    const entries = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supa.from('progress_entries').select('*').order('recorded_at', { ascending: false }).range(from, from + 999);
+      if (error) throw error;
+      entries.push(...data);
+      if (data.length < 1000) break;
+    }
+    const { data: profs } = await supa.from('profiles').select('id, full_name');
+    if (!window.XLSX) await loadScript('vendor/xlsx.full.min.js');
+    const { makeExporter } = await import('./p6export.js');
+    const n = makeExporter({ entries, actList: state.activities, acts: state.byId, net: state.net,
+      names: new Map((profs || []).map(p => [p.id, p.full_name || p.id.slice(0, 8)])) })
+      .exportExcel({ upTo: $('#exCut').value, includePending: $('#exPend').checked, onlyChanged: $('#exChanged').checked });
+    info.textContent = `${n} activit${n === 1 ? 'y' : 'ies'} exported from ${entries.length} updates.`;
+  } catch (e) { info.textContent = 'Export failed: ' + e.message; }
+  finally { btn.disabled = false; }
 }
 
 function renderLogin() {
@@ -380,6 +431,7 @@ function barRow(t, unitLabel) {
     <div class="dbar"><i style="width:${Math.min(100, aPct)}%;${behind ? 'background:var(--warn)' : ''}"></i><s style="left:${Math.min(99.5, pPct)}%"></s></div>
     ${unitLabel === '%' ? '' : `<div class="hint">Planned to date ${sar(t.plan)} · ${t.total ? pc(t.act / t.total * 100) : '–'} of target achieved${behind ? ' · behind plan by ' + sar(t.plan - t.act) : ''}</div>`}</div>`;
 }
+function dashOpen() { try { return JSON.parse(localStorage.getItem('dashOpen') || '{}'); } catch { return {}; } }
 async function renderDashboard() {
   const D = await loadDashData();
   if (state.tab !== 'dashboard') return;
@@ -408,8 +460,11 @@ async function renderDashboard() {
   const splitKey = { area: r => r.area, eng: r => r.eng, trade: r => r.trade }[view.split];
   const behind = la.filter(r => r.plan - r.act > 1).sort((x, y) => (y.plan - y.act) - (x.plan - x.act)).slice(0, 15);
 
+  const open = dashOpen();
+  const sec = (id, title, body) => `<details class="section dsec" data-sec="${id}" ${open[id] === false ? '' : 'open'}><summary><h3>${title}</h3></summary>${body}</details>`;
   $('#view').innerHTML = `<div class="dash">
-    <div class="section"><h3>Overall progress (value of work)</h3>
+    <div class="seg"><button class="btn" type="button" id="dExpand">Expand all</button><button class="btn" type="button" id="dCollapse">Collapse all</button></div>
+    ${sec('overall', 'Overall progress (value of work)', `
       <div class="hint">Planned from the baseline to ${fmtDate(today)}; actual from P6 ${fmtDate(state.dataDate)} plus site updates on this phone.</div>
       <div class="kpis" style="margin-top:8px">
         <div class="kpi"><b>${pc(T.total ? T.act / T.total * 100 : 0)}</b><span>Actual · ${sar(T.act)}</span></div>
@@ -418,9 +473,8 @@ async function renderDashboard() {
         <div class="kpi"><b>${sar(T.total)}</b><span>Total value of work</span></div>
       </div>
       <div class="dkey" style="margin-top:8px"><span><i></i>Actual</span><span><s></s>Planned to date</span></div>
-      ${dashRows(ov, r => r.a.a).map(t => barRow(t, '%')).join('')}
-    </div>
-    <div class="section"><h3>${esc(monthName)} lookahead target</h3>
+      ${dashRows(ov, r => r.a.a).map(t => barRow(t, '%')).join('')}`)}
+    ${sec('lookahead', esc(monthName) + ' lookahead target', `
       <div class="hint">Agreed target from the ${esc(L.name)} sheet: ${la.length.toLocaleString()} activities. Planned to date is spread over each activity's lookahead dates.</div>
       <div class="kpis" style="margin-top:8px">
         <div class="kpi"><b>${sar(LT.total)}</b><span>Month target</span></div>
@@ -430,13 +484,15 @@ async function renderDashboard() {
       </div>
       <div class="chips" style="margin:10px 0 2px">${[['area', 'By area'], ['eng', 'By engineer'], ['trade', 'By trade']].map(([k, l]) => `<button type="button" data-split="${k}" class="${view.split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="dkey"><span><i></i>Actual</span><span><s></s>Planned to date</span><span>bar = month target</span></div>
-      ${dashRows(la, splitKey).map(t => barRow(t, 'sar')).join('')}
-    </div>
-    <div class="section"><h3>Furthest behind the lookahead plan</h3>
+      ${dashRows(la, splitKey).map(t => barRow(t, 'sar')).join('')}`)}
+    ${sec('behind', 'Furthest behind the lookahead plan', `
       <div class="list">${behind.map(r => r.a ? `<button class="card" type="button" data-open="${esc(r.id)}"><div class="id">${esc(r.id)} · ${esc(r.eng)}</div><div class="name">${esc(r.a.n)}</div>
-        <div class="meta"><span class="tag A">${sar(r.plan - r.act)} behind</span><span>target ${sar(r.total)}</span><span>finish ${fmtDate(r.fi)}</span></div></button>` : '').join('') || '<div class="empty">Nothing is behind the plan yet.</div>'}</div>
-    </div>
+        <div class="meta"><span class="tag A">${sar(r.plan - r.act)} behind</span><span>target ${sar(r.total)}</span><span>finish ${fmtDate(r.fi)}</span></div></button>` : '').join('') || '<div class="empty">Nothing is behind the plan yet.</div>'}</div>`)}
   </div>`;
+  const saveOpen = () => { const o = {}; $('#view').querySelectorAll('[data-sec]').forEach(d => { o[d.dataset.sec] = d.open; }); try { localStorage.setItem('dashOpen', JSON.stringify(o)); } catch { /* private mode */ } };
+  $('#view').querySelectorAll('[data-sec]').forEach(d => d.addEventListener('toggle', saveOpen));
+  $('#dExpand').onclick = () => { $('#view').querySelectorAll('[data-sec]').forEach(d => { d.open = true; }); saveOpen(); };
+  $('#dCollapse').onclick = () => { $('#view').querySelectorAll('[data-sec]').forEach(d => { d.open = false; }); saveOpen(); };
   $('#view').querySelectorAll('[data-split]').forEach(b => b.onclick = () => { view.split = b.dataset.split; renderDashboard(); });
 }
 
@@ -777,6 +833,7 @@ const colorFor = b => colorForPct(buildingProgress(b));
 const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? colorForPct(netElProgress(el)) : colorFor(b); };
 
 async function loadMapData() {
+  loadDashData().catch(() => {});
   if (!state.layout) {
     state.layout = await (await fetch('data/layout.json')).json();
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
@@ -808,6 +865,7 @@ async function renderMap() {
   });
   state.mapView0 = null;
   window.__mapView = state.mapView; // handy for testing
+  window.__calTap = (x, y) => state.calib?.onTap?.(x, y);
   $('#mapAreas').querySelectorAll('[data-area]').forEach(btn => btn.onclick = () => {
     state.mapArea = btn.dataset.area;
     $('#mapAreas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
@@ -821,13 +879,36 @@ async function renderMap() {
 // Tapping a building lists the work still to do there (in progress or not started).
 function openBuilding(b) {
   const acts = b.ids.map(id => state.byId.get(id)).filter(Boolean);
-  const left = acts.filter(a => current(a).status !== 'C').sort((x, y) => (x.ps || '').localeCompare(y.ps || ''));
+  const cur = new Map(acts.map(a => [a.id, current(a)]));
+  const left = acts.filter(a => cur.get(a.id).status !== 'C').sort((x, y) => (x.ps || '').localeCompare(y.ps || ''));
+  const n = st => acts.filter(a => cur.get(a.id).status === st).length;
   const p = buildingProgress(b);
+  const today = todayISO();
+  const late = left.filter(a => a.pf && a.pf < today).length;
+  const dates = k => acts.map(a => a[k]).filter(Boolean).sort();
+  const ps = dates('ps'), pf = dates('pf');
+  const starts = acts.map(a => cur.get(a.id).start).filter(Boolean).sort();
+  const trades = [...new Set(left.map(a => a.t).filter(Boolean))].sort();
+  const els = new Set(b.shapes.map(s => s.el).filter(Boolean)).size;
+  const val = state.dash?.values;
+  const vTot = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0), 0) : 0;
+  const vAct = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0) * Math.min(100, cur.get(a.id).pct) / 100, 0) : 0;
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2>
-      <div class="hint">${esc(b.area)} · ${left.length} remaining of ${acts.length} activities · average ${p == null ? '–' : Math.round(p) + '%'}</div></div>
+      <div class="hint">${esc(b.area)}${b.shapes.length > 1 ? ' · ' + b.shapes.length + ' foundations on the layout' : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body"><div class="list">${left.map(activityCard).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div></div>`;
+    <div class="body">
+      <dl class="facts">
+        <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> average of ${acts.length} activities
+          <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div></dd>
+        <dt>Status</dt><dd><span class="tag C">${n('C')} completed</span> <span class="tag A">${n('A')} in progress</span> <span class="tag N">${n('N')} not started</span>${late ? ` <span class="tag local">${late} past planned finish</span>` : ''}</dd>
+        <dt>Planned</dt><dd>${fmtDate(ps[0])} → ${fmtDate(pf[pf.length - 1])}</dd>
+        <dt>Actual start</dt><dd>${fmtDate(starts[0])}</dd>
+        ${vTot ? `<dt>Value</dt><dd>${sar(vAct)} earned of ${sar(vTot)}</dd>` : ''}
+        ${trades.length ? `<dt>Trades left</dt><dd>${esc(trades.join(', '))}</dd>` : ''}
+      </dl>
+      <b style="font-size:15px">Remaining activities (${left.length})</b>
+      <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div></div>`;
   $('.close', sheet).onclick = () => sheet.close();
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   sheet.showModal();
@@ -870,46 +951,73 @@ async function nearMe() {
   finally { if ($('#nearMe')) { btn.disabled = false; btn.textContent = '📍 Near me'; } }
 }
 
-// Calibration: two points, each tapped on the map and measured by GPS on site.
+// Calibration: 2 or more points, each tapped on the map and measured by GPS on site
+// (readings averaged for 30 s). More points give a best fit and show which point is off.
+const calSeconds = () => window.__calSecs || 30; // tests shorten it
 function startCalibration() {
-  state.calib = { step: 1, points: [], tap: null };
-  state.calib.onTap = (x, y) => { if (state.calib.busy) return true; state.calib.tap = [x, y]; state.mapView.pins([...state.calib.points.map((p, i) => ({ x: p.grid[0], y: p.grid[1], label: i + 1 })), { x, y, label: state.calib.step }]); drawCalibBanner(); return true; };
+  state.calib = { points: [], tap: null, redo: null };
+  state.calib.onTap = (x, y) => { const c = state.calib; if (c.busy || (c.result && c.redo == null && !c.adding)) return true; c.tap = [x, y]; drawCalibPins(); drawCalibBanner(); return true; };
   state.tab = 'map'; render();
 }
-
+function drawCalibPins() {
+  const c = state.calib;
+  const list = c.points.map((p, i) => ({ x: p.grid[0], y: p.grid[1], label: i + 1 }));
+  if (c.tap) list.push({ x: c.tap[0], y: c.tap[1], label: c.redo != null ? c.redo + 1 : c.points.length + 1 });
+  state.mapView?.pins(list);
+}
+function calibCheck(r) {
+  const scaleOk = r.scale > 0.95 && r.scale < 1.05;
+  const tol = p => Math.max(3, (p.acc || 5) * 1.2); // allowed miss on the drawing, from the point's GPS accuracy
+  // flag only the point that misses most: an error at one point spreads a little onto the others
+  const worst = r.residuals.reduce((w, d, i) => d / tol(state.calib.points[i]) > r.residuals[w] / tol(state.calib.points[w]) ? i : w, 0);
+  const bad = r.residuals.map((d, i) => i === worst && d > tol(state.calib.points[i]));
+  return { scaleOk, bad, ok: scaleOk && !bad.some(Boolean) };
+}
 function drawCalibBanner() {
   const c = state.calib, b = $('#mapBanner');
   if (!b) return;
   b.hidden = false;
-  if (c.result) {
-    const r = c.result, ok = r.scale > 0.95 && r.scale < 1.05;
-    b.innerHTML = `<div><b>Check the calibration.</b> Distance between the points: ${r.gridDist.toFixed(1)} m on the drawing, ${r.gpsDist.toFixed(1)} m by GPS.
-      Grid rotated ${r.rotation.toFixed(1)}° from north.</div>
-      ${ok ? '<div class="hint">The distances agree, so the points look right.</div>' : '<div class="err">The distances differ by more than 5%. One point was probably tapped in the wrong place. Start again.</div>'}
-      <div class="row"><button class="btn primary" id="cSave" type="button" ${ok ? '' : 'disabled'}>Save for everyone</button><button class="btn" id="cAgain" type="button">Start again</button><button class="btn" id="cCancel" type="button">Cancel</button></div>`;
+  const measuring = c.redo != null || c.adding || c.points.length < 2;
+  if (c.result && !measuring) {
+    const r = c.result, chk = calibCheck(r);
+    b.innerHTML = `<div><b>Check the calibration (${r.n} points).</b> Farthest points ${r.gridDist.toFixed(0)} m apart on the drawing, ${r.gpsDist.toFixed(0)} m by GPS. Grid rotated ${r.rotation.toFixed(1)}° from north.</div>
+      <table class="caltab"><tr><th>Point</th><th>GPS ±</th><th>Fit error</th><th></th></tr>${c.points.map((p, i) => `<tr class="${chk.bad[i] ? 'bad' : ''}"><td>${i + 1}</td><td>${Math.round(p.acc)} m</td>
+        <td>${r.n > 2 ? r.residuals[i].toFixed(1) + ' m' : '–'}</td><td><button class="btn" type="button" data-redo="${i}">Redo</button></td></tr>`).join('')}</table>
+      ${chk.bad.some(Boolean) ? `<div class="err">Point ${chk.bad.indexOf(true) + 1} does not agree with the others. Redo it${r.n === 3 ? ', or add a fourth point to confirm which one is off' : ''}.</div>`
+        : !chk.scaleOk ? '<div class="err">Drawing and GPS distances differ by more than 5%. A point was probably tapped in the wrong place: redo it.</div>'
+        : `<div class="hint">${r.n > 2 ? `The points agree (average error ${r.rms.toFixed(1)} m).` : 'The distances agree. A third point far from the first two checks the fit and improves it.'}</div>`}
+      <div class="row"><button class="btn primary" id="cSave" type="button" ${chk.ok ? '' : 'disabled'}>Save for everyone</button><button class="btn" id="cAdd" type="button">Add a point</button><button class="btn" id="cCancel" type="button">Cancel</button></div>`;
     $('#cSave').onclick = saveCalibration;
-    $('#cAgain').onclick = startCalibration;
+    $('#cAdd').onclick = () => { c.adding = true; c.tap = null; drawCalibPins(); drawCalibBanner(); };
+    b.querySelectorAll('[data-redo]').forEach(x => x.onclick = () => { c.redo = Number(x.dataset.redo); c.tap = null; drawCalibPins(); drawCalibBanner(); });
   } else {
-    b.innerHTML = `<div><b>Calibrate map, point ${c.step} of 2.</b> ${c.step === 1
-      ? 'Stand on a spot you can find exactly on the drawing, such as a foundation corner.'
-      : 'Walk to a second spot far from the first, ideally 100 m or more away.'} Zoom in and tap that spot on the map, then measure.</div>
-      <div class="row"><button class="btn primary" id="cMeasure" type="button" ${c.tap && !c.busy ? '' : 'disabled'}>${c.busy || 'Measure GPS here'}</button><button class="btn" id="cCancel" type="button">Cancel</button></div>`;
+    const k = c.redo != null ? c.redo + 1 : c.points.length + 1;
+    const hint = c.redo != null ? `Go back to point ${k} (or choose a new spot), tap it on the map and measure again.`
+      : k === 1 ? 'Stand on a spot you can find exactly on the drawing, such as a foundation corner.'
+      : k === 2 ? 'Walk to a second spot far from the first, ideally 100 m or more away.'
+      : 'Pick a spot away from the line between the other points, so it checks the fit.';
+    b.innerHTML = `<div><b>Calibrate map, point ${k}${c.points.length < 2 ? ' of at least 2' : ''}.</b> ${hint} Zoom in and tap that spot on the map, then measure. Hold the phone still for ${calSeconds()} seconds.</div>
+      <div class="row"><button class="btn primary" id="cMeasure" type="button" ${c.tap && !c.busy ? '' : 'disabled'}>${c.busy || 'Measure GPS here'}</button>
+        ${c.result ? '<button class="btn" id="cBack" type="button">Back</button>' : ''}<button class="btn" id="cCancel" type="button">Cancel</button></div>`;
     $('#cMeasure').onclick = measurePoint;
+    $('#cBack')?.addEventListener('click', () => { c.redo = null; c.adding = false; c.tap = null; drawCalibPins(); drawCalibBanner(); });
   }
-  $('#cCancel').onclick = () => { state.calib = null; render(); };
+  $('#cCancel').onclick = () => { state.calib = null; state.mapView?.pins([]); render(); };
 }
 
 async function measurePoint() {
   const c = state.calib;
   c.busy = 'Hold still…'; drawCalibBanner();
   try {
-    const pos = await averagePosition(12, (n, acc) => { c.busy = `Measuring… ±${Math.round(acc)} m`; drawCalibBanner(); });
-    c.points.push({ grid: c.tap, gps: [pos.lat, pos.lng], acc: pos.acc });
-    c.tap = null; c.busy = null;
-    if (c.points.length === 2) c.result = solveCalibration(c.points[0], c.points[1]);
-    else c.step = 2;
-  } catch (err) { c.busy = null; toast(err.message); }
-  drawCalibBanner();
+    const t0 = Date.now();
+    const secs = calSeconds();
+    const pos = await averagePosition(secs, (n, acc) => { c.busy = `Measuring… ${Math.max(0, secs - Math.round((Date.now() - t0) / 1000))} s · ±${Math.round(acc)} m`; drawCalibBanner(); });
+    const pt = { grid: c.tap, gps: [pos.lat, pos.lng], acc: pos.acc };
+    if (c.redo != null) c.points[c.redo] = pt; else c.points.push(pt);
+    c.tap = null; c.busy = null; c.redo = null; c.adding = false;
+    c.result = c.points.length >= 2 ? solveCalibration(c.points) : null;
+  } catch (err) { c.busy = null; c.result = c.points.length >= 2 ? c.result : null; toast(err.message); }
+  drawCalibPins(); drawCalibBanner();
 }
 
 async function saveCalibration() {

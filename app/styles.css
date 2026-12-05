@@ -145,3 +145,14 @@ details.bpick input { width: auto; min-height: 0; }
 .dkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--ok); margin-right: 4px; vertical-align: middle; }
 .dkey s { display: inline-block; width: 2px; height: 12px; background: var(--ink); margin-right: 4px; vertical-align: middle; }
 .seg { display: flex; gap: 6px; }
+details.dsec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+details.dsec > summary::-webkit-details-marker { display: none; }
+details.dsec > summary::after { content: '▾'; color: var(--muted); font-size: 18px; transition: transform .15s; }
+details.dsec:not([open]) > summary::after { transform: rotate(-90deg); }
+details.dsec > summary h3 { margin: 0; }
+details.dsec[open] > summary { margin-bottom: 6px; }
+.caltab { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+.caltab th, .caltab td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.caltab tr.bad td { color: var(--bad); font-weight: 600; }
+.caltab .btn { padding: 4px 10px; min-height: 0; font-size: 13px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; } .check input { width: auto; min-height: 0; }

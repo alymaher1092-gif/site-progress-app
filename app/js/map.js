@@ -1,5 +1,5 @@
 // Site map: the coordination layout with the structures linked to P6 activities,
-// the user's GPS position, and a 2-point on-site calibration.
+// the user's GPS position, and an on-site calibration from 2 or more points.
 import { store } from './store.js';
 
 const M_PER_DEG_LAT = 110574;
@@ -11,19 +11,32 @@ const M_PER_DEG_LNG_EQ = 111320;
 function toLocal(lat, lng, ref) {
   return [(lng - ref[1]) * Math.cos(ref[0] * Math.PI / 180) * M_PER_DEG_LNG_EQ, (lat - ref[0]) * M_PER_DEG_LAT];
 }
-export function solveCalibration(p1, p2) {
-  const ref = p1.gps;
-  const e1 = toLocal(...p1.gps, ref), e2 = toLocal(...p2.gps, ref);
-  const de = [e2[0] - e1[0], e2[1] - e1[1]];
-  const dg = [p2.grid[0] - p1.grid[0], p2.grid[1] - p1.grid[1]];
-  const den = de[0] ** 2 + de[1] ** 2;
-  if (den < 25) throw new Error('The two points are too close together. Pick points at least 50 m apart.');
-  // complex division a = dg / de
-  const a = [(dg[0] * de[0] + dg[1] * de[1]) / den, (dg[1] * de[0] - dg[0] * de[1]) / den];
-  const b = [p1.grid[0] - (a[0] * e1[0] - a[1] * e1[1]), p1.grid[1] - (a[0] * e1[1] + a[1] * e1[0])];
-  const scale = Math.hypot(a[0], a[1]);
-  const rotation = Math.atan2(a[1], a[0]) * 180 / Math.PI;
-  return { ref, a, b, scale, rotation, gridDist: Math.hypot(...dg), gpsDist: Math.sqrt(den) };
+// Best fit (least squares) through 2 or more points. With 2 points it is exact; each extra
+// point checks the others, and its residual shows how far the fit misses it on the drawing.
+export function solveCalibration(points, p2) {
+  if (!Array.isArray(points)) points = [points, p2]; // older saved calibrations: two points
+  if (points.length < 2) throw new Error('Measure at least two points.');
+  const ref = points[0].gps;
+  const E = points.map(p => toLocal(...p.gps, ref)), G = points.map(p => p.grid);
+  const n = points.length;
+  const me = [E.reduce((t, e) => t + e[0], 0) / n, E.reduce((t, e) => t + e[1], 0) / n];
+  const mg = [G.reduce((t, g) => t + g[0], 0) / n, G.reduce((t, g) => t + g[1], 0) / n];
+  let num0 = 0, num1 = 0, den = 0;
+  for (let i = 0; i < n; i++) {
+    const e = [E[i][0] - me[0], E[i][1] - me[1]], g = [G[i][0] - mg[0], G[i][1] - mg[1]];
+    num0 += g[0] * e[0] + g[1] * e[1]; num1 += g[1] * e[0] - g[0] * e[1]; den += e[0] ** 2 + e[1] ** 2;
+  }
+  let gridDist = 0, gpsDist = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const d = Math.hypot(G[j][0] - G[i][0], G[j][1] - G[i][1]);
+    if (d > gridDist) { gridDist = d; gpsDist = Math.hypot(E[j][0] - E[i][0], E[j][1] - E[i][1]); }
+  }
+  if (gpsDist < 5 || den < 12.5) throw new Error('The points are too close together. Pick points at least 50 m apart.');
+  const a = [num0 / den, num1 / den]; // complex a = Σ g·conj(e) / Σ |e|²
+  const b = [mg[0] - (a[0] * me[0] - a[1] * me[1]), mg[1] - (a[0] * me[1] + a[1] * me[0])];
+  const residuals = E.map((e, i) => Math.hypot(a[0] * e[0] - a[1] * e[1] + b[0] - G[i][0], a[0] * e[1] + a[1] * e[0] + b[1] - G[i][1]));
+  const rms = Math.sqrt(residuals.reduce((t, r) => t + r * r, 0) / n);
+  return { ref, a, b, scale: Math.hypot(a[0], a[1]), rotation: Math.atan2(a[1], a[0]) * 180 / Math.PI, gridDist, gpsDist, residuals, rms, n };
 }
 export function gpsToGrid(cal, lat, lng) {
   const e = toLocal(lat, lng, cal.ref);

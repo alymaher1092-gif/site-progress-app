@@ -129,7 +129,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   svg.setAttribute('class', 'map-svg');
   svg.innerHTML = `
     ${areas.map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}
-    <g id="lines">${lines.map(l => `<polyline points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
+    <g id="lines">${lines.map(l => `<polyline data-k="i" points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
     <g id="els"></g><g id="labels"></g><g id="net"></g><g id="me"></g><g id="pins"></g>`;
   container.appendChild(svg);
   const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gLab = svg.querySelector('#labels'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
@@ -159,19 +159,19 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     all.sort((p, q) => q.area - p.area); // big shapes first so small ones sit on top and can be tapped
     gEls.innerHTML = all.map(({ b, s, i }) => {
       const col = s.el && colorForShape ? colorForShape(b, s) : colorFor(b);
-      return `<polygon data-b="${b.id}" data-s="${i}" points="${P(s.pts)}" fill="${col}" fill-opacity=".35" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.2"/>`;
+      return `<polygon data-k="${b.kind || 'b'}" data-b="${b.id}" data-s="${i}" points="${P(s.pts)}" fill="${col}" fill-opacity=".35" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.2"/>`;
     }).join('');
     gLab.innerHTML = buildings.filter(b => !b.shapes.some(s => s.el)).map(b => {
       const [a, c, d, e] = b.bb;
-      return `<text x="${(a + d) / 2 - X0}" y="${sy((c + e) / 2)}" font-size="1.1" text-anchor="middle" dominant-baseline="middle" class="map-label">${b.name.replace(/[<&>]/g, '')}</text>`;
+      return `<text data-k="${b.kind || 'b'}" x="${(a + d) / 2 - X0}" y="${sy((c + e) / 2)}" font-size="1.1" text-anchor="middle" dominant-baseline="middle" class="map-label">${b.name.replace(/[<&>]/g, '')}</text>`;
     }).join('');
   }
   function drawNetwork() {
     gNet.innerHTML = network.map((e, i) => {
       const col = colorForNet(e);
       if (e.l) { const [[a, b], [c, d]] = e.l;
-        return `<g data-ne="${i}"><line x1="${a - X0}" y1="${sy(b)}" x2="${c - X0}" y2="${sy(d)}" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><line x1="${a - X0}" y1="${sy(b)}" x2="${c - X0}" y2="${sy(d)}" stroke="${col}" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" class="net-line"/></g>`; }
-      return `<circle data-ne="${i}" cx="${e.p[0] - X0}" cy="${sy(e.p[1])}" r="0.9" fill="${col}" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke" class="net-pt${e.ax ? ' approx' : ''}"/>`;
+        return `<g data-k="${e.kind || 'i'}" data-ne="${i}"><line x1="${a - X0}" y1="${sy(b)}" x2="${c - X0}" y2="${sy(d)}" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><line x1="${a - X0}" y1="${sy(b)}" x2="${c - X0}" y2="${sy(d)}" stroke="${col}" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" class="net-line"/></g>`; }
+      return `<circle data-k="${e.kind || 'i'}" data-ne="${i}" cx="${e.p[0] - X0}" cy="${sy(e.p[1])}" r="0.9" fill="${col}" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke" class="net-pt${e.ax ? ' approx' : ''}"/>`;
     }).join('');
   }
   drawElements(); drawNetwork();
@@ -241,6 +241,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     fit(bb) { vb = { x: bb[0] - X0, y: sy(bb[3]), w: bb[2] - bb[0], h: bb[3] - bb[1] }; fitTo = { w: vb.w, h: vb.h }; apply(); },
     view() { return [vb.x + X0, Y1 - vb.y - vb.h, vb.x + X0 + vb.w, Y1 - vb.y]; },
     pins(list) { gPins.innerHTML = list.map(p => `<circle cx="${p.x - X0}" cy="${sy(p.y)}" r="${Math.max(vb.w / 70, 0.8)}" class="pin"/><text x="${p.x - X0}" y="${sy(p.y) - vb.w / 40}" text-anchor="middle" class="pin-label" font-size="${vb.w / 30}">${p.label}</text>`).join(''); },
+    show(kind) { if (kind) svg.dataset.show = kind; else delete svg.dataset.show; },
     highlight(id, si) { gEls.querySelectorAll('[data-b]').forEach(g => g.classList.toggle('hl', g.dataset.b === id && (si == null || g.dataset.s === String(si)))); },
   };
 }

@@ -115,7 +115,7 @@ body.map-mode main { padding: 0; max-width: none; }
 .map-legend { position: absolute; left: 10px; bottom: 12px; background: var(--card); border-radius: 10px; padding: 6px 10px; font-size: 12px;
   box-shadow: 0 2px 8px rgba(0,0,0,.2); display: grid; gap: 2px; z-index: 2; }
 .map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
-.map-banner { position: absolute; top: 50px; left: 10px; right: 10px; background: var(--card); border-radius: 12px; padding: 10px 12px;
+.map-banner { position: absolute; top: 84px; left: 10px; right: 10px; background: var(--card); border-radius: 12px; padding: 10px 12px;
   box-shadow: 0 2px 10px rgba(0,0,0,.25); font-size: 14px; display: grid; gap: 8px; z-index: 2; }
 .map-banner .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .map-banner[hidden] { display: none; }
@@ -156,3 +156,6 @@ details.dsec[open] > summary { margin-bottom: 6px; }
 .caltab tr.bad td { color: var(--bad); font-weight: 600; }
 .caltab .btn { padding: 4px 10px; min-height: 0; font-size: 13px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; } .check input { width: auto; min-height: 0; }
+.map-kinds { top: 46px; }
+.map-kinds button { padding: 4px 10px; font-size: 12px; }
+.map-svg[data-show="b"] [data-k]:not([data-k="b"]), .map-svg[data-show="r"] [data-k]:not([data-k="r"]), .map-svg[data-show="i"] [data-k]:not([data-k="i"]) { display: none; }

@@ -837,6 +837,9 @@ async function loadMapData() {
   if (!state.layout) {
     state.layout = await (await fetch('data/layout.json')).json();
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
+    // Layer of each shape for the Buildings / Raceways / Infra filter
+    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)/i.test(b.name) ? 'r' : /(network|sump|Valve chamber)/i.test(b.name) ? 'i' : 'b';
+    for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
   }
   return state.layout;
 }
@@ -847,6 +850,7 @@ async function renderMap() {
   const area = L.areas.find(x => x.name === state.mapArea);
   $('#view').innerHTML = `<div class="map-wrap" id="mapWrap">
     <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
+    <div class="map-areas map-kinds" id="mapKinds">${[['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']].map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
     <div class="map-legend">${PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
@@ -864,6 +868,12 @@ async function renderMap() {
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
   });
   state.mapView0 = null;
+  state.mapView.show(state.mapKind);
+  $('#mapKinds').querySelectorAll('[data-kind]').forEach(btn => btn.onclick = () => {
+    state.mapKind = btn.dataset.kind;
+    $('#mapKinds').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+    state.mapView.show(state.mapKind);
+  });
   window.__mapView = state.mapView; // handy for testing
   window.__calTap = (x, y) => state.calib?.onTap?.(x, y);
   $('#mapAreas').querySelectorAll('[data-area]').forEach(btn => btn.onclick = () => {

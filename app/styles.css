@@ -1,21 +1,32 @@
+/* Rowad Modern Engineering brand (company presentation template, 20-10-2025):
+   navy #193459, crimson #A11731, light grey #F6F6F6. Headings in Poppins (free, close to Houschka Pro). */
+@font-face { font-family: "Poppins"; font-weight: 500; font-display: swap; src: url(fonts/poppins-500.woff2) format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url(fonts/poppins-600.woff2) format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 700; font-display: swap; src: url(fonts/poppins-700.woff2) format("woff2"); }
 :root {
-  --bg: #f4f6f9; --card: #fff; --ink: #18212b; --muted: #5b6776; --line: #dde3ea;
-  --brand: #1f4e78; --brand-ink: #fff; --ok: #1e7b45; --warn: #b26a00; --bad: #b3261e;
-  --chip: #e8eef5; --radius: 12px;
+  --bg: #f6f6f6; --card: #fff; --ink: #14243b; --muted: #556275; --line: #dcdfe5;
+  --brand: #193459; --brand-ink: #fff; --accent: #a11731; --accent-ink: #fff; --head: #193459;
+  --ok: #1e7b45; --warn: #a85f00; --bad: #c0142c;
+  --chip: #e9ecf1; --radius: 10px;
+  --font-head: "Poppins", "Segoe UI", system-ui, sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0f1419; --card: #1a2129; --ink: #e8edf2; --muted: #9aa7b5; --line: #2c3743;
-    --brand: #5b9bd5; --brand-ink: #0f1419; --chip: #243140; --ok: #4cc27f; --warn: #f0a640; --bad: #f2716a; }
+  :root { --bg: #0d1726; --card: #16243a; --ink: #e8edf4; --muted: #9eabbd; --line: #2a3a52;
+    --brand: #193459; --brand-ink: #fff; --accent: #e04b63; --accent-ink: #fff; --head: #f1f4f8;
+    --chip: #22334d; --ok: #4cc27f; --warn: #f0a640; --bad: #f2716a; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  font: 16px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+h1, h2, h3, .brand, .kpi .v { font-family: var(--font-head); font-weight: 600; color: var(--head); letter-spacing: -.005em; }
 button, input, select, textarea { font: inherit; color: inherit; }
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px; background: var(--brand); color: var(--brand-ink); }
-.brand { font-weight: 700; font-size: 18px; }
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px; background: var(--brand); color: var(--brand-ink); border-bottom: 3px solid var(--accent); }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--brand-ink); }
+.brand img { height: 28px; width: auto; display: block; }
+.brand span { padding-left: 10px; border-left: 1px solid rgba(255,255,255,.35); white-space: nowrap; }
 .sync { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 8px 14px;
   background: rgba(255,255,255,.18); color: inherit; font-weight: 600; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #9bd3ae; }
@@ -27,7 +38,7 @@ main { padding: 12px 16px calc(80px + var(--safe-b)); max-width: 760px; margin: 
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card);
   border-top: 1px solid var(--line); padding-bottom: var(--safe-b); z-index: 5; }
 .tabs button { flex: 1 1 auto; border: 0; background: none; padding: 14px 2px; font-size: 12.5px; white-space: nowrap; color: var(--muted); font-weight: 600; }
-.tabs button.active { color: var(--brand); box-shadow: inset 0 3px 0 var(--brand); }
+.tabs button.active { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 
 .filters { display: grid; gap: 8px; margin-bottom: 10px; }
 .filters .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -52,7 +63,7 @@ button.card { cursor: pointer; }
 .tag.local { color: var(--warn); } .tag.synced { color: var(--ok); }
 .more { margin: 10px auto; display: block; }
 .btn { border: 0; border-radius: 10px; padding: 12px 16px; min-height: 44px; font-weight: 600; background: var(--chip); }
-.btn.primary { background: var(--brand); color: var(--brand-ink); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .btn.block { width: 100%; }
 .empty { text-align: center; color: var(--muted); padding: 32px 8px; }
 
@@ -163,3 +174,9 @@ details.dsec[open] > summary { margin-bottom: 6px; }
   z-index: 6; box-shadow: 0 -6px 24px rgba(0,0,0,.25); }
 .sheet.peek .body { padding-bottom: 16px; }
 button.link { background: none; border: 0; padding: 0; color: var(--accent, #1f6feb); text-decoration: underline; font: inherit; cursor: pointer; }
+
+/* brand touches */
+@media (prefers-color-scheme: dark) { .chips button.on { background: #2f4f7f; border-color: #2f4f7f; } .tabs button.active { color: #ff8095; box-shadow: inset 0 3px 0 #ff8095; } }
+.section h3, .dash h3 { padding-left: 10px; border-left: 3px solid var(--accent); }
+details.dsec > summary h3 { border-left: 0; padding-left: 0; }
+.login h1 { color: var(--head); }

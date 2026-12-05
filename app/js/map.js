@@ -95,8 +95,11 @@ const shapeArea = P => Math.abs(P.reduce((t, p, i) => { const q = P[(i + 1) % P.
 // Network elements tracked per element that are not drawn as a shape on the layout.
 // A pipe is drawn along its route: e.l holds two or more points.
 const distToLine = (x, y, l) => l.slice(1).reduce((d, q, i) => Math.min(d, distToSeg(x, y, [l[i], q])), Infinity);
+const netDist = (e, x, y) => e.ls || e.ps
+  ? Math.min(...(e.ls || []).map(l => distToLine(x, y, l)), ...(e.ps || []).map(q => Math.hypot(x - q[0], y - q[1])))
+  : e.l ? distToLine(x, y, e.l) : Math.hypot(x - e.p[0], y - e.p[1]);
 export function nearbyNet(elements, x, y, radius) {
-  return elements.filter(e => e.p || e.l).map(e => ({ e, d: e.l ? distToLine(x, y, e.l) : Math.hypot(x - e.p[0], y - e.p[1]) }))
+  return elements.filter(e => (e.p || e.l) && !e.hide).map(e => ({ e, d: netDist(e, x, y) }))
     .filter(r => r.d <= radius).sort((p, q) => p.d - q.d);
 }
 // Shapes near a point: one row per building, or per network element when the shape is one.
@@ -171,6 +174,12 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   function drawNetwork() {
     gNet.innerHTML = network.map((e, i) => {
       const col = colorForNet(e);
+      if (e.ls || e.ps) {
+        const pl = (e.ls || []).map(l => { const pts = l.map(([a, b]) => `${a - X0},${sy(b)}`).join(' ');
+          return `<polyline points="${pts}" fill="none" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" class="net-line zone"/>`; }).join('');
+        const pt = (e.ps || []).map(q => `<circle cx="${q[0] - X0}" cy="${sy(q[1])}" r="0.9" fill="${col}" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke" class="net-pt zone"/>`).join('');
+        return `<g data-k="${e.kind || 'i'}" data-ne="${i}">${pl}${pt}</g>`;
+      }
       if (e.l) { const pts = e.l.map(([a, b]) => `${a - X0},${sy(b)}`).join(' ');
         return `<g data-k="${e.kind || 'i'}" data-ne="${i}"><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" class="net-line${e.ax ? ' approx' : ''}"/></g>`; }
       return `<circle data-k="${e.kind || 'i'}" data-ne="${i}" cx="${e.p[0] - X0}" cy="${sy(e.p[1])}" r="0.9" fill="${col}" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke" class="net-pt${e.ax ? ' approx' : ''}"/>`;

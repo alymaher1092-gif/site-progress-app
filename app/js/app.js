@@ -803,7 +803,7 @@ function openNetElement(el) {
   const all = el.a.map(x => state.byId.get(x[0])).filter(Boolean);
   const acts = all.filter(a => elState(el, a.id).status !== 'C');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(el.n)}</h2>
-      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}. ${acts.length} remaining of ${all.length} activities.</div></div>
+      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}. ${acts.length} remaining of ${all.length} activities.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body"><div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
@@ -812,6 +812,11 @@ function openNetElement(el) {
         <div class="meta"><span class="tag ${s.status}">${STATUS[s.status]} · ${Math.round(s.pct)}%</span>${s.local ? '<span class="tag local">Not synced</span>' : ''}</div>
         <div class="bar"><i style="width:${Math.min(100, s.pct)}%"></i></div></button>`;
     }).join('')}</div></div>`;
+  if (el.z) {
+    const sib = state.net.elements.filter(e => e.z && e.net === el.net && e.g === el.g && e.k !== el.k);
+    if (sib.length) sheet.querySelector('.body').insertAdjacentHTML('afterbegin', `<div class="chips" style="margin-bottom:10px">${sib.map(e => `<button type="button" data-sib="${esc(e.k)}">${esc(e.n.split(' ').pop() === 'EW' ? 'Earthworks' : e.n.split(' ').pop() === 'MH-CH' ? 'Manholes & chambers' : 'Pipes')}</button>`).join('')}</div>`);
+    sheet.querySelectorAll('[data-sib]').forEach(b => b.onclick = () => openNetElement(state.net.byKey.get(b.dataset.sib)));
+  }
   $('.close', sheet).onclick = () => sheet.close();
   bindElCards(sheet);
   showSheet(state.tab === 'map');
@@ -872,7 +877,7 @@ async function renderMap() {
     bounds: [L.bounds[0], Math.min(L.bounds[1], ...L.areas.map(x => x.bounds[1])), L.bounds[2], Math.max(L.bounds[3], ...L.areas.map(x => x.bounds[3]))],
     buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape,
     start: state.mapView0 || (area ? area.bounds : L.bounds),
-    network: state.net.elements.filter(e => (e.p || e.l) && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
+    network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
     onTapNet: el => openNetElement(el),
     onTapShape: (b, s) => { state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s)); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),

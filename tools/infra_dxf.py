@@ -176,9 +176,24 @@ for e in [e for e in todo if (e.get('ax') or not (e.get('p') or e.get('l'))) and
     blk = {'Oily Wastewater': 'OILY', 'Sewage': 'Sewage', 'Sea Water': 'Sea Water', 'Storm Water': 'Storm'}.get(e['net'])
     if not blk:
         continue
-    t = [t for t in T if t[0].startswith(blk) and re.match(re.escape(n) + r'\b', t[2].strip()) and len(t[2].strip()) < 60]
+    t = [t for t in T if t[0].startswith(blk) and re.match(re.escape(n) + r'(?![\w.])', t[2].strip())]
+    if len(t) > 1 and e.get('p'):
+        t = sorted(t, key=lambda x: math.dist(x[3:5], e['p']))[:1]
     if len(t) == 1:
         place(e, t[0][3:5], how='label ' + n)
+
+# Sewage force mains: drawn as a closed double-line outline, so the outline is twice the pipe length.
+sew_out = [c for c in chains(polys('sewage')) if len(c) >= 3 and math.dist(c[0], c[-1]) < 0.05]
+for e in [e for e in todo if e['net'] == 'Sewage' and e['t'].startswith('Pipe') and (e.get('ax') or not (e.get('p') or e.get('l')))]:
+    m = re.search(r'([\d.]+)m\b', e['n'])
+    if not m:
+        continue
+    want = float(m.group(1))
+    opts = [c for c in sew_out if abs(length(c) / 2 - want) <= max(0.3, 0.004 * want)]
+    if e.get('p'):
+        opts = [c for c in opts if min(math.dist(q, e['p']) for q in c) < 150]
+    if len(opts) >= 1 and all(abs(length(o) - length(opts[0])) < 0.1 for o in opts):
+        place(e, l=opts[0], how=f'matched pipe outline {length(opts[0]) / 2:.1f} m')
 
 # Oily Wastewater groups: no labels, matched by pipe length and structure type
 STRUCT = {'Manhole MH1.5': ['MH1.5'], 'Manhole MH1.2': ['MH1.2'],
@@ -231,8 +246,64 @@ for gname, els in sorted(groups.items()):
             j = opts[0][1]; used_st.add(j)
             place(e, free_st[j][1], how=f'matched {free_st[j][0]} at the group pipes')
 
+
+# HRSG zone items (P6 "Zone G11..G15" of the HRSG Chemical / Oily / Storm networks). P6 gives the side
+# (G11, G12 East; G13, G14 South; G15 West of the HRSG); the split of each side follows the HRSG raceway
+# groups 11-15. Each zone gets the drawn pipes (LINES, earthworks) and structures (MH-CH) on its side.
+ZNET = {'Chemical': 'chem', 'Oily': 'oily', 'Storm': 'storm'}
+SKIP = re.compile(r'^(Sump|Benchmark|FLOWARROW|M_Raft|D\.S\.|assa|HRSG DITCH|BC-MJ|CB-MJ|388dc|CROSS|Aecc|2e12|c0d4|41f2|A\$)', re.I)
+
+
+def zone_of(x, y, dx):
+    x -= dx
+    if y < 9918:
+        return 'G13' if x >= 5104 else 'G14'
+    if x >= 5112:
+        return 'G11' if y >= 9941 else 'G12'
+    if x < 5101:
+        return 'G15'
+    return None
+
+
+zone_geo = collections.defaultdict(lambda: {'ls': [], 'ps': []})
+for key in ('chem', 'oily', 'storm'):
+    blk = BLK[key][0]
+    for unit in ('11', '12', '13'):
+        dx = -55 * (13 - int(unit)); x0 = 5076 + dx
+        inside = lambda q: x0 - 4 <= q[0] <= x0 + 74 and 9888 <= q[1] <= 9961
+        for c in chains(polys(key)):
+            m = mid(c)
+            if length(c) > 0.5 and inside(m):
+                z = zone_of(m[0], m[1], dx)
+                if z: zone_geo[(key, unit, z)]['ls'].append([r2(q) for q in c])
+        for g in G:
+            if g[0].startswith(blk) and g[2].startswith('INSERT:') and not SKIP.match(g[2][7:]) and inside(g[3]):
+                z = zone_of(g[3][0], g[3][1], dx)
+                if z: zone_geo[(key, unit, z)]['ps'].append(r2(g[3]))
+for e in E:
+    m = re.match(r'(Chemical|Oily|Storm) .*HRSG-(1[123])$', e['net'])
+    z = re.search(r'Zone (G1[1-5])', e['g'])
+    if not (m and z):
+        continue
+    geo = zone_geo.get((ZNET[m.group(1)], m.group(2), z.group(1)))
+    part = e['n'].split()[-1]
+    if not geo or not (geo['ls'] or geo['ps']):
+        continue
+    for k in ('p', 'l', 'ls', 'ps', 'ax', 'm', 'hide'):
+        e.pop(k, None)
+    allp = [q for l in geo['ls'] for q in l] + geo['ps']
+    e['p'] = r2(mid(allp)); e['z'] = 1
+    if part == 'MH-CH' and geo['ps']:
+        e['ps'] = geo['ps']
+    elif part == 'LINES' and geo['ls']:
+        e['ls'] = geo['ls']
+    else:
+        e['hide'] = 1  # earthworks share the pipe routes; opened from the zone's pipes
+    if e in todo:
+        rows.append((e['net'], e['g'], e['n'], f"zone {z.group(1)}: {len(geo['ls'])} pipe runs, {len(geo['ps'])} structures", *e['p']))
+
 json.dump(N, open(os.path.join(ROOT, 'network.json'), 'w'), separators=(',', ':'))
-left = [e for e in todo if not (e.get('p') or e.get('l')) or e.get('ax')]
+left = [e for e in todo if (not (e.get('p') or e.get('l')) or e.get('ax')) and not e.get('z')]
 with open(os.path.join(os.path.dirname(__file__), 'infra-placement.csv'), 'w') as f:
     f.write('Network,Group,Element,How placed,X,Y\n')
     for r in rows:

@@ -159,3 +159,6 @@ details.dsec[open] > summary { margin-bottom: 6px; }
 .map-kinds { top: 46px; }
 .map-kinds button { padding: 4px 10px; font-size: 12px; }
 .map-svg[data-show="b"] [data-k]:not([data-k="b"]), .map-svg[data-show="r"] [data-k]:not([data-k="r"]), .map-svg[data-show="i"] [data-k]:not([data-k="i"]) { display: none; }
+.sheet.peek { position: fixed; left: 0; right: 0; bottom: calc(50px + var(--safe-b)); top: auto; margin: 0 auto; max-height: 55vh; overflow: auto;
+  z-index: 6; box-shadow: 0 -6px 24px rgba(0,0,0,.25); }
+.sheet.peek .body { padding-bottom: 16px; }

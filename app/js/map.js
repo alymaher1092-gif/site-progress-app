@@ -117,7 +117,7 @@ export function nearby(buildings, x, y, radius) {
 
 // ---------- Map view (SVG with pan / pinch zoom) ----------
 // buildings: [{id, name, bb, shapes:[{pts, label?, el?}]}]; areas: background plans [{href, bounds}].
-export function createMapView(container, { bounds, buildings, areas = [], lines = [], colorFor, colorForShape, onTapShape, onTapPoint, network = [], colorForNet, onTapNet, start }) {
+export function createMapView(container, { bounds, buildings, areas = [], lines = [], colorFor, colorForShape, onTapShape, onTapPoint, onTapEmpty, network = [], colorForNet, onTapNet, start }) {
   const [X0, Y0, X1, Y1] = bounds;
   const W = X1 - X0;
   const sy = y => Y1 - y; // drawing Y goes up, screen Y goes down
@@ -214,6 +214,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
       if (onTapPoint && onTapPoint(x, y)) return;
       if (downNet && onTapNet) { onTapNet(network[Number(downNet.dataset.ne)]); return; }
       if (downEl) { const b = byId.get(downEl.dataset.b); onTapShape(b, b.shapes[Number(downEl.dataset.s)]); }
+      else onTapEmpty?.();
     }
     startP = { vb: { ...vb }, pts: new Map(pts) };
   };

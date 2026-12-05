@@ -34,6 +34,14 @@ function loadFilters() {
 }
 function saveFilters() { try { localStorage.setItem('filters', JSON.stringify(state.f)); } catch { /* private mode */ } }
 
+// Opens the bottom sheet. On the map, building / element details open as a "peek" panel
+// over the lower part of the map: tapping the map elsewhere closes it, tapping another shape replaces it.
+function showSheet(peek = false) {
+  const sheet = $('#sheet');
+  if (sheet.open) sheet.close();
+  sheet.classList.toggle('peek', peek);
+  if (peek) { sheet.show(); sheet.scrollTop = 0; } else sheet.showModal();
+}
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2800);
@@ -598,7 +606,7 @@ function openConcernForm() {
     toast('Concern saved. It will be shared at the next sync.');
   };
   drawScope();
-  sheet.showModal();
+  showSheet();
 }
 
 async function openConcern(c) {
@@ -637,7 +645,7 @@ async function openConcern(c) {
     sheet.close(); refreshSyncButton(); render();
     toast(closing ? 'Marked as closed. It updates for everyone at the next sync.' : 'Reopened.');
   });
-  sheet.showModal();
+  showSheet();
 }
 
 // ---------- Activity sheet: record progress ----------
@@ -743,7 +751,7 @@ function openActivity(id, elId = null) {
     refreshSyncButton(); render();
     toast('Saved on this phone. It will upload at the next sync.');
   };
-  sheet.showModal();
+  showSheet();
 }
 
 function historyHtml(id, elId = null) {
@@ -788,7 +796,7 @@ function openActivityElements(a) {
       <div class="list">${c.parts.map(p => elCard(p.el, a.id)).join('')}</div></div>`;
   $('.close', sheet).onclick = () => sheet.close();
   bindElCards(sheet);
-  sheet.showModal();
+  showSheet();
 }
 function openNetElement(el) {
   const sheet = $('#sheet');
@@ -806,7 +814,7 @@ function openNetElement(el) {
     }).join('')}</div></div>`;
   $('.close', sheet).onclick = () => sheet.close();
   bindElCards(sheet);
-  sheet.showModal();
+  showSheet(state.tab === 'map');
 }
 function netElProgress(el) {
   const parts = el.a.filter(x => state.byId.has(x[0])).map(x => ({ w: x[1], s: elState(el, x[0]) }));
@@ -866,6 +874,7 @@ async function renderMap() {
     onTapNet: el => openNetElement(el),
     onTapShape: (b, s) => { state.mapView.highlight(b.id, s.el ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(b); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
+    onTapEmpty: () => { const sh = $('#sheet'); if (sh.open && sh.classList.contains('peek')) { sh.close(); state.mapView?.highlight(null); } },
   });
   state.mapView0 = null;
   state.mapView.show(state.mapKind);
@@ -921,7 +930,7 @@ function openBuilding(b) {
       <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div></div>`;
   $('.close', sheet).onclick = () => sheet.close();
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
-  sheet.showModal();
+  showSheet(state.tab === 'map');
 }
 const keepMapView = () => { if (state.mapView) state.mapView0 = state.mapView.view(); };
 
@@ -956,7 +965,7 @@ async function nearMe() {
     $('.close', sheet).onclick = () => sheet.close();
     sheet.querySelectorAll('[data-netid]').forEach(b => b.onclick = () => { sheet.close(); openNetElement(state.net.byKey.get(b.dataset.netid)); });
     sheet.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { const bd = state.layout.buildings.find(z => z.id === b.dataset.bid); sheet.close(); state.mapView?.highlight(bd.id); openBuilding(bd); });
-    sheet.showModal();
+    showSheet();
   } catch (err) { toast(err.message); }
   finally { if ($('#nearMe')) { btn.disabled = false; btn.textContent = '📍 Near me'; } }
 }
@@ -1050,6 +1059,8 @@ async function boot() {
     if (el && !e.target.closest('[data-del]')) { state._entries = await store.all('entries'); openActivity(el.dataset.open); }
   });
   $('#syncBtn').onclick = () => runSync();
+  $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // tap outside the panel
+  $('#sheet').addEventListener('close', e => { if (state.tab === 'map' && !e.currentTarget.open) state.mapView?.highlight(null); });
   if (!isConfigured) { const b = $('#banner'); b.hidden = false; b.textContent = 'Demo mode: not connected to the server yet. Updates are kept on this phone.'; }
 
   $('#view').innerHTML = '<div class="empty">Loading activities…</div>';

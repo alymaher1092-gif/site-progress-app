@@ -106,7 +106,7 @@ export function nearby(buildings, x, y, radius) {
     for (const s of b.shapes) {
       const dist = distToShape(x, y, s.pts);
       if (dist > radius) continue;
-      const key = s.el ? 'el:' + s.el : 'b:' + b.id;
+      const key = s.el ? 'el:' + s.el : s.part ? 'p:' + b.id + ':' + s.part : 'b:' + b.id;
       const prev = best.get(key);
       const area = shapeArea(s.pts);
       if (!prev || dist < prev.d) best.set(key, { b, s, d: dist, area });
@@ -158,7 +158,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     buildings.forEach(b => b.shapes.forEach((s, i) => all.push({ b, s, i, area: shapeArea(s.pts) })));
     all.sort((p, q) => q.area - p.area); // big shapes first so small ones sit on top and can be tapped
     gEls.innerHTML = all.map(({ b, s, i }) => {
-      const col = s.el && colorForShape ? colorForShape(b, s) : colorFor(b);
+      const col = (s.el || s.ids) && colorForShape ? colorForShape(b, s) : colorFor(b);
       return `<polygon data-k="${b.kind || 'b'}" data-b="${b.id}" data-s="${i}" points="${P(s.pts)}" fill="${col}" fill-opacity=".35" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.2"/>`;
     }).join('');
     gLab.innerHTML = buildings.filter(b => !b.shapes.some(s => s.el)).map(b => {

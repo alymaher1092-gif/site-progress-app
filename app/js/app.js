@@ -832,13 +832,15 @@ function colorForPct(p) {
 // each linked to its P6 activities. Network shapes (manholes, duct banks, pipes, drain
 // points) are linked to their tracked element.
 const PROGRESS_COLORS = [[0, '#9aa5b1', 'Not started'], [1, '#f0a640', 'Started'], [50, '#e0c341', 'Over half'], [100, '#2e9e5b', 'Complete']];
+// A shape with its own P6 links (from Aly's link drawings) opens as its own part of the building.
+const asPart = (b, s) => s && s.ids ? { ...b, name: `${b.name} · ${s.part}`, ids: s.ids, shapes: [s], whole: b } : b;
 function buildingProgress(b) {
   const list = b.ids.map(id => state.byId.get(id)).filter(Boolean);
   if (!list.length) return null;
   return list.reduce((s, a) => s + Math.min(100, current(a).pct), 0) / list.length;
 }
 const colorFor = b => colorForPct(buildingProgress(b));
-const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? colorForPct(netElProgress(el)) : colorFor(b); };
+const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? colorForPct(netElProgress(el)) : colorFor(asPart(b, s)); };
 
 async function loadMapData() {
   loadDashData().catch(() => {});
@@ -872,7 +874,7 @@ async function renderMap() {
     start: state.mapView0 || (area ? area.bounds : L.bounds),
     network: state.net.elements.filter(e => (e.p || e.l) && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
     onTapNet: el => openNetElement(el),
-    onTapShape: (b, s) => { state.mapView.highlight(b.id, s.el ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(b); },
+    onTapShape: (b, s) => { state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s)); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
     onTapEmpty: () => { const sh = $('#sheet'); if (sh.open && sh.classList.contains('peek')) { sh.close(); state.mapView?.highlight(null); } },
   });
@@ -914,7 +916,7 @@ function openBuilding(b) {
   const vAct = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0) * Math.min(100, cur.get(a.id).pct) / 100, 0) : 0;
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2>
-      <div class="hint">${esc(b.area)}${b.shapes.length > 1 ? ' · ' + b.shapes.length + ' foundations on the layout' : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
+      <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + ' foundations on the layout' : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
       <dl class="facts">
@@ -929,6 +931,8 @@ function openBuilding(b) {
       <b style="font-size:15px">Remaining activities (${left.length})</b>
       <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div></div>`;
   $('.close', sheet).onclick = () => sheet.close();
+  const w = sheet.querySelector('[data-whole]');
+  if (w) w.onclick = () => { state.mapView?.highlight(b.whole.id); openBuilding(b.whole); };
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   showSheet(state.tab === 'map');
 }
@@ -954,9 +958,9 @@ async function nearMe() {
         if (el) { const p = netElProgress(el);
           return `<button class="card" type="button" data-netid="${esc(el.k)}"><div class="name">${esc(el.n)}</div>
             <div class="meta"><span>${esc(b.name)}</span><span>${dist(d)}</span><span>${p == null ? '' : Math.round(p) + '%'}</span></div></button>`; }
-        const p = buildingProgress(b);
-        return `<button class="card" type="button" data-bid="${esc(b.id)}"><div class="name">${esc(b.name)}${s.label ? ' · ' + esc(s.label) : ''}</div>
-          <div class="meta"><span>${esc(b.area)}</span><span>${dist(d)}</span><span>${b.ids.length} activities</span><span>${p == null ? '' : Math.round(p) + '% average'}</span></div></button>`;
+        const pb = asPart(b, s), p = buildingProgress(pb);
+        return `<button class="card" type="button" data-bid="${esc(b.id)}" data-si="${s.ids ? b.shapes.indexOf(s) : ''}"><div class="name">${esc(pb.name)}${s.label ? ' · ' + esc(s.label) : ''}</div>
+          <div class="meta"><span>${esc(b.area)}</span><span>${dist(d)}</span><span>${pb.ids.length} activities</span><span>${p == null ? '' : Math.round(p) + '% average'}</span></div></button>`;
       }).join('')}${nearNet.map(({ e, d }) => {
         const p = netElProgress(e);
         return `<button class="card" type="button" data-netid="${esc(e.k)}"><div class="name">${esc(e.n)}</div>
@@ -964,7 +968,8 @@ async function nearMe() {
       }).join('')}${near.length + nearNet.length ? '' : '<div class="empty">Nothing mapped within reach. You may be on a road or outside the mapped area.</div>'}</div></div>`;
     $('.close', sheet).onclick = () => sheet.close();
     sheet.querySelectorAll('[data-netid]').forEach(b => b.onclick = () => { sheet.close(); openNetElement(state.net.byKey.get(b.dataset.netid)); });
-    sheet.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { const bd = state.layout.buildings.find(z => z.id === b.dataset.bid); sheet.close(); state.mapView?.highlight(bd.id); openBuilding(bd); });
+    sheet.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { const bd = state.layout.buildings.find(z => z.id === b.dataset.bid), si = b.dataset.si === '' ? null : Number(b.dataset.si);
+      sheet.close(); state.mapView?.highlight(bd.id, si); openBuilding(si == null ? bd : asPart(bd, bd.shapes[si])); });
     showSheet();
   } catch (err) { toast(err.message); }
   finally { if ($('#nearMe')) { btn.disabled = false; btn.textContent = '📍 Near me'; } }

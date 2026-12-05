@@ -1,0 +1,29 @@
+Area,Building,Part,P6 activities,Activity ID prefix
+GT-11,Outdoor Auxiliary Transformer,West,28,MJCS11.UBD2.W
+GT-11,Outdoor Auxiliary Transformer,North,28,MJCS11.UBD2.N
+GT-11,Pipe Bridge 11-12-13 UEY,No 04,0,(none in P6)
+GT-11,Pipe Bridge 11-12-13 UEY,No 03,16,MJCS11.UHY.N03
+GT-11,Pipe Bridge 11-12-13 UEY,No 02,16,MJCS11.UHY.N02
+GT-11,Pipe Bridge 11-12-13 UEY,No 01,16,MJCS11.UHY.N01
+GT-12,Outdoor Auxiliary Transformer,West,28,MJCS12.UBD2.W
+GT-12,Outdoor Auxiliary Transformer,North,28,MJCS12.UBD2.N
+GT-12,Pipe Bridge 11-12-13 UEY,No 04,16,MJCS12.UHY.N04
+GT-12,Pipe Bridge 11-12-13 UEY,No 03,16,MJCS12.UHY.N03
+GT-12,Pipe Bridge 11-12-13 UEY,No 02,16,MJCS12.UHY.N02
+GT-12,Pipe Bridge 11-12-13 UEY,No 01,16,MJCS12.UHY.N01
+GT-13,Outdoor Auxiliary Transformer,West,28,MJCS13.UBD2.W
+GT-13,Outdoor Auxiliary Transformer,North,28,MJCS13.UBD2.N
+GT-13,Pipe Bridge 11-12-13 UEY,No 04,15,MJCS13.UHY.N04
+GT-13,Pipe Bridge 11-12-13 UEY,No 03,16,MJCS13.UHY.N03
+GT-13,Pipe Bridge 11-12-13 UEY,No 02,16,MJCS13.UHY.N02
+GT-13,Pipe Bridge 11-12-13 UEY,No 01,16,MJCS13.UHY.N01
+HRSG-11,Pipe Bridge / Rack Foundations (UHY),Footing 01,16,MJCS11.UEY.F01
+HRSG-11,Pipe Bridge / Rack Foundations (UHY),Footing 02,16,MJCS11.UEY.F02
+HRSG-11,Pipe Bridge / Rack Foundations (UHY),Footing 03,16,MJCS11.UEY.F03
+HRSG-12,Pipe Bridge / Rack Foundations (UHY),Footing 01,16,MJCS12.UEY.F01
+HRSG-12,Pipe Bridge / Rack Foundations (UHY),Footing 02,16,MJCS12.UEY.F02
+HRSG-12,Pipe Bridge / Rack Foundations (UHY),Footing 03,16,MJCS12.UEY.F03
+HRSG-13,Pipe Bridge / Rack Foundations (UHY),Footing 01,16,MJCS13.UEY.F01
+Steam,Pipe Bridge / Racks 10UHY,Footing 01,16,MJCS10.UEY1.F01
+Steam,Pipe Bridge / Racks 10UHY,Footing 02,16,MJCS10.UEY1.F02
+Steam,Pipe Bridge / Racks 10UHY,Footing 03,16,MJCS10.UEY.F02

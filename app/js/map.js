@@ -93,8 +93,10 @@ export function distToShape(x, y, P) {
 const shapeArea = P => Math.abs(P.reduce((t, p, i) => { const q = P[(i + 1) % P.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
 
 // Network elements tracked per element that are not drawn as a shape on the layout.
+// A pipe is drawn along its route: e.l holds two or more points.
+const distToLine = (x, y, l) => l.slice(1).reduce((d, q, i) => Math.min(d, distToSeg(x, y, [l[i], q])), Infinity);
 export function nearbyNet(elements, x, y, radius) {
-  return elements.filter(e => e.p || e.l).map(e => ({ e, d: e.l ? distToSeg(x, y, e.l) : Math.hypot(x - e.p[0], y - e.p[1]) }))
+  return elements.filter(e => e.p || e.l).map(e => ({ e, d: e.l ? distToLine(x, y, e.l) : Math.hypot(x - e.p[0], y - e.p[1]) }))
     .filter(r => r.d <= radius).sort((p, q) => p.d - q.d);
 }
 // Shapes near a point: one row per building, or per network element when the shape is one.
@@ -122,7 +124,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   const W = X1 - X0;
   const sy = y => Y1 - y; // drawing Y goes up, screen Y goes down
   const ns = 'http://www.w3.org/2000/svg';
-  const NETCOL = { chem: '#8e44ad', oily: '#e67e22', storm: '#2f6db5' };
+  const NETCOL = { chem: '#8e44ad', oily: '#e67e22', storm: '#2f6db5', sea: '#0f9fb0', sewage: '#7a5230' };
   const P = pts => pts.map(p => `${(p[0] - X0).toFixed(2)},${(Y1 - p[1]).toFixed(2)}`).join(' ');
   container.innerHTML = '';
   const svg = document.createElementNS(ns, 'svg');
@@ -169,8 +171,8 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   function drawNetwork() {
     gNet.innerHTML = network.map((e, i) => {
       const col = colorForNet(e);
-      if (e.l) { const [[a, b], [c, d]] = e.l;
-        return `<g data-k="${e.kind || 'i'}" data-ne="${i}"><line x1="${a - X0}" y1="${sy(b)}" x2="${c - X0}" y2="${sy(d)}" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><line x1="${a - X0}" y1="${sy(b)}" x2="${c - X0}" y2="${sy(d)}" stroke="${col}" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" class="net-line"/></g>`; }
+      if (e.l) { const pts = e.l.map(([a, b]) => `${a - X0},${sy(b)}`).join(' ');
+        return `<g data-k="${e.kind || 'i'}" data-ne="${i}"><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" class="net-line${e.ax ? ' approx' : ''}"/></g>`; }
       return `<circle data-k="${e.kind || 'i'}" data-ne="${i}" cx="${e.p[0] - X0}" cy="${sy(e.p[1])}" r="0.9" fill="${col}" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke" class="net-pt${e.ax ? ' approx' : ''}"/>`;
     }).join('');
   }

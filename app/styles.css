@@ -131,6 +131,7 @@ body.map-mode main { padding: 0; max-width: none; }
 .map-banner .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .map-banner[hidden] { display: none; }
 .net-pt.approx { stroke-dasharray: 2 2; opacity: .8; }
+.net-line.approx { stroke-dasharray: 6 4; opacity: .8; }
 [data-ne] { cursor: pointer; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
 .chips button:disabled { opacity: .45; }

@@ -147,9 +147,16 @@ create table if not exists public.concerns (
   closed_by    uuid references auth.users,
   closed_at    timestamptz,
   close_note   text,
+  owner_name   text check (owner_name is null or length(owner_name) <= 120), -- who must act (team member or outside party)
+  owner_id     uuid references auth.users,             -- set when the owner is an app user
+  due_date     date,
   constraint concern_has_scope check (general or cardinality(areas) > 0)
 );
 create index if not exists concerns_created_idx on public.concerns (created_at desc);
+-- added 6-Dec (batch 8) for databases created before then:
+alter table public.concerns add column if not exists owner_name text check (owner_name is null or length(owner_name) <= 120);
+alter table public.concerns add column if not exists owner_id uuid references auth.users;
+alter table public.concerns add column if not exists due_date date;
 alter table public.concerns enable row level security;
 grant select, insert, update on public.concerns to authenticated;
 
@@ -162,4 +169,5 @@ create policy "users add own concerns" on public.concerns for insert to authenti
 
 drop policy if exists "owner or reviewer updates concerns" on public.concerns;
 create policy "owner or reviewer updates concerns" on public.concerns for update to authenticated
-  using (user_id = auth.uid() or public.is_reviewer()) with check (user_id = auth.uid() or public.is_reviewer());
+  using (user_id = auth.uid() or owner_id = auth.uid() or public.is_reviewer())
+  with check (user_id = auth.uid() or owner_id = auth.uid() or public.is_reviewer());

@@ -1,4 +1,5 @@
 import { makeExporter } from './p6export.js';
+import { renderDash } from './dashboard.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
 const cfg = window.APP_CONFIG || {};
 const configured = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -13,7 +14,7 @@ const isoDay = d => new Date(new Date(d).getTime() - new Date().getTimezoneOffse
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3000); };
 
 const S = {
-  tab: 'review', user: null, role: null,
+  tab: 'dashboard', user: null, role: null,
   acts: new Map(), actList: [], dataDate: '', project: '',
   entries: [], names: new Map(),
   f: { status: 'pending', area: '', building: '', trade: '', person: '', from: '', to: '', q: '' },
@@ -213,6 +214,18 @@ function renderSummary() {
   $('#incPending').onchange = e => { S._incPending = e.target.checked; render(); };
 }
 
+// ---------- Dashboard (same as the phone app, actual = P6 + approved site updates) ----------
+async function renderDashboard() {
+  if (!S.dash) { $('#view').innerHTML = '<div class="empty">Loading dashboard…</div>'; S.dash = await (await fetch('data/dashboard.json')).json(); }
+  if (S.tab !== 'dashboard') return;
+  const latest = latestByActivity({ includePending: false });
+  const X1 = X(), memo = new Map();
+  const pctOf = a => { if (!memo.has(a.id)) memo.set(a.id, X1.stateFor(a, latest).p); return memo.get(a.id); };
+  renderDash($('#view'), { D: S.dash, byId: S.acts, pctOf, today: isoDay(new Date()), dataDate: S.dataDate,
+    source: 'approved site updates', view: S.dashView || (S.dashView = { split: 'area' }),
+    onOpen: id => { S.tab = 'review'; S.f = { ...S.f, status: '', q: id }; render(); } });
+}
+
 // ---------- Export ----------
 function renderExport() {
   const today = isoDay(new Date());
@@ -229,7 +242,8 @@ function renderExport() {
     <div class="section">
       <h3>What's in the file</h3>
       <ul>
-        <li><b>TASK</b> sheet laid out for P6's Excel import: row 1 holds the P6 field names, row 2 the column titles. Activity ID, WBS code, status, actual start, actual finish, % complete.</li>
+        <li><b>TASK</b> sheet in P6's Excel import layout: row 1 holds the P6 field names, row 2 the column titles. Activity ID, status, actual start, actual finish, Activity % Complete. Import it in P6 with File, Import, Spreadsheet (XLS/XLSX).</li>
+        <li><b>Infra - Element Activities</b>, <b>Infra - Sumps &amp; Valve Ch</b> and <b>Raceways - Activity Tracker</b>: the tracking sheets in their own layout, with Actual Start, Actual Finish and % filled from the site updates (other rows keep the tracking-sheet values). Status, Earned and the other formula columns recalculate.</li>
         <li><b>Progress</b> sheet: the same rows with activity name, area, building, trade, who recorded it and when, and the P6 values before the update, for checking.</li>
         <li>Network activities (manholes, duct banks, pipes, chambers) are worked out from all their elements, weighted by amount. Elements without a site update keep their tracking-sheet progress.</li>
         <li><b>All updates</b> sheet: every site update in the period, including photos count, GPS and notes.</li>
@@ -237,7 +251,9 @@ function renderExport() {
       <div class="hint">Before the first real import, test it on a copy of the project. Export a few activities from P6 to Excel once and check that the column names in row 1 match your P6 version.</div>
     </div>
   </div>`;
-  $('#go').onclick = () => {
+  $('#go').onclick = async () => {
+    $('#exInfo').textContent = 'Loading the tracking sheets…';
+    if (!S.tracking) S.tracking = await fetch('data/tracking.json').then(r => r.json()).catch(() => []);
     const n = exportExcel({ upTo: $('#cut').value, includePending: $('#incP').checked, onlyChanged: $('#onlyChanged').checked });
     $('#exInfo').textContent = `${n} activit${n === 1 ? 'y' : 'ies'} exported.`;
   };
@@ -248,7 +264,7 @@ export const exportExcel = o => X().exportExcel(o);
 // ---------- Shell ----------
 function render() {
   document.querySelectorAll('#otabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
-  if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else renderExport();
+  if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else renderExport();
 }
 
 function renderLogin(msg = '') {
@@ -274,10 +290,19 @@ async function loadConcerns() {
   S.concerns = data;
 }
 const cScope = c => c.general ? 'General (all buildings)' : [...(c.areas || []), ...(c.buildings || []).map(b => b.split('|')[1] || b)].join(' · ');
+const isOverdue = c => c.status === 'open' && c.due_date && c.due_date < isoDay(new Date());
+const overDays = c => Math.round((new Date(isoDay(new Date())) - new Date(c.due_date)) / 86400000);
+const ownerOf = c => c.owner_name || (c.owner_id && S.names.get(c.owner_id)) || '';
 function shownConcerns() {
   const f = S.cf;
-  return (S.concerns || []).filter(c => (f.status === 'all' || c.status === f.status) &&
-    (!f.area || (f.area === '__general' ? c.general : c.general || (c.areas || []).includes(f.area))));
+  return (S.concerns || []).filter(c => (f.status === 'all' || (f.status === 'overdue' ? isOverdue(c) : c.status === f.status)) &&
+    (!f.area || (f.area === '__general' ? c.general : c.general || (c.areas || []).includes(f.area))))
+    .sort((x, y) => (isOverdue(y) - isOverdue(x)) || ((x.status === 'open' && x.due_date) || '9999').localeCompare((y.status === 'open' && y.due_date) || '9999') || y.created_at.localeCompare(x.created_at));
+}
+function concernBadge() {
+  const n = (S.concerns || []).filter(isOverdue).length;
+  const b = document.querySelector('#otabs button[data-tab="concerns"]');
+  if (b) b.innerHTML = 'Areas of concern' + (n ? ` <span class="badge">${n} overdue</span>` : '');
 }
 async function renderConcerns() {
   if (!S.concerns) { $('#view').innerHTML = '<div class="empty">Loading concerns…</div>'; try { await loadConcerns(); } catch (e) { $('#view').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; } }
@@ -285,24 +310,40 @@ async function renderConcerns() {
   const list = shownConcerns();
   $('#view').innerHTML = `<div class="filters">
       <label>Area <select id="cfa"><option value="">All areas</option><option value="__general" ${S.cf.area === '__general' ? 'selected' : ''}>General only</option>${areas.map(a => `<option ${a === S.cf.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
-      <label>Status <select id="cfs">${[['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => `<option value="${k}" ${S.cf.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Status <select id="cfs">${[['open', 'Open'], ['overdue', 'Overdue'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => `<option value="${k}" ${S.cf.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <button type="button" id="cRefresh">Refresh</button><button type="button" id="cExport">Export to Excel</button>
     </div>
     <div class="hint">${list.length} concern${list.length === 1 ? '' : 's'}. Filtering by an area also shows the general ones.</div>
-    <div class="tablewrap"><table><thead><tr><th>Raised</th><th>By</th><th>Concern</th><th>Affects</th><th>Status</th><th>Photos</th><th></th></tr></thead><tbody>
-      ${list.map(c => `<tr><td>${fmtTime(c.created_at)}</td><td>${esc(S.names.get(c.user_id) || '')}</td>
+    <div class="tablewrap"><table><thead><tr><th>Raised</th><th>By</th><th>Concern</th><th>Affects</th><th>Owner</th><th>Due date</th><th>Status</th><th>Photos</th><th></th></tr></thead><tbody>
+      ${list.map(c => `<tr class="${isOverdue(c) ? 'over' : ''}"><td>${fmtTime(c.created_at)}</td><td>${esc(S.names.get(c.user_id) || '')}</td>
         <td><b>${esc(c.title)}</b>${c.details ? `<div class="hint" style="white-space:pre-wrap">${esc(c.details)}</div>` : ''}</td>
         <td>${esc(cScope(c))}</td>
+        <td><input list="oPeople" data-cown="${c.id}" value="${esc(ownerOf(c))}" placeholder="Set owner" maxlength="120" style="min-width:140px"></td>
+        <td><input type="date" data-cdue="${c.id}" value="${esc(c.due_date || '')}">${isOverdue(c) ? `<div><span class="tag over">Overdue ${overDays(c)} d</span></div>` : ''}</td>
         <td>${c.status === 'open' ? 'Open' : `Closed ${fmtDate(c.closed_at?.slice(0, 10))}${c.close_note ? '<div class="hint">' + esc(c.close_note) + '</div>' : ''}`}</td>
         <td>${c.photo_paths?.length ? `<button type="button" data-cph="${c.id}">${c.photo_paths.length} photo${c.photo_paths.length > 1 ? 's' : ''}</button>` : ''}</td>
-        <td><button type="button" data-ctog="${c.id}">${c.status === 'open' ? 'Close' : 'Reopen'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No concerns.</td></tr>'}
-    </tbody></table></div>`;
+        <td><button type="button" data-ctog="${c.id}">${c.status === 'open' ? 'Close' : 'Reopen'}</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">No concerns.</td></tr>'}
+    </tbody></table></div>
+    <datalist id="oPeople">${[...new Set(S.names.values())].sort().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+  concernBadge();
+  const saveAssign = async (c, patch) => {
+    const { error } = await supa.from('concerns').update(patch).eq('id', c.id);
+    if (error) return toast(error.message);
+    Object.assign(c, patch); renderConcerns(); toast('Saved');
+  };
+  $('#view').querySelectorAll('[data-cown]').forEach(i => i.onchange = () => {
+    const c = S.concerns.find(x => x.id === i.dataset.cown), name = i.value.trim() || null;
+    const hit = name && [...S.names.entries()].find(([, n]) => n.toLowerCase() === name.toLowerCase());
+    saveAssign(c, { owner_name: name, owner_id: hit ? hit[0] : null });
+  });
+  $('#view').querySelectorAll('[data-cdue]').forEach(i => i.onchange = () => saveAssign(S.concerns.find(x => x.id === i.dataset.cdue), { due_date: i.value || null }));
   $('#cfa').onchange = e => { S.cf.area = e.target.value; renderConcerns(); };
   $('#cfs').onchange = e => { S.cf.status = e.target.value; renderConcerns(); };
   $('#cRefresh').onclick = async () => { S.concerns = null; renderConcerns(); };
   $('#cExport').onclick = () => {
     const rows = shownConcerns().map(c => ({ Raised: fmtTime(c.created_at), By: S.names.get(c.user_id) || '', Concern: c.title, Details: c.details || '',
       General: c.general ? 'Yes' : '', Areas: (c.areas || []).join(', '), Buildings: (c.buildings || []).map(b => b.split('|')[1] || b).join(', '),
+      Owner: ownerOf(c), 'Due date': c.due_date || '', Overdue: isOverdue(c) ? `${overDays(c)} days` : '',
       Status: c.status, Closed: c.closed_at ? fmtTime(c.closed_at) : '', 'Closing note': c.close_note || '', Photos: (c.photo_paths || []).length }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Concerns');
     XLSX.writeFile(wb, `Areas of concern ${isoDay(new Date())}.xlsx`);
@@ -333,6 +374,7 @@ async function start(user) {
   $('#view').innerHTML = '<div class="empty">Loading updates…</div>';
   await loadEntries();
   render();
+  loadConcerns().then(concernBadge).catch(() => {});
 }
 
 async function boot() {

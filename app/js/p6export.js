@@ -45,6 +45,7 @@ function stateFor(a, latest) {
 
 function p6Status(e) { return e.actual_finish ? 'Completed' : e.actual_start ? 'In Progress' : 'Not Started'; }
 const xdate = d => d ? new Date(d + 'T08:00:00') : null; // 08:00 = typical P6 day start
+const day = d => d ? new Date(d + 'T00:00:00') : null; // tracking sheets hold plain dates
 
 function exportExcel({ upTo, includePending, onlyChanged }) {
   const latest = latestByActivity({ includePending, upTo });
@@ -53,10 +54,12 @@ function exportExcel({ upTo, includePending, onlyChanged }) {
   if (onlyChanged) rows = rows.filter(({ e, a }) => Number(e.pct_complete) !== Number(a.p) || (e.actual_start || null) !== (a.as || null) || (e.actual_finish || null) !== (a.af || null));
   rows.sort((x, y) => x.e.activity_id.localeCompare(y.e.activity_id));
 
+  // P6 spreadsheet import layout: sheet TASK, row 1 = P6 field names, row 2 = captions, one row per activity.
+  // Only the fields being updated are included (Activity ID identifies the row; no WBS, so nothing moves).
   const task = [
-    ['task_code', 'wbs_id', 'status_code', 'act_start_date', 'act_end_date', 'complete_pct'],
-    ['Activity ID', 'WBS Code', 'Activity Status', 'Actual Start', 'Actual Finish', 'Activity % Complete'],
-    ...rows.map(({ e, a }) => [e.activity_id, a.wc || '', p6Status(e), xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete)]),
+    ['task_code', 'status_code', 'act_start_date', 'act_end_date', 'complete_pct'],
+    ['Activity ID', 'Activity Status', 'Actual Start', 'Actual Finish', 'Activity % Complete'],
+    ...rows.map(({ e, a }) => [e.activity_id, p6Status(e), xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete)]),
   ];
   const progress = [
     ['Activity ID', 'Activity Name', 'Area', 'Building', 'Trade', 'Actual Start', 'Actual Finish', '% Complete',
@@ -73,12 +76,37 @@ function exportExcel({ upTo, includePending, onlyChanged }) {
   ];
 
   const wb = XLSX.utils.book_new();
+  // Updated tracking sheets (same layout as the tracking workbooks), per element and activity.
+  const trackTabs = (S.tracking || []).map(T => {
+    const aoa = [...T.top, T.head];
+    let changed = 0;
+    const toCell = v => v && typeof v === 'object' && v.d ? new Date(v.d + 'T00:00:00') : v;
+    for (const r of T.rows) {
+      const row = T.head.map((_, i) => toCell(r[i] ?? null));
+      const e = latest.get(`${r[T.cols.act]}|${r[T.cols.el]}`);
+      if (e) {
+        row[T.cols.s] = day(e.actual_start); row[T.cols.f] = day(e.actual_finish);
+        row[T.cols.p] = Math.min(100, Number(e.pct_complete)) / 100; changed++;
+      }
+      aoa.push(row);
+    }
+    const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true, dateNF: 'dd-mmm-yy' });
+    const first = T.top.length + 2; // first data row (1-based)
+    T.rows.forEach((_, i) => {
+      const rn = first + i;
+      for (const [c, f] of Object.entries(T.formulas)) ws[XLSX.utils.encode_cell({ r: rn - 1, c: Number(c) })] = { t: 'n', f: f.slice(1).replaceAll('{r}', rn) };
+      const pc = ws[XLSX.utils.encode_cell({ r: rn - 1, c: T.cols.p })]; if (pc) pc.z = '0%';
+    });
+    ws['!cols'] = T.head.map(h => ({ wch: Math.min(40, Math.max(9, String(h || '').length + 2)) }));
+    return { ws, name: T.tab, changed };
+  });
   const add = (aoa, name, widths) => {
     const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true, dateNF: 'dd-mmm-yy' });
     ws['!cols'] = widths.map(w => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
-  add(task, 'TASK', [22, 30, 14, 14, 14, 12]);
+  add(task, 'TASK', [22, 14, 14, 14, 12]);
+  for (const t of trackTabs) XLSX.utils.book_append_sheet(wb, t.ws, t.name);
   add(progress, 'Progress', [22, 50, 18, 26, 18, 12, 12, 10, 10, 12, 12, 10, 6, 18, 16, 12, 40]);
   add(allRows, 'All updates', [16, 18, 22, 22, 50, 18, 26, 18, 12, 12, 10, 8, 11, 11, 8, 40, 12, 30]);
   XLSX.writeFile(wb, `P6 progress update ${upTo || isoDay(new Date())}.xlsx`, { cellDates: true });

@@ -1,5 +1,7 @@
 import { store } from './store.js';
 import { compressPhoto } from './photos.js';
+import { renderDash, sar } from './dashboard.js';
+import { voiceSupported, listen, parseProgress } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 
@@ -116,6 +118,7 @@ async function runSync({ auto = false } = {}) {
   try {
     const res = await syncNow(msg => { $('#syncLabel').textContent = msg; });
     await loadLocal();
+    setTimeout(() => concernReminder().catch(() => {}), 3200); // after the sync message
     toast(res.uploaded ? `Synced ${res.uploaded} update${res.uploaded > 1 ? 's' : ''}` : 'Up to date');
   } catch (e) {
     state.syncError = e.message;
@@ -230,7 +233,7 @@ function renderActivities() {
     ${nf.inGroup ? `<select id="fEl"><option value="">${isRw ? (f.net === 'Duct banks' ? 'All duct banks in this group' : f.net === 'Manholes' ? 'All manholes in this group' : 'All manholes & duct banks') : 'All elements in this group'}</option>${[...nf.inGroup].sort((x, y) => natural(x.n, y.n)).map(e => `<option value="${esc(e.k)}" ${e.k === f.el ? 'selected' : ''}>${esc(e.n)}${isRw ? '' : ' · ' + esc(e.t)}</option>`).join('')}</select>` : ''}`;
   $('#view').innerHTML = `
     <div class="filters">
-      <input type="search" id="q" placeholder="Search activity ID or name" value="${esc(f.q)}" autocomplete="off">
+      <div class="qrow"><input type="search" id="q" placeholder="Search activity ID or name" value="${esc(f.q)}" autocomplete="off">${voiceSupported ? '<button type="button" class="btn mic" id="vFind" aria-label="Speak the progress">🎤</button>' : ''}</div>
       <select id="fArea">${options(keep(uniq(pool, 'a'), 'area'), f.area, 'All areas')}</select>
       <div class="row">
         <select id="fBuilding">${options(keep(uniq(inArea, 'b'), 'building'), f.building, 'All buildings')}</select>
@@ -255,6 +258,68 @@ function renderActivities() {
   let tmr; $('#q').oninput = e => { clearTimeout(tmr); tmr = setTimeout(() => { f.q = e.target.value; state.limit = PAGE; saveFilters(); render(); $('#q').focus(); const v = $('#q').value; $('#q').setSelectionRange(v.length, v.length); }, 250); };
   $('#view').querySelectorAll('[data-chip]').forEach(b => b.onclick = () => set('chip', b.dataset.chip));
   $('#more')?.addEventListener('click', () => { state.limit += PAGE; render(); });
+  $('#vFind')?.addEventListener('click', e => voiceFind(e.currentTarget));
+}
+
+// ---------- Voice: "manhole MH-12 forty percent started yesterday" ----------
+// Finds the element or activity from the words, opens its form and fills the fields; the user checks and taps Save.
+const compact = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+async function voiceHear(btn) {
+  btn.classList.add('on'); btn.disabled = true;
+  try { return await listen(); }
+  catch (e) { toast(e.message); return null; }
+  finally { btn.classList.remove('on'); btn.disabled = false; }
+}
+async function voiceFind(btn) {
+  toast('Listening… e.g. “MH-12 forty percent started yesterday”');
+  const heard = await voiceHear(btn);
+  if (!heard) return;
+  const today = todayISO();
+  let best = null;
+  for (const text of heard) {
+    const p = parseProgress(text, today), key = compact(p.rest);
+    if (!key) { best = best || { text, p, els: [], acts: [] }; continue; }
+    const scope = filtered();
+    const ids = new Set(scope.map(a => a.id));
+    // elements in the current filters first (names like MH-12 repeat across groups), then everywhere
+    const elHits = pool => pool.filter(el => compact(el.n).length >= 3 && key.includes(compact(el.n)));
+    let els = elHits(netScope(scope));
+    if (!els.length) els = elHits(state.net.elements);
+    const longest = Math.max(0, ...els.map(el => compact(el.n).length));
+    els = els.filter(el => compact(el.n).length === longest && !el.hide);
+    if (els.length > 1) { // same name in several places: keep the ones whose area / group words were also said ("GT-13 group 7 MH-01")
+      const said = compact(p.rest.replace(/\bgroup\s*0?(\d+)/g, (_, n) => 'g' + n.padStart(2, '0')));
+      const hits = el => el.k.toLowerCase().replace(/-(\d)/g, '$1').split(/[-\s]+/).filter(t => t.length >= 2 && said.includes(compact(t))).length;
+      const top = Math.max(...els.map(hits));
+      els = els.filter(el => hits(el) === top);
+    }
+    const acts = els.length ? [] : state.activities.filter(a => key.includes(compact(a.id)) || (key.length >= 4 && compact(a.id).includes(key)));
+    const cand = { text, p, els, acts };
+    if (!best || (cand.els.length || cand.acts.length) && (!(best.els.length || best.acts.length) || cand.els.length + cand.acts.length < best.els.length + best.acts.length)) best = cand;
+    if (els.length === 1 || acts.length === 1) break;
+  }
+  const { text, p, els, acts } = best;
+  state.voicePending = { p, text, at: Date.now() };
+  state._entries = await store.all('entries');
+  if (els.length === 1) {
+    const el = els[0], inScope = el.a.filter(x => state.byId.has(x[0]));
+    if (inScope.length === 1) return openActivity(inScope[0][0], el.k);
+    openNetElement(el); return toast(`Heard “${text}”. Pick the activity for ${el.n}; the values you said will be filled in.`);
+  }
+  if (acts.length === 1) return openActivity(acts[0].id);
+  state.f.q = els.length ? '' : p.rest; state.limit = PAGE; saveFilters(); render();
+  toast(els.length > 1 ? `Heard “${text}”: ${els.length} elements are called that. Choose the area and building, then tap the mic again.`
+    : `Heard “${text}”. Pick the activity; the values you said will be filled in.`);
+}
+// Apply spoken values to the open form (from the form's mic, or carried over from the Activities tab mic).
+function applyVoice(sheet, v, setPct) {
+  const { p, text } = v;
+  if (p.start) $('#aStart', sheet).value = p.start;
+  if (p.pct != null) setPct(p.pct);
+  if (p.finish) { $('#aFinish', sheet).value = p.finish; setPct(100); }
+  if (p.note) $('#note', sheet).value = p.note;
+  const said = [p.pct != null && p.pct + '%', p.start && 'start ' + fmtDate(p.start), p.finish && 'finish ' + fmtDate(p.finish), p.note && 'note'].filter(Boolean);
+  $('#vHeard', sheet).innerHTML = `Heard “${esc(text)}”. ${said.length ? 'Filled in: ' + esc(said.join(', ')) + '. Check, then tap Save.' : 'Nothing to fill in. Try e.g. “60 percent started yesterday”.'}`;
 }
 
 async function renderUpdates() {
@@ -363,7 +428,9 @@ async function exportFromPhone() {
     const { data: profs } = await supa.from('profiles').select('id, full_name');
     if (!window.XLSX) await loadScript('vendor/xlsx.full.min.js');
     const { makeExporter } = await import('./p6export.js');
-    const n = makeExporter({ entries, actList: state.activities, acts: state.byId, net: state.net,
+    info.textContent = 'Loading the tracking sheets…';
+    const tracking = await fetch('data/tracking.json').then(r => r.json()).catch(() => []);
+    const n = makeExporter({ entries, actList: state.activities, acts: state.byId, net: state.net, tracking,
       names: new Map((profs || []).map(p => [p.id, p.full_name || p.id.slice(0, 8)])) })
       .exportExcel({ upTo: $('#exCut').value, includePending: $('#exPend').checked, onlyChanged: $('#exChanged').checked });
     info.textContent = `${n} activit${n === 1 ? 'y' : 'ies'} exported from ${entries.length} updates.`;
@@ -404,104 +471,16 @@ function render() {
   else renderSettings();
 }
 
-// ---------- Dashboard ----------
-// 1) Whole project, value of work: planned to date from the baseline (value x elapsed share of
-//    baseline dates) against earned (value x current %, including site updates on this phone).
-// 2) The agreed monthly lookahead target: increment from the start-of-month % to the target %,
-//    planned to date spread over the lookahead dates, actual = increment earned so far.
-const sar = v => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : Math.round(v)) + ' SAR';
-const pc = v => (Math.round(v * 10) / 10) + '%';
-const dayMs = d => new Date(d + 'T00:00:00').getTime();
-function shareElapsed(start, finish, todayEnd) {
-  if (!start || !finish) return 0;
-  const s0 = dayMs(start), f0 = dayMs(finish) + 86400000;
-  if (todayEnd <= s0) return 0;
-  if (todayEnd >= f0) return 1;
-  return (todayEnd - s0) / (f0 - s0);
-}
+// ---------- Dashboard (shared with the office page: js/dashboard.js) ----------
 async function loadDashData() {
   if (!state.dash) state.dash = await (await fetch('data/dashboard.json')).json();
   return state.dash;
 }
-function dashRows(list, keyFn) {
-  const m = new Map();
-  for (const r of list) {
-    const k = keyFn(r) || 'Other';
-    const t = m.get(k) || { k, total: 0, plan: 0, act: 0 };
-    t.total += r.total; t.plan += r.plan; t.act += r.act; m.set(k, t);
-  }
-  return [...m.values()].sort((x, y) => y.total - x.total);
-}
-function barRow(t, unitLabel) {
-  const pPct = t.total ? t.plan / t.total * 100 : 0, aPct = t.total ? t.act / t.total * 100 : 0;
-  const behind = aPct + 0.05 < pPct;
-  return `<div class="drow"><div class="top"><b>${esc(t.k)}</b><span>${unitLabel === '%' ? `${pc(aPct)} vs ${pc(pPct)} planned` : `${sar(t.act)} of ${sar(t.total)}`}</span></div>
-    <div class="dbar"><i style="width:${Math.min(100, aPct)}%;${behind ? 'background:var(--warn)' : ''}"></i><s style="left:${Math.min(99.5, pPct)}%"></s></div>
-    ${unitLabel === '%' ? '' : `<div class="hint">Planned to date ${sar(t.plan)} · ${t.total ? pc(t.act / t.total * 100) : '–'} of target achieved${behind ? ' · behind plan by ' + sar(t.plan - t.act) : ''}</div>`}</div>`;
-}
-function dashOpen() { try { return JSON.parse(localStorage.getItem('dashOpen') || '{}'); } catch { return {}; } }
 async function renderDashboard() {
   const D = await loadDashData();
   if (state.tab !== 'dashboard') return;
-  const today = todayISO(), todayEnd = dayMs(today) + 86400000;
-  const view = state.dashView || (state.dashView = { split: 'area' });
-
-  // 1) Overall value of work
-  const ov = [];
-  for (const [id, [v, bs, bf]] of Object.entries(D.values)) {
-    const a = state.byId.get(id); if (!a) continue;
-    ov.push({ a, total: v, plan: v * shareElapsed(bs, bf, todayEnd), act: v * Math.min(100, current(a).pct) / 100 });
-  }
-  const T = dashRows(ov, () => 'Whole project')[0] || { total: 0, plan: 0, act: 0 };
-  const spi = T.plan ? T.act / T.plan : 0;
-
-  // 2) Monthly lookahead
-  const L = D.lookahead;
-  const la = L.rows.map(([id, b, p0, t, st, fi, area, eng, trade]) => {
-    const a = state.byId.get(id);
-    const cur = a ? Math.min(100, current(a).pct) : p0;
-    const inc = b * (t - p0) / 100;
-    return { id, a, area, eng, trade, total: inc, plan: inc * shareElapsed(st, fi, todayEnd), act: Math.max(0, Math.min(inc, b * (cur - p0) / 100)), fi };
-  });
-  const LT = dashRows(la, () => 'all')[0] || { total: 0, plan: 0, act: 0 };
-  const monthName = L.month ? new Date(L.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Month';
-  const splitKey = { area: r => r.area, eng: r => r.eng, trade: r => r.trade }[view.split];
-  const behind = la.filter(r => r.plan - r.act > 1).sort((x, y) => (y.plan - y.act) - (x.plan - x.act)).slice(0, 15);
-
-  const open = dashOpen();
-  const sec = (id, title, body) => `<details class="section dsec" data-sec="${id}" ${open[id] === false ? '' : 'open'}><summary><h3>${title}</h3></summary>${body}</details>`;
-  $('#view').innerHTML = `<div class="dash">
-    <div class="seg"><button class="btn" type="button" id="dExpand">Expand all</button><button class="btn" type="button" id="dCollapse">Collapse all</button></div>
-    ${sec('overall', 'Overall progress (value of work)', `
-      <div class="hint">Planned from the baseline to ${fmtDate(today)}; actual from P6 ${fmtDate(state.dataDate)} plus site updates on this phone.</div>
-      <div class="kpis" style="margin-top:8px">
-        <div class="kpi"><b>${pc(T.total ? T.act / T.total * 100 : 0)}</b><span>Actual · ${sar(T.act)}</span></div>
-        <div class="kpi"><b>${pc(T.total ? T.plan / T.total * 100 : 0)}</b><span>Planned to date · ${sar(T.plan)}</span></div>
-        <div class="kpi ${spi >= 0.95 ? 'good' : 'bad'}"><b>${spi.toFixed(2)}</b><span>SPI (actual ÷ planned)</span></div>
-        <div class="kpi"><b>${sar(T.total)}</b><span>Total value of work</span></div>
-      </div>
-      <div class="dkey" style="margin-top:8px"><span><i></i>Actual</span><span><s></s>Planned to date</span></div>
-      ${dashRows(ov, r => r.a.a).map(t => barRow(t, '%')).join('')}`)}
-    ${sec('lookahead', esc(monthName) + ' lookahead target', `
-      <div class="hint">Agreed target from the ${esc(L.name)} sheet: ${la.length.toLocaleString()} activities. Planned to date is spread over each activity's lookahead dates.</div>
-      <div class="kpis" style="margin-top:8px">
-        <div class="kpi"><b>${sar(LT.total)}</b><span>Month target</span></div>
-        <div class="kpi"><b>${sar(LT.plan)}</b><span>Planned to ${fmtDate(today)}</span></div>
-        <div class="kpi ${LT.act + 1 >= LT.plan ? 'good' : 'bad'}"><b>${sar(LT.act)}</b><span>Actual so far</span></div>
-        <div class="kpi"><b>${pc(LT.total ? LT.act / LT.total * 100 : 0)}</b><span>Of target achieved</span></div>
-      </div>
-      <div class="chips" style="margin:10px 0 2px">${[['area', 'By area'], ['eng', 'By engineer'], ['trade', 'By trade']].map(([k, l]) => `<button type="button" data-split="${k}" class="${view.split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="dkey"><span><i></i>Actual</span><span><s></s>Planned to date</span><span>bar = month target</span></div>
-      ${dashRows(la, splitKey).map(t => barRow(t, 'sar')).join('')}`)}
-    ${sec('behind', 'Furthest behind the lookahead plan', `
-      <div class="list">${behind.map(r => r.a ? `<button class="card" type="button" data-open="${esc(r.id)}"><div class="id">${esc(r.id)} · ${esc(r.eng)}</div><div class="name">${esc(r.a.n)}</div>
-        <div class="meta"><span class="tag A">${sar(r.plan - r.act)} behind</span><span>target ${sar(r.total)}</span><span>finish ${fmtDate(r.fi)}</span></div></button>` : '').join('') || '<div class="empty">Nothing is behind the plan yet.</div>'}</div>`)}
-  </div>`;
-  const saveOpen = () => { const o = {}; $('#view').querySelectorAll('[data-sec]').forEach(d => { o[d.dataset.sec] = d.open; }); try { localStorage.setItem('dashOpen', JSON.stringify(o)); } catch { /* private mode */ } };
-  $('#view').querySelectorAll('[data-sec]').forEach(d => d.addEventListener('toggle', saveOpen));
-  $('#dExpand').onclick = () => { $('#view').querySelectorAll('[data-sec]').forEach(d => { d.open = true; }); saveOpen(); };
-  $('#dCollapse').onclick = () => { $('#view').querySelectorAll('[data-sec]').forEach(d => { d.open = false; }); saveOpen(); };
-  $('#view').querySelectorAll('[data-split]').forEach(b => b.onclick = () => { view.split = b.dataset.split; renderDashboard(); });
+  renderDash($('#view'), { D, byId: state.byId, pctOf: a => current(a).pct, today: todayISO(), dataDate: state.dataDate,
+    source: 'site updates on this phone', view: state.dashView || (state.dashView = { split: 'area' }) });
 }
 
 // ---------- Areas of concern ----------
@@ -510,7 +489,30 @@ async function renderDashboard() {
 async function concernCtx() {
   const [list, people] = await Promise.all([store.all('concerns'), store.get('meta', 'people')]);
   const me = state.user?.id ? people?.[state.user.id] : null;
+  state._people = people || {};
   return { list: list.sort((x, y) => y.created_at.localeCompare(x.created_at)), people: people || {}, canReview: ['reviewer', 'admin'].includes(me?.role) };
+}
+const isOverdue = c => c.status === 'open' && c.due_date && c.due_date < todayISO();
+const dueSoon = c => c.status === 'open' && c.due_date && !isOverdue(c) && (dayNum(c.due_date) - dayNum(todayISO())) <= 3;
+const dayNum = d => Math.round(new Date(d + 'T00:00:00').getTime() / 86400000);
+const isMine = c => state.user?.id && (c.owner_id === state.user.id || (!c.owner_id && c.user_id === state.user.id));
+const dueTag = c => !c.due_date ? '' : isOverdue(c) ? `<span class="tag over">Overdue ${dayNum(todayISO()) - dayNum(c.due_date)} d</span>`
+  : c.status === 'open' ? `<span class="tag ${dueSoon(c) ? 'A' : 'N'}">Due ${fmtDate(c.due_date)}</span>` : '';
+const ownerText = (c, people) => c.owner_name || (c.owner_id && people[c.owner_id]?.name) || '';
+// Badge on the Concerns tab: open concerns that are overdue and mine (owner, or raised by me with no owner).
+async function refreshConcernBadge() {
+  const n = (await store.all('concerns')).filter(c => isOverdue(c) && isMine(c)).length;
+  const b = document.querySelector('#tabs button[data-tab="concerns"]');
+  if (b) b.innerHTML = 'Concerns' + (n ? ` <span class="badge">${n}</span>` : '');
+  return n;
+}
+// Reminder once a day when the app opens or after a sync.
+async function concernReminder() {
+  const n = await refreshConcernBadge();
+  let last = ''; try { last = localStorage.getItem('concernRemind') || ''; } catch { /* private mode */ }
+  if (!n || last === todayISO()) return;
+  try { localStorage.setItem('concernRemind', todayISO()); } catch { /* private mode */ }
+  toast(`Reminder: ${n} concern${n > 1 ? 's' : ''} assigned to you ${n > 1 ? 'are' : 'is'} overdue. See the Concerns tab.`);
 }
 const scopeText = c => c.general ? 'General (all buildings)' : [...(c.areas || []), ...(c.buildings || []).map(b => b.split('|')[1] || b)].join(' · ');
 
@@ -519,27 +521,45 @@ async function renderConcerns() {
   if (state.tab !== 'concerns') return;
   const cf = state.cf || (state.cf = { area: '', status: 'open' });
   const areas = uniq(state.activities, 'a');
-  const shown = list.filter(c => (cf.status === 'all' || c.status === cf.status) &&
+  const stOk = c => cf.status === 'all' ? true : cf.status === 'overdue' ? isOverdue(c) : cf.status === 'mine' ? c.status === 'open' && isMine(c) : c.status === cf.status;
+  const shown = list.filter(c => stOk(c) &&
     (!cf.area || (cf.area === '__general' ? c.general : c.general || (c.areas || []).includes(cf.area))));
+  // overdue first, then by due date, then newest
+  shown.sort((x, y) => (isOverdue(y) - isOverdue(x)) || ((x.status === 'open' && x.due_date) || '9999').localeCompare((y.status === 'open' && y.due_date) || '9999') || y.created_at.localeCompare(x.created_at));
+  const nOver = list.filter(isOverdue).length;
   $('#view').innerHTML = `
     <div class="filters">
       <button class="btn primary block" id="newConcern" type="button">＋ New concern</button>
       <select id="cArea"><option value="">All areas</option><option value="__general" ${cf.area === '__general' ? 'selected' : ''}>General (all buildings) only</option>${areas.map(a => `<option ${a === cf.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
-      <div class="chips">${[['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => `<button type="button" data-cs="${k}" class="${cf.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="chips">${[['open', 'Open'], ['overdue', `Overdue${nOver ? ' (' + nOver + ')' : ''}`], ['mine', 'Mine'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => `<button type="button" data-cs="${k}" class="${cf.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     </div>
     <div class="count">${shown.length} concern${shown.length === 1 ? '' : 's'}${cf.area && cf.area !== '__general' ? ' affecting ' + esc(cf.area) + ' (including general ones)' : ''}</div>
     <div class="list">${shown.map(c => `<button class="card" type="button" data-cid="${esc(c.id)}">
       <div class="id">${fmtTime(c.created_at)} · ${esc(people[c.user_id]?.name || (c.isNew ? 'me' : 'team'))}</div>
       <div class="name">${esc(c.title)}</div>
-      <div class="meta"><span class="tag ${c.status === 'open' ? 'A' : 'C'}">${c.status === 'open' ? 'Open' : 'Closed'}</span><span>${esc(scopeText(c))}</span>
+      <div class="meta"><span class="tag ${c.status === 'open' ? 'A' : 'C'}">${c.status === 'open' ? 'Open' : 'Closed'}</span>${dueTag(c)}<span>${esc(scopeText(c))}</span>${ownerText(c, people) ? `<span>Owner: ${esc(ownerText(c, people))}</span>` : ''}
         ${(c.photo_count || c.photo_paths?.length) ? `<span>${c.photo_count || c.photo_paths.length} photo(s)</span>` : ''}${c.dirty ? '<span class="tag local">Not synced</span>' : ''}</div>
     </button>`).join('') || '<div class="empty">No concerns here yet. They appear after you add one or sync.</div>'}</div>`;
+  refreshConcernBadge();
   $('#newConcern').onclick = () => openConcernForm();
   $('#cArea').onchange = e => { cf.area = e.target.value; renderConcerns(); };
   $('#view').querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { cf.status = b.dataset.cs; renderConcerns(); });
   $('#view').querySelectorAll('[data-cid]').forEach(b => b.onclick = () => openConcern(list.find(c => c.id === b.dataset.cid)));
 }
 
+// Owner (a team member from the list, or any name, e.g. a subcontractor) and due date.
+function ownerDueFields(c, people = state._people || {}) {
+  const names = Object.values(people).map(p => p.name).filter(Boolean).sort();
+  return `<div class="row2">
+      <label class="field">Owner <span class="hint">who must act</span><input id="cOwner" list="cPeople" maxlength="120" value="${esc(c.owner_name || '')}" placeholder="Name"></label>
+      <label class="field">Due date<input type="date" id="cDue" value="${esc(c.due_date || '')}"></label>
+    </div><datalist id="cPeople">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+}
+function readOwnerDue(root, people = state._people || {}) {
+  const owner_name = $('#cOwner', root).value.trim() || null;
+  const hit = owner_name && Object.entries(people).find(([, p]) => (p.name || '').toLowerCase() === owner_name.toLowerCase());
+  return { owner_name, owner_id: hit ? hit[0] : null, due_date: $('#cDue', root).value || null };
+}
 function openConcernForm() {
   const sheet = $('#sheet');
   const areas = uniq(state.activities, 'a');
@@ -550,6 +570,7 @@ function openConcernForm() {
     <form class="body" id="cForm" novalidate>
       <label class="field">Concern<input id="cTitle" maxlength="200" placeholder="e.g. Clash between duct bank and foundation"></label>
       <label class="field">Details <span class="hint">optional</span><textarea id="cDetails" placeholder="What is the problem, what is needed, who should act"></textarea></label>
+      ${ownerDueFields({})}
       <div class="field" style="display:grid;gap:6px"><b style="font-size:14px">Affected area</b>
         <div class="chips wrap"><button type="button" id="cGeneral">General (all buildings)</button>${areas.map(a => `<button type="button" data-ca="${esc(a)}">${esc(a)}</button>`).join('')}</div>
         <div id="cBuildings"></div>
@@ -599,6 +620,7 @@ function openConcernForm() {
       areas: sel.general ? [] : [...sel.areas], buildings: sel.general ? [] : [...sel.buildings],
       photo_count: photos.length, photo_paths: [], lat: pos?.lat ?? null, lng: pos?.lng ?? null,
       status: 'open', user_id: state.user?.id || null, created_at: new Date().toISOString(), dirty: true, isNew: true,
+      ...readOwnerDue(sheet),
     };
     for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i].blob, `c:${c.id}/${i}`);
     await store.put('concerns', c);
@@ -612,7 +634,7 @@ function openConcernForm() {
 async function openConcern(c) {
   const { people, canReview } = await concernCtx();
   const mine = c.user_id && c.user_id === state.user?.id;
-  const canClose = mine || canReview || c.isNew;
+  const canClose = mine || canReview || c.isNew || (c.owner_id && c.owner_id === state.user?.id);
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(c.title)}</h2>
       <div class="hint">Raised ${fmtTime(c.created_at)} by ${esc(people[c.user_id]?.name || (c.isNew ? 'me' : 'team'))}</div></div>
@@ -620,9 +642,13 @@ async function openConcern(c) {
     <div class="body">
       <dl class="facts"><dt>Status</dt><dd><span class="tag ${c.status === 'open' ? 'A' : 'C'}">${c.status === 'open' ? 'Open' : 'Closed'}</span>${c.dirty ? ' <span class="tag local">Not synced</span>' : ''}</dd>
         <dt>Affects</dt><dd>${esc(scopeText(c))}</dd>
+        <dt>Owner</dt><dd>${esc(ownerText(c, people)) || '<span class="hint">not set</span>'}</dd>
+        <dt>Due</dt><dd>${c.due_date ? fmtDate(c.due_date) + ' ' + dueTag(c) : '<span class="hint">not set</span>'}</dd>
         ${c.closed_at ? `<dt>Closed</dt><dd>${fmtTime(c.closed_at)}${c.closed_by && people[c.closed_by] ? ' by ' + esc(people[c.closed_by].name) : ''}${c.close_note ? ' · ' + esc(c.close_note) : ''}</dd>` : ''}</dl>
       ${c.details ? `<p style="white-space:pre-wrap;margin:0">${esc(c.details)}</p>` : ''}
       <div class="thumbs" id="cPhotos"></div>
+      ${canClose && c.status === 'open' ? `<details class="bpick"><summary>Change owner or due date</summary>${ownerDueFields(c, people)}
+        <button class="btn block" id="cAssign" type="button">Save owner and due date</button></details>` : ''}
       ${canClose ? (c.status === 'open'
         ? `<label class="field">Closing note <span class="hint">optional</span><input id="cNote" placeholder="e.g. resolved by RFI-112"></label><button class="btn primary block" id="cToggle" type="button">Mark as closed</button>`
         : '<button class="btn block" id="cToggle" type="button">Reopen</button>') : ''}
@@ -635,6 +661,10 @@ async function openConcern(c) {
     const { data } = await supa.storage.from('progress-photos').createSignedUrls(c.photo_paths, 3600);
     (data || []).forEach(d => d.signedUrl && host.insertAdjacentHTML('beforeend', `<a href="${d.signedUrl}" target="_blank" rel="noopener"><figure><img src="${d.signedUrl}" alt=""></figure></a>`));
   } else if (c.photo_paths?.length) host.insertAdjacentHTML('beforeend', '<div class="hint">Photos show when you are online.</div>');
+  $('#cAssign', sheet)?.addEventListener('click', async () => {
+    await store.put('concerns', { ...c, ...readOwnerDue(sheet, people), dirty: true, assignChanged: !c.isNew });
+    sheet.close(); refreshSyncButton(); render(); toast('Saved. It updates for everyone at the next sync.');
+  });
   $('#cToggle', sheet)?.addEventListener('click', async () => {
     const closing = c.status === 'open';
     const upd = { ...c, status: closing ? 'closed' : 'open', closed_at: closing ? new Date().toISOString() : null, closed_by: closing ? state.user?.id || null : null,
@@ -677,6 +707,7 @@ function openActivity(id, elId = null) {
         <label class="field">Actual start<input type="date" id="aStart" value="${esc(c.start || '')}" max="${todayISO()}"></label>
         <label class="field">Actual finish<input type="date" id="aFinish" value="${esc(c.finish || '')}" max="${todayISO()}"></label>
       </div>
+      ${voiceSupported ? `<div class="voice"><button type="button" class="btn mic" id="vForm">🎤 Say it</button><span class="hint" id="vHeard">e.g. “60 percent, started yesterday” or “finished today”</span></div>` : ''}
       <label class="field">% complete
         <div class="pct"><input type="range" id="pctRange" min="0" max="100" step="5" value="${Math.round(c.pct)}">
         <input type="number" id="pct" min="0" max="100" step="0.5" inputmode="decimal" value="${c.pct}"></div>
@@ -701,6 +732,13 @@ function openActivity(id, elId = null) {
   pct.oninput = () => { range.value = pct.value; };
   sheet.querySelectorAll('[data-pct]').forEach(b => b.onclick = () => setPct(b.dataset.pct));
   finish.onchange = () => { if (finish.value) setPct(100); };
+  $('#vForm', sheet)?.addEventListener('click', async e => {
+    $('#vHeard', sheet).textContent = 'Listening…';
+    const heard = await voiceHear(e.currentTarget);
+    if (heard) applyVoice(sheet, { text: heard[0], p: parseProgress(heard[0], todayISO()) }, setPct);
+    else $('#vHeard', sheet).textContent = 'Tap the mic and speak.';
+  });
+  if (state.voicePending && Date.now() - state.voicePending.at < 120000) { applyVoice(sheet, state.voicePending, setPct); state.voicePending = null; }
 
   const drawThumbs = () => {
     $('#thumbs', sheet).innerHTML = photos.map((p, i) => `<figure><img src="${p.url}" alt=""><button type="button" data-rm="${i}" aria-label="Remove">×</button></figure>`).join('');
@@ -1091,6 +1129,8 @@ async function boot() {
   }
   render();
   refreshSyncButton();
+  store.get('meta', 'people').then(p => { state._people = p || {}; }).catch(() => {});
+  setTimeout(() => concernReminder().catch(() => {}), 1500);
   maybeAutoSync();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') maybeAutoSync(); });
   window.addEventListener('online', maybeAutoSync);

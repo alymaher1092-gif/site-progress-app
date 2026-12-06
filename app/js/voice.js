@@ -5,12 +5,12 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const voiceSupported = Boolean(SR);
 
 // Listen once; resolves with the best few transcripts (lower case).
-export function listen({ onState } = {}) {
+export function listen({ onState, lang = 'en-US' } = {}) {
   return new Promise((resolve, reject) => {
     if (!SR) return reject(new Error('Voice input is not available in this browser.'));
     if (!navigator.onLine) return reject(new Error('Voice input needs a signal on most phones. Type it in, or try again when online.'));
     const r = new SR();
-    r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 3; r.continuous = false;
+    r.lang = lang; r.interimResults = false; r.maxAlternatives = 3; r.continuous = false;
     let got = null;
     r.onresult = e => { got = [...e.results[0]].map(x => x.transcript.toLowerCase().trim()); };
     r.onerror = e => reject(new Error(e.error === 'not-allowed' ? 'Allow the microphone for this app in the phone settings.' :
@@ -84,7 +84,7 @@ export function parseProgress(text, today) {
   const sIdx = t.search(/\bstart(?:ed|s|ing)?\b|\bbegan\b|\bcommenced\b/);
   const fIdx = t.search(/\bfinish(?:ed|es)?\b|\bcomplet(?:ed|e)\b|\bdone\b|\bended\b/);
   const segment = (i, other) => t.slice(i, other > i ? other : undefined);
-  if (sIdx >= 0) { out.start = parseDate(segment(sIdx, fIdx), today); }
+  if (sIdx >= 0) { out.start = parseDate(segment(sIdx, fIdx), today) || today; }
   if (fIdx >= 0) {
     const seg = segment(fIdx, sIdx);
     // "fully complete", "finished yesterday", "completed" (no date = today); "50% complete" keeps the %
@@ -97,4 +97,57 @@ export function parseProgress(text, today) {
   out.rest = t.replace(/\b(?:start(?:ed|s|ing)?|began|commenced|finish(?:ed|es)?|complet(?:ed|e)|done|ended|today|yesterday|day before|days? ago|last week|on|the|of|at|is|was|and|it|progress|percent|set|to|for|activity|element|(?:last\s+)?(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b/g, ' ')
     .replace(new RegExp(`\\b(\\d{1,2}\\s+)?(${MONTHS.join('|')})\\b`, 'g'), ' ').replace(/\s+/g, ' ').trim();
   return out;
+}
+
+// ---- Arabic -> the English words the parser understands ----
+const AR = [
+  [/قبل\s+(امبارح|إمبارح|أمس|امس)/g, ' day before yesterday '],
+  [/(امبارح|إمبارح|أمس|امس|البارح|البارحة)/g, ' yesterday '],
+  [/(النهارده|النهاردة|انهارده|اليوم|الحين|دلوقتي)/g, ' today '],
+  [/(في|ف|بال)\s*(المية|الميه|المائة|المئة|مية|ميه|مائة|مئة)/g, ' percent '],
+  [/(بالمية|بالميه|بالمائة|بالمئة|٪)/g, ' percent '],
+  [/(^|\s)(ربع)(?=\s|$)/g, '$1 25 percent '], [/(^|\s)(نص|نصف|النص|النصف)(?=\s|$)/g, '$1 50 percent '],
+  [/(^|\s)(بالكامل|كامل|كله|كلها)(?=\s|$)/g, '$1 finished '],
+  [/(^|\s)(مية|ميه|مائة|مئة)(?=\s|$)/g, '$1 100 '],
+  [/(تسعين)/g, ' 90 '], [/(ثمانين|تمانين)/g, ' 80 '], [/(سبعين)/g, ' 70 '], [/(ستين)/g, ' 60 '], [/(خمسين)/g, ' 50 '],
+  [/(اربعين|أربعين)/g, ' 40 '], [/(ثلاثين|تلاتين)/g, ' 30 '], [/(عشرين)/g, ' 20 '], [/(عشره|عشرة)/g, ' 10 '], [/(^|\s)(خمسه|خمسة)(?=\s|$)/g, '$1 5 '],
+  [/(^|\s)(خلص|خلصنا|خلصت|خلصوا|خلاص|انتهى|انتهينا|انتهت|اكتمل|اكتملت|تم|خالص|مخلص|منتهي)(?=\s|$)/g, '$1 finished '],
+  [/(^|\s)(بدأ|بدا|بدأنا|بدانا|بدينا|ابتدى|ابتدينا|بدأت|بدات|بدينا في|شغالين|شغال|ماشي)(?=\s|$)/g, '$1 started '],
+  [/(^|\s)(ملاحظه|ملاحظة)(?=\s|$)/g, '$1 note '],
+];
+const AR_WORDS = { حفر: 'excavation', ردم: 'backfilling', دك: 'compaction', خرسانه: 'concrete', خرسانة: 'concrete', صب: 'concrete', نظافه: 'blinding', نظافة: 'blinding',
+  حديد: 'rebar', تسليح: 'reinforcement', شده: 'formwork', شدة: 'formwork', طوبار: 'formwork', عزل: 'waterproofing', قواعد: 'footing', قاعده: 'footing', قاعدة: 'footing',
+  ميدات: 'beam', ميده: 'beam', ميدة: 'beam', اعمده: 'column', أعمدة: 'column', اعمدة: 'column', عواميد: 'column', عمود: 'column', بلاطه: 'slab', بلاطة: 'slab', سقف: 'roof',
+  حوائط: 'wall', جدران: 'wall', حيطان: 'wall', بلوك: 'block', مباني: 'block', لياسه: 'plaster', لياسة: 'plaster', محاره: 'plaster', دهان: 'paint', بلاط: 'tiling',
+  ارضيات: 'floor', أرضيات: 'floor', مواسير: 'pipe', ماسوره: 'pipe', غرف: 'manhole', غرفة: 'chamber', تفتيش: 'manhole', بيارة: 'sump', بياره: 'sump', اساسات: 'foundation', أساسات: 'foundation',
+  ارضية: 'floor', خوازيق: 'pile', ردميات: 'backfilling', تسويه: 'grading', تسوية: 'grading', عازل: 'waterproofing', بيتومين: 'bitumen', انكور: 'anchor', مسامير: 'anchor', جراوت: 'grout',
+  عمال: '', الشغل: '', شغل: '' };
+const ARDIG = '٠١٢٣٤٥٦٧٨٩';
+export function arabicToEnglish(t) {
+  t = t.replace(/[٠-٩]/g, d => String(ARDIG.indexOf(d))).replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا');
+  t = t.replace(/(^|\s)و(?=[؀-ۿ])/g, '$1 and ');   // "والردم" -> "and الردم"
+  for (const [re, en] of AR) t = t.replace(re, en);
+  return t.replace(/[؀-ۿ]+/g, w => { const x = w.replace(/^(بال|وال|ال|لل)/, ''); return AR_WORDS[w] ?? AR_WORDS[x] ?? AR_WORDS[x.replace(/ات$|ه$|ة$/, '')] ?? w; });
+}
+
+// Building level (keyword rules, used when the AI service is not available): split the speech into phrases,
+// read the progress in each and apply it to the building's activities whose name or trade has the phrase's words.
+export function parseBuilding(text, acts, today) {
+  const t = arabicToEnglish(text.toLowerCase());
+  const clauses = t.split(/,|،|;|؛|\.(?!\d)|\band\b|\bthen\b|\balso\b/).map(x => x.trim()).filter(Boolean);
+  const updates = new Map(), unclear = [];
+  const STOP = new Set(['the', 'all', 'for', 'with', 'work', 'works', 'this', 'that', 'building', 'percent', 'are', 'has', 'have', 'been', 'yesterday', 'today', 'ago', 'days', 'from', 'about']);
+  for (const c of clauses) {
+    const p = parseProgress(c, today);
+    if (p.pct == null && !p.start && !p.finish) { if (/[a-z؀-ۿ]{3}/.test(c)) unclear.push(c); continue; }
+    const words = p.rest.split(/\s+/).filter(w => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
+    if (!words.length) { unclear.push(c); continue; }
+    const score = a => { const hay = `${a.n} ${a.t || ''} ${a.w || ''}`.toLowerCase(); return words.filter(w => hay.includes(w) || (w.length >= 5 && hay.includes(w.slice(0, 5)))).length; };
+    const scored = acts.map(a => [a, score(a)]).filter(([, s]) => s > 0);
+    const top = Math.max(0, ...scored.map(([, s]) => s));
+    const hit = scored.filter(([, s]) => s === top).map(([a]) => a);
+    if (!hit.length) { unclear.push(c); continue; }
+    for (const a of hit) updates.set(a.id, { id: a.id, pct: p.pct, start: p.start, finish: p.finish, why: c });
+  }
+  return { updates: [...updates.values()], unclear };
 }

@@ -1,7 +1,7 @@
 import { store } from './store.js';
 import { compressPhoto } from './photos.js';
 import { renderDash, sar } from './dashboard.js';
-import { voiceSupported, listen, parseProgress } from './voice.js';
+import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 
@@ -884,11 +884,31 @@ function buildingProgress(b) {
   if (!list.length) return null;
   return list.reduce((s, a) => s + Math.min(100, current(a).pct), 0) / list.length;
 }
-const colorFor = b => colorForPct(buildingProgress(b));
-const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? colorForPct(netElProgress(el)) : colorFor(asPart(b, s)); };
+// Lookahead mode: colour by how much of this month's lookahead target is achieved; work not in the lookahead is faded.
+const LA_COLORS = [['#e6e9ee', 'Not in this month'], ['#d9534f', 'Not started'], ['#f0a640', 'Under way'], ['#2e9e5b', 'Target reached']];
+function laIndex() {
+  if (!state.dash?.lookahead) return null;
+  if (!state._la) state._la = new Map(state.dash.lookahead.rows.map(([id, b, p0, t, st, fi]) => [id, { p0, t, st, fi }]));
+  return state._la;
+}
+function laAchieved(id) { // 0..100 of the month increment
+  const r = laIndex()?.get(id), a = state.byId.get(id);
+  if (!r || !a) return null;
+  const cur = Math.min(100, current(a).pct);
+  return r.t <= r.p0 ? (cur >= r.t ? 100 : 0) : Math.max(0, Math.min(100, (cur - r.p0) / (r.t - r.p0) * 100));
+}
+function laColorIds(ids) {
+  const v = ids.map(laAchieved).filter(x => x != null);
+  if (!v.length) return LA_COLORS[0][0];
+  const p = v.reduce((t, x) => t + x, 0) / v.length;
+  return p >= 99.9 ? LA_COLORS[3][0] : p > 0 ? LA_COLORS[2][0] : LA_COLORS[1][0];
+}
+const isLA = () => state.mapMode === 'la';
+const colorFor = b => isLA() ? laColorIds(b.ids) : colorForPct(buildingProgress(b));
+const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorForPct(netElProgress(el))) : colorFor(asPart(b, s)); };
 
 async function loadMapData() {
-  loadDashData().catch(() => {});
+  await loadDashData().catch(() => {});
   if (!state.layout) {
     state.layout = await (await fetch('data/layout.json')).json();
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
@@ -903,12 +923,13 @@ async function renderMap() {
   const L = await loadMapData();
   if (state.tab !== 'map') return;
   const area = L.areas.find(x => x.name === state.mapArea);
-  $('#view').innerHTML = `<div class="map-wrap" id="mapWrap">
+  $('#view').innerHTML = `<div class="map-wrap ${isLA() ? 'la' : ''}" id="mapWrap">
+    <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')]].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
     <div class="map-areas map-kinds" id="mapKinds">${[['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']].map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
-    <div class="map-legend">${PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
+    <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
     <div class="map-tools"><button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
   </div>`;
   const top = document.querySelector('.topbar').getBoundingClientRect().height + ($('#banner').hidden ? 0 : $('#banner').getBoundingClientRect().height);
@@ -939,6 +960,10 @@ async function renderMap() {
     state.mapView.fit(ar ? ar.bounds : L.bounds);
   });
   $('#nearMe').onclick = nearMe;
+  $('#mapMode').querySelectorAll('[data-mode]').forEach(btn => btn.onclick = async () => {
+    if (btn.dataset.mode === 'la' && !state.dash) { try { await loadDashData(); } catch { return toast('The lookahead is not loaded yet. Try again online.'); } }
+    state.mapMode = btn.dataset.mode; keepMapView(); renderMap();
+  });
   if (state.calib) drawCalibBanner();
 }
 
@@ -973,13 +998,99 @@ function openBuilding(b) {
         ${vTot ? `<dt>Value</dt><dd>${sar(vAct)} earned of ${sar(vTot)}</dd>` : ''}
         ${trades.length ? `<dt>Trades left</dt><dd>${esc(trades.join(', '))}</dd>` : ''}
       </dl>
-      <b style="font-size:15px">Remaining activities (${left.length})</b>
-      <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div></div>`;
+      ${voiceSupported && acts.length ? `<div class="bvoice"><button type="button" class="btn primary" id="bVoice">🎤 Speak progress for this building</button>
+        <div class="langs">${[['en-US', 'EN'], ['ar-SA', 'عربي']].map(([k, l]) => `<button type="button" data-lang="${k}" class="${voiceLang() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="hint" style="grid-column:1/-1">${voiceLang() === 'ar-SA' ? 'مثال: «الحفر خلص امبارح والنظافة خمسين في المية»' : 'e.g. “Excavation finished yesterday, blinding 50 percent, formwork started today”'}. You will see what will change before anything is saved.</div></div>` : ''}
+      ${isLA() ? laListHtml(acts) : `<b style="font-size:15px">Remaining activities (${left.length})</b>
+      <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div>`}</div>`;
   $('.close', sheet).onclick = () => sheet.close();
   const w = sheet.querySelector('[data-whole]');
   if (w) w.onclick = () => { state.mapView?.highlight(b.whole.id); openBuilding(b.whole); };
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
+  sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b); });
+  $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
   showSheet(state.tab === 'map');
+}
+function laListHtml(acts) {
+  const la = laIndex(), rows = acts.filter(a => la?.has(a.id)).sort((x, y) => (la.get(x.id).fi || '').localeCompare(la.get(y.id).fi || ''));
+  return `<b style="font-size:15px">This month's lookahead (${rows.length})</b>
+    <div class="list">${rows.map(a => { const r = la.get(a.id), c = current(a), ach = laAchieved(a.id);
+      return `<button class="card" type="button" data-open="${esc(a.id)}"><div class="ctop"><span class="id">${esc(a.id)}</span><span class="tag ${ach >= 99.9 ? 'C' : ach > 0 ? 'A' : 'N'}">${ach >= 99.9 ? 'Target reached' : ach > 0 ? 'Under way' : 'Not started'}</span></div>
+        <div class="name">${esc(a.n)}</div><div class="meta"><span>Target ${Math.round(r.t)}% (from ${Math.round(r.p0)}%)</span><span>by ${fmtDate(r.fi)}</span></div>
+        <div class="pbar"><div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><b>${Math.round(c.pct)}%</b></div></button>`; }).join('') || '<div class="empty">Nothing from this building is in this month\'s lookahead.</div>'}</div>`;
+}
+
+// ---------- Building-level voice ----------
+// Say the progress for the whole building (Arabic or English). The AI service (Gemini, through the
+// voice-progress server function) maps it to the building's activities; if it is not available or the
+// day's free limit is used, keyword rules do it. The user sees every change and confirms before saving.
+const voiceLang = () => { try { return localStorage.getItem('voiceLang') || 'en-US'; } catch { return 'en-US'; } };
+async function buildingVoice(b, acts, btn) {
+  const own = acts.filter(a => !state.net?.byAct.has(a.id)); // network activities are recorded per element
+  if (!own.length) return toast('This building only has network activities. Open each manhole, duct bank or pipe to record them.');
+  btn.disabled = true; const label = btn.textContent; btn.textContent = voiceLang() === 'ar-SA' ? '🎤 تكلم الآن…' : '🎤 Listening…'; btn.classList.add('on');
+  let heard;
+  try { heard = await listen({ lang: voiceLang() }); } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = label; btn.classList.remove('on');
+  if (!heard) return;
+  const text = heard[0], today = todayISO();
+  btn.textContent = 'Working out the changes…'; btn.disabled = true;
+  let res = null, how = 'ai', why = '';
+  if (isConfigured && state.user && navigator.onLine) {
+    try {
+      const { data, error } = await supa.functions.invoke('voice-progress', { body: { text, lang: voiceLang(), today, building: b.name,
+        activities: own.map(a => { const c = current(a); return { id: a.id, name: a.n, trade: a.t, wbs: a.w, pct: Math.round(c.pct), start: c.start, finish: c.finish }; }) } });
+      if (error) { const st = error.context?.status; why = st === 429 ? 'the AI free limit for today is used up' : st === 503 ? 'the AI key is not set up yet' : 'the AI service did not answer'; }
+      else res = data;
+    } catch { why = 'the AI service did not answer'; }
+  } else why = !isConfigured ? 'demo mode' : !state.user ? 'not signed in' : 'no signal';
+  if (!res) { how = 'rules'; res = parseBuilding(text, own, today); }
+  btn.textContent = label; btn.disabled = false;
+  showVoicePlan(b, own, text, res, how, why);
+}
+function planRow(u) {
+  const a = state.byId.get(u.id); if (!a) return null;
+  const c = current(a), today = todayISO();
+  if (c.pct >= 100 && (u.finish || (u.pct ?? 100) >= 100)) return null; // already complete: keep its dates
+  let pct = u.finish ? 100 : u.pct ?? c.pct;
+  pct = Math.max(0, Math.min(100, Number(pct)));
+  const start = u.start || c.start || (pct > 0 ? today : null);
+  const finish = pct >= 100 ? (u.finish || c.finish || today) : null;
+  const same = pct === Number(c.pct) && (start || null) === (c.start || null) && (finish || null) === (c.finish || null);
+  return same ? null : { a, c, pct, start: start && finish && start > finish ? finish : start, finish, why: u.why || '' };
+}
+function showVoicePlan(b, own, text, res, how, why) {
+  const plan = (res.updates || []).map(planRow).filter(Boolean);
+  const sheet = $('#sheet');
+  const arrow = (x, y) => x === y ? esc(y) : `<s>${esc(x)}</s> → <b>${esc(y)}</b>`;
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Check before saving</h2><div class="hint">${esc(b.name)}</div></div><button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body">
+      <div class="heard" dir="auto">“${esc(text)}”</div>
+      <div class="hint">${how === 'ai' ? 'Understood by AI. ' : `Understood with keyword rules${why ? ' (' + esc(why) + ')' : ''}. `}${plan.length ? `${plan.length} activit${plan.length === 1 ? 'y' : 'ies'} will change. Untick any that are wrong.` : ''}</div>
+      <div class="list">${plan.map((r, i) => `<label class="card plan"><input type="checkbox" data-pi="${i}" checked>
+        <div><div class="id">${esc(r.a.id)}</div><div class="name">${esc(r.a.n)}</div>
+        <div class="meta"><span>% ${arrow(Math.round(r.c.pct) + '%', Math.round(r.pct) + '%')}</span><span>Start ${arrow(fmtDate(r.c.start), fmtDate(r.start))}</span><span>Finish ${arrow(fmtDate(r.c.finish), fmtDate(r.finish))}</span></div>
+        ${r.why ? `<div class="hint" dir="auto">${esc(r.why)}</div>` : ''}</div></label>`).join('') || '<div class="empty">Nothing to change was found in what you said. Try naming the work and its progress, e.g. “excavation finished, backfilling 40 percent”.</div>'}</div>
+      ${res.unclear?.length ? `<div class="hint"><b>Not understood:</b> ${res.unclear.map(x => `<span dir="auto">“${esc(x)}”</span>`).join(', ')}</div>` : ''}
+      <div class="savebar"><button class="btn primary block" id="vApply" type="button" ${plan.length ? '' : 'disabled'}>Save ${plan.length} update${plan.length === 1 ? '' : 's'}</button>
+        <div class="row2"><button class="btn" id="vAgain" type="button">Speak again</button><button class="btn" id="vBack" type="button">Back to building</button></div></div>
+    </div>`;
+  const count = () => { const n = sheet.querySelectorAll('[data-pi]:checked').length; $('#vApply', sheet).textContent = `Save ${n} update${n === 1 ? '' : 's'}`; $('#vApply', sheet).disabled = !n; };
+  sheet.querySelectorAll('[data-pi]').forEach(c => c.onchange = count);
+  $('.close', sheet).onclick = () => sheet.close();
+  $('#vBack', sheet).onclick = () => openBuilding(b);
+  $('#vAgain', sheet).onclick = e => buildingVoice(b, own, e.currentTarget);
+  $('#vApply', sheet).onclick = async () => {
+    const pick = [...sheet.querySelectorAll('[data-pi]:checked')].map(c => plan[Number(c.dataset.pi)]);
+    $('#vApply', sheet).disabled = true; $('#vApply', sheet).textContent = 'Saving…';
+    const pos = await getPosition(), now = new Date().toISOString();
+    for (const r of pick) await store.put('entries', { id: uuid(), activity_id: r.a.id, element_id: null, actual_start: r.start, actual_finish: r.finish, pct_complete: r.pct,
+      note: `Voice (building): ${text}`.slice(0, 500), photo_count: 0, lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null,
+      recorded_at: now, synced: false, user_email: state.user?.email || null });
+    await loadLocal(); sheet.close(); refreshSyncButton(); keepMapView(); render();
+    toast(`Saved ${pick.length} update${pick.length === 1 ? '' : 's'} on this phone. They upload at the next sync.`);
+  };
+  showSheet();
 }
 const keepMapView = () => { if (state.mapView) state.mapView0 = state.mapView.view(); };
 

@@ -1,6 +1,6 @@
 import { store } from './store.js';
 import { compressPhoto } from './photos.js';
-import { renderDash, sar } from './dashboard.js';
+import { renderDash, sar, baselineOf } from './dashboard.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
@@ -159,6 +159,7 @@ function chipOk(a, el = null) {
   const c = el ? elState(el, a.id) : current(a);
   if (chip === 'due') return c.status !== 'C' && a.ps && a.ps <= todayISO();
   if (chip === 'rem') return c.status !== 'C';
+  if (chip === 'behind') return !!blOf(a, c.pct)?.behind;
   return c.status === chip;
 }
 function netFilterSets() {
@@ -200,8 +201,10 @@ function options(values, selected, label) {
   return `<option value="">${label}</option>` + values.map(v => `<option ${v === selected ? 'selected' : ''}>${esc(v)}</option>`).join('');
 }
 
+const blOf = (a, pct) => state.dash ? baselineOf(state.dash, a, todayISO(), pct) : null;
 function activityCard(a, el = null) {
   const c = el ? elState(el, a.id) : current(a);
+  const bl = blOf(a, c.pct);
   return `<button class="card" type="button" ${el ? `data-elact="${esc(el.k)}" data-act="${esc(a.id)}"` : `data-open="${esc(a.id)}"`}>
     <div class="ctop"><span class="id">${esc(a.id)}</span><span class="tag ${c.status}">${STATUS[c.status]}</span></div>
     <div class="name">${esc(a.n)}</div>
@@ -209,6 +212,7 @@ function activityCard(a, el = null) {
       <span>${esc(a.b || a.a)}</span>
       <span>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</span>
       ${c.local ? '<span class="tag local">Not synced</span>' : ''}
+      ${bl?.slip > 0 ? `<span class="tag slip">+${bl.slip} d vs baseline</span>` : ''}${bl?.behind ? `<span class="tag over">${Math.round(bl.pl)}% planned</span>` : ''}
     </div>
     <div class="pbar"><div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><b>${Math.round(c.pct)}%</b></div>
   </button>`;
@@ -221,7 +225,7 @@ function renderActivities() {
   const inArea = f.area ? pool.filter(a => a.a === f.area) : pool;
   const inBuilding = f.building ? inArea.filter(a => a.b === f.building) : inArea;
   const list = filtered();
-  const chips = [['due', 'Due now'], ['rem', 'Remaining'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['mine', 'Updated by me'], ['all', 'All']];
+  const chips = [['due', 'Due now'], ['rem', 'Remaining'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['behind', 'Behind baseline'], ['mine', 'Updated by me'], ['all', 'All']];
   const nf = netFilterSets();
   const isRw = nf && nf.types.every(t => t === 'Manholes' || t === 'Duct banks');
   const el = f.el ? state.net.byKey.get(f.el) : null;
@@ -243,7 +247,7 @@ function renderActivities() {
       ${netHtml}${nActive ? '<button type="button" class="linkbtn" id="fClear">Clear filters</button>' : ''}</div></details>
       <div class="chips">${chips.map(([k, l]) => `<button type="button" data-chip="${k}" class="${f.chip === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     </div>
-    <div class="count">${list.length.toLocaleString()} activit${list.length === 1 ? 'y' : 'ies'}${f.chip === 'due' && !f.q.trim() ? ' planned to have started by today and not finished' : ''}</div>
+    <div class="count">${list.length.toLocaleString()} activit${list.length === 1 ? 'y' : 'ies'}${f.chip === 'due' && !f.q.trim() ? ' planned to have started by today and not finished' : ''}${f.chip === 'behind' && !f.q.trim() ? (state.dash ? ' with less done than the baseline plans for today' : ' (loading the baseline…)') : ''}</div>
     ${el ? `<div class="hint" style="margin:0 2px 8px">Updates here are for <b>${esc(el.n)}</b> only. The P6 activity % is worked out from all its elements.</div>` : ''}
     <div class="list">${list.slice(0, state.limit).map(a => activityCard(a, el)).join('') || '<div class="empty">No activities match these filters.</div>'}</div>
     ${list.length > state.limit ? `<button class="btn more" id="more" type="button">Show more (${(list.length - state.limit).toLocaleString()} left)</button>` : ''}`;
@@ -714,6 +718,10 @@ function openActivity(id, elId = null) {
         <dt>WBS</dt><dd>${esc(a.w)}</dd>
         <dt>Planned</dt><dd>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</dd>
         ${a.q ? `<dt>Quantity</dt><dd>${a.q.toLocaleString()} ${esc(a.u || '')}</dd>` : ''}
+        ${(() => { const bl = blOf(a, c.pct); if (!bl) return '';
+          return `<dt>Baseline</dt><dd>${fmtDate(bl.bs)} → ${fmtDate(bl.bf)}${bl.slip > 0 ? ` <span class="tag slip">finish +${bl.slip} d</span>` : bl.slip < 0 ? ` <span class="tag C">${-bl.slip} d early</span>` : ''}</dd>
+          <dt>Planned today</dt><dd>${Math.round(bl.pl)}% in the baseline${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
+          ${bl.mp ? `<dt>Manpower</dt><dd>${bl.mp} ${bl.mp === 1 ? 'person' : 'people'} per day on average <span class="hint">(baseline labour hours ÷ duration)</span></dd>` : ''}`; })()}
         <dt>Now</dt><dd><span class="tag ${c.status}">${STATUS[c.status]} · ${Math.round(c.pct)}%</span>
           <span class="hint">${c.source === 'P6' ? 'from P6 ' + fmtDate(state.dataDate) : c.source === 'tracking sheet' ? 'from tracking sheet ' + fmtDate(state.net.dataDate) : 'updated ' + fmtTime(c.at) + ' by ' + esc(c.source)}</span></dd>
         ${el ? `<dt>Network</dt><dd>${esc(el.net)} · ${esc(el.g)}</dd>` : ''}
@@ -855,7 +863,7 @@ function openNetElement(el) {
   const all = el.a.map(x => state.byId.get(x[0])).filter(Boolean);
   const acts = all.filter(a => elState(el, a.id).status !== 'C');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(el.n)}</h2>
-      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}. ${acts.length} remaining of ${all.length} activities.</div></div>
+      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body"><div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
@@ -923,6 +931,7 @@ async function loadMapData() {
   await loadDashData().catch(() => {});
   if (!state.layout) {
     state.layout = await (await fetch('data/layout.json')).json();
+    state.dnames = await fetch('data/dxf-names.json').then(r => r.ok ? r.json() : null).catch(() => null);
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
     for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)/i.test(b.name) ? 'r' : /(network|sump|Valve chamber)/i.test(b.name) ? 'i' : 'b';
@@ -948,7 +957,7 @@ async function renderMap() {
   $('#mapWrap').style.setProperty('--top', top + 'px');
   state.mapView = createMapView($('#mapHost'), {
     bounds: [L.bounds[0], Math.min(L.bounds[1], ...L.areas.map(x => x.bounds[1])), L.bounds[2], Math.max(L.bounds[3], ...L.areas.map(x => x.bounds[3]))],
-    buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape,
+    buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape, dnames: state.dnames,
     start: state.mapView0 || (area ? area.bounds : L.bounds),
     network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
     onTapNet: el => openNetElement(el),
@@ -1246,6 +1255,7 @@ async function boot() {
   for (const el of net.elements) for (const x of el.a) { if (!byAct.has(x[0])) byAct.set(x[0], []); byAct.get(x[0]).push(el); }
   state.net = { ...net, byAct, byKey: new Map(net.elements.map(e => [e.k, e])) };
   await loadLocal();
+  loadDashData().then(() => { if (state.tab === 'activities') render(); }).catch(() => {});
 
   if (isConfigured) {
     const { data: { session } } = await supa.auth.getSession();

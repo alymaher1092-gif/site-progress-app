@@ -122,7 +122,7 @@ export function nearby(buildings, x, y, radius) {
 
 // ---------- Map view (SVG with pan / pinch zoom) ----------
 // buildings: [{id, name, bb, shapes:[{pts, label?, el?}]}]; areas: background plans [{href, bounds}].
-export function createMapView(container, { bounds, buildings, areas = [], lines = [], colorFor, colorForShape, onTapShape, onTapPoint, onTapEmpty, network = [], colorForNet, onTapNet, start }) {
+export function createMapView(container, { bounds, buildings, areas = [], lines = [], colorFor, colorForShape, onTapShape, onTapPoint, onTapEmpty, network = [], colorForNet, onTapNet, start, dnames = null }) {
   const [X0, Y0, X1, Y1] = bounds;
   const W = X1 - X0;
   const sy = y => Y1 - y; // drawing Y goes up, screen Y goes down
@@ -135,8 +135,11 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   svg.innerHTML = `
     ${areas.map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}
     <g id="lines">${lines.map(l => `<polyline data-k="i" points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
-    <g id="els"></g><g id="labels"></g><g id="net"></g><g id="me"></g><g id="pins"></g>`;
+    <g id="els"></g><g id="labels"></g><g id="net"></g><g id="dnames">${dnames ? [
+      ...(dnames.c || []).map(([x, y, n]) => `<text x="${(x - X0).toFixed(2)}" y="${(Y1 - y + 1.25).toFixed(2)}" font-size=".45" text-anchor="middle" class="map-dname">${n.replace(/[<&>]/g, '')}</text>`),
+      ...(dnames.p || []).map(([x, y, a, n]) => `<text transform="translate(${(x - X0).toFixed(2)} ${(Y1 - y).toFixed(2)}) rotate(${-a})" y="-.35" font-size=".35" text-anchor="middle" class="map-dname p">${n.replace(/[<&>]/g, '')}</text>`)].join('') : ''}</g><g id="me"></g><g id="pins"></g>`;
   container.appendChild(svg);
+  const gDn = svg.querySelector('#dnames');
   const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gLab = svg.querySelector('#labels'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
 
   let vb = start ? { x: start[0] - X0, y: sy(start[3]), w: start[2] - start[0], h: start[3] - start[1] } : { x: 0, y: 0, w: W, h: Y1 - Y0 };
@@ -156,6 +159,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     svg.style.setProperty('--px', px);
     gLab.style.display = px < 0.12 ? '' : 'none';
     gNet.style.display = px < 0.9 ? '' : 'none';
+    gDn.style.display = px < 0.06 ? '' : 'none'; // drawing names of chambers and pipes when zoomed right in
   };
 
   function drawElements() {

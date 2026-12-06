@@ -88,3 +88,17 @@ Open `<your app address>/office.html` on a computer. Only users whose role is `r
   - **Building-level voice** (building popup on the map): speak for the whole building in English or Arabic (switch EN / عربي). The Supabase Edge Function `voice-progress` (in `supabase/functions/`) asks Gemini (default model `gemini-3.5-flash-lite`, secret `GEMINI_API_KEY`, optional `GEMINI_MODEL`) to map it to the building's activities. Without the key, offline, or when the free daily limit is used, keyword rules in `app/js/voice.js` do it. The user sees every change and confirms before anything is saved. Network activities are excluded (recorded per element).
 - **Batch 10 (6-Dec) AutoCAD status drawing**: Export tab on the office page (and admin Settings on the phone) downloads one DXF with 7 layouts: buildings substructure (up to RC foundations), buildings superstructure, raceways, oily, chemical, storm, sea water networks. Buildings / pits: grey excavation not complete, red excavation complete and PC not started, cyan PC started up to screed, yellow after-screed works, green complete. Pipes / duct banks: grey, red excavation, yellow in progress, green completed. The drawing is prepared by `python3 tools/cad_template.py` (writes `app/data/cad-template.dxf` and `cad-items.json`; rerun after rebuilding layout.json or network.json); `app/js/cadexport.js` sets each shape's status layer and the legend counts.
 
+
+## Batch 11 (6-Dec-2026): baseline from the XER, manpower, drawing names
+- `tools/baseline_xer.py "<baseline .xer>" --fallback "<older baseline .xer>"` writes dashboard.json `values`
+  ({id: [value, baseline start, baseline finish]}) and `mp` (average required manpower per day = baseline labour
+  hours ÷ planned duration hours, rounded up). Activities not in the new baseline take the fallback baseline.
+  Current: MRJ-WBL-Rev.05-BL-4, fallback BL-1 for 328 re-coded HRSG Auxiliaries activities. XER copies in
+  project files `progress-app/baseline/`.
+- Dashboard: progress curve (baseline vs current schedule, actual today), quantities planned to date vs done per
+  trade, biggest slippage vs baseline. Activities: "+N d vs baseline" tag, "Behind baseline" chip; activity form
+  shows baseline dates, planned % today and manpower per day.
+- `tools/dxf_names.py "<annotation-report.xlsx>"` (after infra_dxf.py, before cad_template.py) checks network
+  element names / positions against the annotated mechanical DXF: moves elements to their named drawing position,
+  takes the drawing name for placeholder names (tracking-sheet name kept in `n0`), flags differences (`dn`, `df`),
+  writes app/data/dxf-names.json (map labels when zoomed in) and tools/dxf-names-check.csv.

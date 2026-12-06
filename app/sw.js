@@ -1,8 +1,8 @@
 // Keeps the app and the activity list available with no signal on site.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const SHELL = [
   './', 'index.html', 'styles.css', 'config.js', 'manifest.webmanifest',
-  'js/app.js', 'js/store.js', 'js/sync.js', 'js/photos.js', 'js/map.js', 'js/p6export.js', 'js/dashboard.js', 'js/voice.js', 'data/layout.json', 'data/network.json', 'data/dashboard.json',
+  'js/app.js', 'js/store.js', 'js/sync.js', 'js/photos.js', 'js/map.js', 'js/p6export.js', 'js/dashboard.js', 'js/voice.js', 'data/layout.json', 'data/network.json', 'data/dashboard.json', 'data/dxf-names.json',
   'data/plans/site-infra.svg', 'data/plans/gt-13.svg', 'data/plans/gt-12.svg', 'data/plans/gt-11.svg', 'data/plans/hrsg-13.svg', 'data/plans/hrsg-12.svg',
   'data/plans/hrsg-11.svg', 'data/plans/steam.svg', 'data/plans/common.svg', 'data/plans/ct-10.svg', 'data/plans/ct-20.svg', 'data/plans/admin.svg', 'data/plans/hv.svg',
   'vendor/supabase.js', 'data/activities.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo-white.png',

@@ -293,3 +293,15 @@ details.dsec > summary h3 { font-size: 15px; }
 .tabs .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .tabs button { padding-left: 0; padding-right: 0; font-size: 10.5px; letter-spacing: -.01em; }
 .tabs button[data-tab="settings"] { font-size: 10.5px; }
+/* batch 11: baseline */
+.scurve { width: 100%; height: auto; margin: 8px 0 4px; font-size: 9px; fill: var(--muted); }
+.scurve .grid { stroke: var(--line); stroke-width: .6; }
+.scurve path { fill: none; stroke-width: 2; }
+.scurve .base { stroke: var(--head); }
+.scurve .fc { stroke: #d98b2b; stroke-dasharray: 4 3; }
+.scurve .today { stroke: var(--muted); stroke-dasharray: 2 2; stroke-width: .8; }
+.scurve .act { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.tag.slip { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.map-dname { font-family: system-ui, sans-serif; paint-order: stroke; stroke: rgba(255,255,255,.85); stroke-width: .12px; fill: #14243b; pointer-events: none; }
+.map-dname.p { fill: #8a4b00; }
+.qhead { margin: 12px 0 2px; font-size: 12px; font-weight: 700; color: var(--head); text-transform: uppercase; letter-spacing: .04em; }

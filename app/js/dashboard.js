@@ -31,6 +31,63 @@ function barRow(t, unitLabel) {
     <div class="dbar"><i style="width:${Math.min(100, aPct)}%;${behind ? 'background:var(--warn)' : ''}"></i><s style="left:${Math.min(99.5, pPct)}%"></s></div>
     ${unitLabel === '%' ? '' : `<div class="hint">Planned to date ${sar(t.plan)} · ${t.total ? pc(t.act / t.total * 100) : '–'} of target achieved${behind ? ' · behind plan by ' + sar(t.plan - t.act) : ''}</div>`}</div>`;
 }
+// ---- baseline helpers (dashboard.json values {id: [value, baseline start, baseline finish]}, mp {id: people per day}) ----
+const dayDiff = (a, b) => Math.round((dayMs(a) - dayMs(b)) / 86400000);
+// Planned % to date from the baseline, days the current finish is after the baseline finish, average manpower.
+export function baselineOf(D, a, today, pct) {
+  const v = D?.values?.[a.id];
+  if (!v) return null;
+  const pl = shareElapsed(v[1], v[2], dayMs(today) + 86400000) * 100;
+  const fin = pct >= 99.9 ? (a.af || null) : a.pf;
+  return { pl, bs: v[1], bf: v[2], slip: fin && v[2] ? dayDiff(fin, v[2]) : null, mp: D.mp?.[a.id] ?? null,
+    behind: pct < 99.9 && pl - pct >= 1 };
+}
+const monthKey = d => d.slice(0, 7);
+function addMonths(m, n) { const [y, mo] = m.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + n, 1)); return t.toISOString().slice(0, 7); }
+// Spread value v evenly over the days start..finish into months (cumulative curve built by the caller).
+function spread(acc, v, s, f) {
+  if (!v || !s || !f) return;
+  const s0 = dayMs(s), f0 = dayMs(f) + 86400000, n = Math.max(1, (f0 - s0) / 86400000);
+  let m = monthKey(s);
+  while (true) {
+    const ms = dayMs(m + '-01'), me = dayMs(addMonths(m, 1) + '-01');
+    const o = Math.max(0, Math.min(f0, me) - Math.max(s0, ms)) / 86400000;
+    if (o > 0) acc.set(m, (acc.get(m) || 0) + v * o / n);
+    if (me >= f0) break;
+    m = addMonths(m, 1);
+  }
+}
+function sCurve(D, byId, pctOf, today) {
+  const base = new Map(), fc = new Map();
+  let total = 0, earned = 0;
+  for (const [id, [v, bs, bf]] of Object.entries(D.values)) {
+    const a = byId.get(id); if (!a || !v) continue;
+    total += v; spread(base, v, bs, bf);
+    const p = Math.min(100, pctOf(a));
+    earned += v * p / 100;
+    spread(fc, v, a.as || a.ps, p >= 99.9 ? (a.af || a.pf) : (a.pf < today && p < 99.9 ? today : a.pf));
+  }
+  if (!total) return '';
+  const months = [...new Set([...base.keys(), ...fc.keys()])].sort();
+  const cum = m => { let c = 0; return months.map(k => (c += m.get(k) || 0) / total * 100); };
+  const B = cum(base), F = cum(fc), n = months.length;
+  const W = 340, H = 170, L = 30, R = 8, T = 10, Bm = 22;
+  const x = i => L + (W - L - R) * i / Math.max(1, n - 1), y = v => T + (H - T - Bm) * (1 - v / 100);
+  const path = arr => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const ti = months.indexOf(monthKey(today));
+  const tx = ti < 0 ? null : x(ti - 1 + (new Date(today + 'T00:00:00').getDate() / 30));
+  const act = earned / total * 100;
+  const plNow = (() => { const i = Math.max(0, ti); const prev = i ? B[i - 1] : 0; return prev + (B[i] - prev) * new Date(today + 'T00:00:00').getDate() / 30; })();
+  const ticks = months.map((m, i) => (m.endsWith('-01') || i === 0) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${m.slice(0, 4)}</text><line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - Bm}" class="grid"/>` : '').join('');
+  const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${v}</text>`).join('');
+  return `<svg class="scurve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Planned and forecast progress by month">
+      ${grid}${ticks}
+      <path d="${path(B)}" class="base"/><path d="${path(F)}" class="fc"/>
+      ${tx != null ? `<line x1="${tx}" x2="${tx}" y1="${T}" y2="${H - Bm}" class="today"/><circle cx="${tx}" cy="${y(act)}" r="4" class="act"/>` : ''}
+    </svg>
+    <div class="dkey"><span><i style="background:var(--head)"></i>Baseline planned</span><span><i style="background:#d98b2b"></i>Current schedule</span><span><i style="background:var(--accent);border-radius:50%"></i>Actual today ${pc(act)}</span></div>
+    <div class="hint">Baseline planned to today ${pc(plNow)}, actual ${pc(act)}${act + 0.05 < plNow ? ', ' + Math.round(plNow - act) + ' pts behind' : ''}. The current-schedule line spreads each activity's value over its P6 dates (actual dates once started).</div>`;
+}
 function dashOpen() { try { return JSON.parse(localStorage.getItem('dashOpen') || '{}'); } catch { return {}; } }
 
 // el: container. o = { D (dashboard.json), byId (Map id -> activity), pctOf(a), today, dataDate,
@@ -59,6 +116,26 @@ export function renderDash(el, o) {
   const splitKey = { area: r => r.area, eng: r => r.eng, trade: r => r.trade }[view.split];
   const behind = la.filter(r => r.plan - r.act > 1).sort((x, y) => (y.plan - y.act) - (x.plan - x.act)).slice(0, 15);
 
+  // slippage and quantities, from every activity with a baseline
+  const slips = [], qty = new Map();
+  for (const [id, [v, bs, bf]] of Object.entries(D.values)) {
+    const a = byId.get(id); if (!a) continue;
+    const p = Math.min(100, pctOf(a));
+    if (p < 99.9 && a.pf && bf) slips.push({ a, d: Math.round((dayMs(a.pf) - dayMs(bf)) / 86400000), v, bf });
+    if (a.q && a.u && !/lump|day/i.test(a.u)) {
+      const k = (a.t || 'Other') + '|' + a.u;
+      const t = qty.get(k) || { trade: a.t || 'Other', u: a.u, total: 0, plan: 0, act: 0 };
+      t.total += a.q; t.plan += a.q * shareElapsed(bs, bf, todayEnd); t.act += a.q * p / 100; qty.set(k, t);
+    }
+  }
+  const late30 = slips.filter(r => r.d > 30).length;
+  const topSlip = slips.filter(r => r.d > 0).sort((x, y) => (y.d - x.d) || (y.v - x.v)).slice(0, 15);
+  const UNITS = ['m3', 'm2', 'm', 'Ton', 'No.'];
+  const qrows = [...qty.values()].filter(t => t.total > 0 && (t.plan >= 1 || t.act >= 1))
+    .sort((x, y) => ((UNITS.indexOf(x.u) + 9) % 9 - (UNITS.indexOf(y.u) + 9) % 9) || (y.plan - x.plan));
+  const n1 = v => Math.round(v).toLocaleString();
+  const bl = D.baseline || {};
+
   const open = dashOpen();
   const sec = (id, title, body) => `<details class="section dsec" data-sec="${id}" ${open[id] === false ? '' : 'open'}><summary><h3>${title}</h3></summary>${body}</details>`;
   const kpi = (v, l, cls = '') => `<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
@@ -74,6 +151,18 @@ export function renderDash(el, o) {
       </div>
       <div class="dkey" style="margin-top:8px"><span><i></i>On plan</span><span><i style="background:#d98b2b"></i>Behind plan</span><span><s></s>Planned to date</span></div>
       ${dashRows(ov, r => r.a.a).map(t => barRow(t, '%')).join('')}`)}
+    ${sec('scurve', 'Progress curve: baseline against current schedule', `
+      <div class="hint">Baseline ${esc(bl.baseline_name || '')}${bl.fallback_count ? ` (${bl.fallback_count} re-coded activities still from ${esc(bl.fallback_name || 'the previous baseline')})` : ''}.</div>
+      ${sCurve(D, byId, pctOf, today)}`)}
+    ${sec('qty', 'Quantities: planned to date and done', `
+      <div class="hint">Trades with work planned or done to date. Planned spreads each activity's quantity over its baseline dates; done = quantity × current %.</div>
+      ${qrows.map((t, i) => { const head = i === 0 || qrows[i - 1].u !== t.u ? `<div class="qhead">${esc(t.u === 'm3' ? 'Cubic metres (m³)' : t.u === 'm2' ? 'Square metres (m²)' : t.u === 'm' ? 'Metres' : t.u === 'Ton' ? 'Tonnes' : t.u === 'No.' ? 'Numbers' : t.u)}</div>` : ''; const pP = t.plan / t.total * 100, aP = t.act / t.total * 100, behind = aP + 0.05 < pP;
+        return `${head}<div class="drow ${behind ? 'behind' : ''}"><div class="top"><b>${esc(t.trade)}</b><span><em>${n1(t.act)}</em> of ${n1(t.plan)} planned · total ${n1(t.total)}</span></div>
+          <div class="dbar"><i style="width:${Math.min(100, aP)}%;${behind ? 'background:var(--warn)' : ''}"></i><s style="left:${Math.min(99.5, pP)}%"></s></div></div>`; }).join('') || '<div class="empty">No quantities.</div>'}`)}
+    ${sec('slip', 'Biggest slippage against the baseline', `
+      <div class="hint">${slips.length.toLocaleString()} open activities: ${late30.toLocaleString()} finish more than 30 days after their baseline finish, going by the P6 update of ${fmtDate(o.dataDate)}.</div>
+      <div class="list">${topSlip.map(r => `<button class="card" type="button" data-open="${esc(r.a.id)}"><div class="id">${esc(r.a.id)} · ${esc(r.a.b || r.a.a)}</div><div class="name">${esc(r.a.n)}</div>
+        <div class="meta"><span class="tag A">+${r.d} days</span><span>baseline finish ${fmtDate(r.bf)}</span><span>now ${fmtDate(r.a.pf)}</span>${r.v ? `<span>${sar(r.v)}</span>` : ''}</div></button>`).join('') || '<div class="empty">Nothing is later than the baseline.</div>'}</div>`)}
     ${sec('lookahead', esc(monthName) + ' lookahead target', `
       <div class="hint">Agreed target from the ${esc(L.name)} sheet: ${la.length.toLocaleString()} activities. Planned to date is spread over each activity's lookahead dates.</div>
       <div class="kpis" style="margin-top:8px">

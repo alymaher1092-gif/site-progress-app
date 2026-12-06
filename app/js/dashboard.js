@@ -26,7 +26,8 @@ function dashRows(list, keyFn) {
 function barRow(t, unitLabel) {
   const pPct = t.total ? t.plan / t.total * 100 : 0, aPct = t.total ? t.act / t.total * 100 : 0;
   const behind = aPct + 0.05 < pPct;
-  return `<div class="drow"><div class="top"><b>${esc(t.k)}</b><span>${unitLabel === '%' ? `${pc(aPct)} vs ${pc(pPct)} planned` : `${sar(t.act)} of ${sar(t.total)}`}</span></div>
+  const gap = pPct - aPct;
+  return `<div class="drow ${behind ? 'behind' : ''}"><div class="top"><b>${esc(t.k)}</b><span>${unitLabel === '%' ? `<em>${pc(aPct)}</em> of ${pc(pPct)} planned${gap >= 1 ? ` <span class="gap">−${Math.round(gap)} pts</span>` : ''}` : `<em>${sar(t.act)}</em> of ${sar(t.total)}`}</span></div>
     <div class="dbar"><i style="width:${Math.min(100, aPct)}%;${behind ? 'background:var(--warn)' : ''}"></i><s style="left:${Math.min(99.5, pPct)}%"></s></div>
     ${unitLabel === '%' ? '' : `<div class="hint">Planned to date ${sar(t.plan)} · ${t.total ? pc(t.act / t.total * 100) : '–'} of target achieved${behind ? ' · behind plan by ' + sar(t.plan - t.act) : ''}</div>`}</div>`;
 }
@@ -62,16 +63,16 @@ export function renderDash(el, o) {
   const sec = (id, title, body) => `<details class="section dsec" data-sec="${id}" ${open[id] === false ? '' : 'open'}><summary><h3>${title}</h3></summary>${body}</details>`;
   const kpi = (v, l, cls = '') => `<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
   el.innerHTML = `<div class="dash">
-    <div class="seg"><button class="btn" type="button" id="dExpand">Expand all</button><button class="btn" type="button" id="dCollapse">Collapse all</button></div>
+    <div class="dtools"><span>As of ${fmtDate(today)}</span><button type="button" id="dExpand">Expand all</button><button type="button" id="dCollapse">Collapse all</button></div>
     ${sec('overall', 'Overall progress (value of work)', `
       <div class="hint">Planned from the baseline to ${fmtDate(today)}; actual from P6 ${fmtDate(o.dataDate)} plus ${esc(o.source)}.</div>
-      <div class="kpis" style="margin-top:8px">
-        ${kpi(pc(T.total ? T.act / T.total * 100 : 0), 'Actual · ' + sar(T.act))}
-        ${kpi(pc(T.total ? T.plan / T.total * 100 : 0), 'Planned to date · ' + sar(T.plan))}
-        ${kpi(spi.toFixed(2), 'SPI (actual ÷ planned)', spi >= 0.95 ? 'good' : 'bad')}
-        ${kpi(sar(T.total), 'Total value of work')}
+      <div class="hero">
+        <div class="hrow"><div><span>Actual</span><b>${pc(T.total ? T.act / T.total * 100 : 0)}</b></div>
+          <div class="hright"><span class="spi ${spi >= 0.95 ? 'good' : 'bad'}">SPI ${spi.toFixed(2)}</span><span>Planned ${pc(T.total ? T.plan / T.total * 100 : 0)}</span></div></div>
+        <div class="hbar"><i style="width:${Math.min(100, T.total ? T.act / T.total * 100 : 0)}%"></i><s style="left:${Math.min(99.5, T.total ? T.plan / T.total * 100 : 0)}%"></s></div>
+        <div class="hfoot"><span>${sar(T.act)} earned of ${sar(T.total)}</span><span>${sar(T.plan)} planned</span></div>
       </div>
-      <div class="dkey" style="margin-top:8px"><span><i></i>Actual</span><span><s></s>Planned to date</span></div>
+      <div class="dkey" style="margin-top:8px"><span><i></i>On plan</span><span><i style="background:#d98b2b"></i>Behind plan</span><span><s></s>Planned to date</span></div>
       ${dashRows(ov, r => r.a.a).map(t => barRow(t, '%')).join('')}`)}
     ${sec('lookahead', esc(monthName) + ' lookahead target', `
       <div class="hint">Agreed target from the ${esc(L.name)} sheet: ${la.length.toLocaleString()} activities. Planned to date is spread over each activity's lookahead dates.</div>

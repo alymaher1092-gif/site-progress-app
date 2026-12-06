@@ -203,15 +203,14 @@ function options(values, selected, label) {
 function activityCard(a, el = null) {
   const c = el ? elState(el, a.id) : current(a);
   return `<button class="card" type="button" ${el ? `data-elact="${esc(el.k)}" data-act="${esc(a.id)}"` : `data-open="${esc(a.id)}"`}>
-    <div class="id">${esc(a.id)}</div>
+    <div class="ctop"><span class="id">${esc(a.id)}</span><span class="tag ${c.status}">${STATUS[c.status]}</span></div>
     <div class="name">${esc(a.n)}</div>
     <div class="meta">
-      <span class="tag ${c.status}">${STATUS[c.status]} · ${Math.round(c.pct)}%</span>
       <span>${esc(a.b || a.a)}</span>
       <span>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</span>
       ${c.local ? '<span class="tag local">Not synced</span>' : ''}
     </div>
-    <div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div>
+    <div class="pbar"><div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><b>${Math.round(c.pct)}%</b></div>
   </button>`;
 }
 
@@ -226,6 +225,7 @@ function renderActivities() {
   const nf = netFilterSets();
   const isRw = nf && nf.types.every(t => t === 'Manholes' || t === 'Duct banks');
   const el = f.el ? state.net.byKey.get(f.el) : null;
+  const nActive = ['area', 'building', 'trade', 'net', 'grp', 'el'].filter(k => f[k]).length;
   const netHtml = !nf ? '' : `<div class="row">
       ${nf.types.length > 1 ? `<select id="fNet"><option value="">${isRw ? 'Manholes & duct banks' : 'All network types'}</option>${nf.types.map(t => `<option ${t === f.net ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       <select id="fGrp"><option value="">All groups</option>${nf.groups.map(g => `<option value="${esc(g)}" ${g === f.grp ? 'selected' : ''}>${esc(groupLabel(g))}</option>`).join('')}</select>
@@ -234,12 +234,13 @@ function renderActivities() {
   $('#view').innerHTML = `
     <div class="filters">
       <div class="qrow"><input type="search" id="q" placeholder="Search activity ID or name" value="${esc(f.q)}" autocomplete="off">${voiceSupported ? '<button type="button" class="btn mic" id="vFind" aria-label="Speak the progress">🎤</button>' : ''}</div>
-      <select id="fArea">${options(keep(uniq(pool, 'a'), 'area'), f.area, 'All areas')}</select>
+      <details class="fpanel" ${state.fOpen ? 'open' : ''}><summary><span>Area, building, trade</span>${nActive ? `<span class="fcount">${nActive} set</span>` : ''}<span class="fsel">${esc([f.area, f.building, f.trade].filter(Boolean).join(' › ') || 'All')}</span></summary>
+      <div class="fbody"><select id="fArea">${options(keep(uniq(pool, 'a'), 'area'), f.area, 'All areas')}</select>
       <div class="row">
         <select id="fBuilding">${options(keep(uniq(inArea, 'b'), 'building'), f.building, 'All buildings')}</select>
         <select id="fTrade">${options(keep(uniq(inBuilding, 't'), 'trade'), f.trade, 'All trades')}</select>
       </div>
-      ${netHtml}
+      ${netHtml}${nActive ? '<button type="button" class="linkbtn" id="fClear">Clear filters</button>' : ''}</div></details>
       <div class="chips">${chips.map(([k, l]) => `<button type="button" data-chip="${k}" class="${f.chip === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     </div>
     <div class="count">${list.length.toLocaleString()} activit${list.length === 1 ? 'y' : 'ies'}${f.chip === 'due' && !f.q.trim() ? ' planned to have started by today and not finished' : ''}</div>
@@ -247,7 +248,7 @@ function renderActivities() {
     <div class="list">${list.slice(0, state.limit).map(a => activityCard(a, el)).join('') || '<div class="empty">No activities match these filters.</div>'}</div>
     ${list.length > state.limit ? `<button class="btn more" id="more" type="button">Show more (${(list.length - state.limit).toLocaleString()} left)</button>` : ''}`;
 
-  const set = (k, v, reset = []) => { f[k] = v; reset.forEach(r => f[r] = ''); state.limit = PAGE; saveFilters(); render(); };
+  const set = (k, v, reset = []) => { if (k !== 'chip') state.fOpen = true; f[k] = v; reset.forEach(r => f[r] = ''); state.limit = PAGE; saveFilters(); render(); };
   $('#fArea').onchange = e => set('area', e.target.value, ['building', 'trade', 'net', 'grp', 'el']);
   $('#fBuilding').onchange = e => set('building', e.target.value, ['trade', 'net', 'grp', 'el']);
   $('#fTrade').onchange = e => set('trade', e.target.value, ['net', 'grp', 'el']);
@@ -259,6 +260,8 @@ function renderActivities() {
   $('#view').querySelectorAll('[data-chip]').forEach(b => b.onclick = () => set('chip', b.dataset.chip));
   $('#more')?.addEventListener('click', () => { state.limit += PAGE; render(); });
   $('#vFind')?.addEventListener('click', e => voiceFind(e.currentTarget));
+  $('.fpanel')?.addEventListener('toggle', e => { state.fOpen = e.target.open; });
+  $('#fClear')?.addEventListener('click', () => set('area', '', ['building', 'trade', 'net', 'grp', 'el']));
 }
 
 // ---------- Voice: "manhole MH-12 forty percent started yesterday" ----------
@@ -503,7 +506,7 @@ const ownerText = (c, people) => c.owner_name || (c.owner_id && people[c.owner_i
 async function refreshConcernBadge() {
   const n = (await store.all('concerns')).filter(c => isOverdue(c) && isMine(c)).length;
   const b = document.querySelector('#tabs button[data-tab="concerns"]');
-  if (b) b.innerHTML = 'Concerns' + (n ? ` <span class="badge">${n}</span>` : '');
+  const bd = b?.querySelector('.badge'); if (bd) { bd.textContent = n; bd.hidden = !n; }
   return n;
 }
 // Reminder once a day when the app opens or after a sync.
@@ -721,9 +724,8 @@ function openActivity(id, elId = null) {
         </div>
       </div>
       <label class="field">Note <span class="hint">optional</span><textarea id="note" placeholder="e.g. waiting for inspection, rebar 80% fixed"></textarea></label>
-      <div class="err" id="formErr"></div>
-      <button class="btn primary block" type="submit" id="saveBtn">Save update</button>
       ${historyHtml(a.id, elId)}
+      <div class="savebar"><div class="err" id="formErr"></div><button class="btn primary block" type="submit" id="saveBtn">Save update</button></div>
     </form>`;
 
   const pct = $('#pct', sheet), range = $('#pctRange', sheet), start = $('#aStart', sheet), finish = $('#aFinish', sheet);

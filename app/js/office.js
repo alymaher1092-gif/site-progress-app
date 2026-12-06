@@ -76,7 +76,6 @@ function filtersHtml(withStatus = true) {
   const inB = f.building ? inArea.filter(a => a.b === f.building) : inArea;
   const people = [...S.names.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   return `<div class="ofilters">
-    ${withStatus ? `<label>Review status<select data-f="status">${opts([['pending', 'Waiting for review'], ['approved', 'Approved'], ['rejected', 'Rejected']], f.status, 'All')}</select></label>` : ''}
     <label>Area<select data-f="area">${opts(uniq(S.actList, 'a'), f.area, 'All areas')}</select></label>
     <label>Building<select data-f="building">${opts(uniq(inArea, 'b'), f.building, 'All buildings')}</select></label>
     <label>Trade<select data-f="trade">${opts(uniq(inB, 't'), f.trade, 'All trades')}</select></label>
@@ -103,8 +102,9 @@ function renderReview() {
   const list = filteredEntries();
   const shown = list.slice(0, 500);
   $('#view').innerHTML = `${filtersHtml()}
+    <div class="segs">${[['pending', 'Waiting for review'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['', 'All']].map(([k, l]) => `<button type="button" data-seg="${k}" class="${S.f.status === k ? 'on' : ''}">${l}<b>${(k ? S.entries.filter(e => e.review_status === k) : S.entries).length.toLocaleString()}</b></button>`).join('')}</div>
     <div class="bulk">
-      <b>${list.length.toLocaleString()}</b> update${list.length === 1 ? '' : 's'}${list.length > 500 ? ' (showing the newest 500)' : ''}
+      <span class="cnt"><b>${list.length.toLocaleString()}</b> update${list.length === 1 ? '' : 's'} shown${list.length > 500 ? ' (newest 500)' : ''}</span>
       <button class="btn" id="selAll" type="button">Select all shown</button>
       <button class="btn primary" id="bulkOk" type="button" ${S.sel.size ? '' : 'disabled'}>Approve selected (${S.sel.size})</button>
       <button class="btn" id="bulkNo" type="button" ${S.sel.size ? '' : 'disabled'}>Reject selected</button>
@@ -135,6 +135,7 @@ function renderReview() {
   bindFilters();
   const v = $('#view');
   v.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { c.checked ? S.sel.add(c.dataset.sel) : S.sel.delete(c.dataset.sel); render(); });
+  v.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { S.f.status = b.dataset.seg; S.sel.clear(); render(); });
   $('#selAll').onclick = () => { shown.forEach(e => S.sel.add(e.id)); render(); };
   $('#bulkOk').onclick = () => review([...S.sel], 'approved');
   $('#bulkNo').onclick = () => review([...S.sel], 'rejected');
@@ -264,6 +265,8 @@ export const exportExcel = o => X().exportExcel(o);
 // ---------- Shell ----------
 function render() {
   document.querySelectorAll('#otabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
+  const rv = document.querySelector('#otabs [data-tab="review"]'), np = S.entries.filter(e => e.review_status === 'pending').length;
+  if (rv) rv.innerHTML = 'Review updates' + (np ? ` <span class="badge">${np}</span>` : '');
   if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else renderExport();
 }
 

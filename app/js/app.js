@@ -384,6 +384,10 @@ async function renderSettings() {
       <label class="check"><input type="checkbox" id="exChanged" checked> Only activities that differ from P6 (${fmtDate(state.dataDate)})</label>
       <button class="btn primary" id="exGo" type="button">Download Excel</button>
       <div class="hint" id="exInfo"></div>
+      <h3 style="margin-top:8px">AutoCAD status drawing</h3>
+      <div class="hint">One DXF file with 7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks, coloured by status. Uses the progress shown on this phone.</div>
+      <button class="btn" id="cadGo" type="button">Download AutoCAD (DXF)</button>
+      <div class="hint" id="cadInfo"></div>
     </div>
     <div class="section"><h3>Schedule data</h3>
       <div>${state.activities.length.toLocaleString()} site activities from the P6 update of <b>${fmtDate(state.dataDate)}</b>.</div>
@@ -394,7 +398,7 @@ async function renderSettings() {
   </div>`;
   $('#syncHere').onclick = () => runSync();
   $('#calBtn').onclick = startCalibration;
-  myRole().then(r => { if (r === 'admin' && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; } });
+  myRole().then(r => { if (r === 'admin' && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; } });
   getCalibration().then(c => { const el = $('#calInfo'); if (el) el.textContent = c ? `Calibrated ${fmtTime(c.savedAt)} from ${c.points?.length || 2} points${c.points?.length > 2 && c.rms != null ? ` (average error ${c.rms.toFixed(1)} m)` : ` (${c.gridDist.toFixed(0)} m apart)`}. Recalibrate only if "Near me" looks wrong.` : 'Not calibrated yet. Stand at two or more known points on site to line up GPS with the drawing.'; });
   $('#signOut')?.addEventListener('click', async () => {
     if (await pendingCount() && !confirm('Some updates are not synced yet. They stay on this phone. Sign out anyway?')) return;
@@ -414,6 +418,14 @@ async function myRole() {
 }
 function loadScript(src) {
   return new Promise((res, rej) => { const t = document.createElement('script'); t.src = src; t.onload = res; t.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(t); });
+}
+async function cadFromPhone() {
+  const info = $('#cadInfo'); info.textContent = 'Preparing the drawing…';
+  try {
+    const { exportCad } = await import('./cadexport.js');
+    const c = await exportCad({ byId: state.byId, net: state.net, actPct: a => current(a).pct, elPct: (el, id) => elState(el, id).pct, dataDate: state.dataDate, today: todayISO() });
+    info.textContent = `Drawing downloaded (${Object.values(c).reduce((t, n) => t + n, 0).toLocaleString()} items coloured).`;
+  } catch (e) { info.textContent = 'Export failed: ' + e.message; }
 }
 async function exportFromPhone() {
   const info = $('#exInfo'), btn = $('#exGo');

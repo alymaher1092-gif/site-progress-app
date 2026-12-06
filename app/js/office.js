@@ -241,6 +241,14 @@ function renderExport() {
       <div id="exInfo" class="hint"></div>
     </div>
     <div class="section">
+      <h3>AutoCAD status drawing</h3>
+      <div class="hint">One DXF file (opens in AutoCAD) with 7 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 chemical, 6 storm and 7 sea water networks. Plant-grid coordinates, with a legend and counts on each layout.</div>
+      <div class="hint">Buildings, manholes, pits and chambers: grey excavation not complete, red excavation complete and PC not started, cyan PC started up to screed, yellow after-screed works in progress, green complete. Pipes and duct banks: grey not started, red excavation, yellow in progress, green completed.</div>
+      <label class="check"><input type="checkbox" id="cadP"> Also include updates still waiting for review</label>
+      <button class="btn primary" id="cadGo" type="button">Download AutoCAD (DXF)</button>
+      <div id="cadInfo" class="hint"></div>
+    </div>
+    <div class="section">
       <h3>What's in the file</h3>
       <ul>
         <li><b>TASK</b> sheet in P6's Excel import layout: row 1 holds the P6 field names, row 2 the column titles. Activity ID, status, actual start, actual finish, Activity % Complete. Import it in P6 with File, Import, Spreadsheet (XLS/XLSX).</li>
@@ -252,6 +260,7 @@ function renderExport() {
       <div class="hint">Before the first real import, test it on a copy of the project. Export a few activities from P6 to Excel once and check that the column names in row 1 match your P6 version.</div>
     </div>
   </div>`;
+  $('#cadGo').onclick = exportCadOffice;
   $('#go').onclick = async () => {
     $('#exInfo').textContent = 'Loading the tracking sheets…';
     if (!S.tracking) S.tracking = await fetch('data/tracking.json').then(r => r.json()).catch(() => []);
@@ -261,6 +270,17 @@ function renderExport() {
 }
 
 export const exportExcel = o => X().exportExcel(o);
+
+async function exportCadOffice() {
+  $('#cadInfo').textContent = 'Preparing the drawing…';
+  try {
+    const { exportCad } = await import('./cadexport.js');
+    const latest = latestByActivity({ includePending: $('#cadP').checked }), X1 = X();
+    const elPct = (el, id) => { const e = latest.get(`${id}|${el.k}`); return e ? Number(e.pct_complete) : (el.a.find(x => x[0] === id)?.[2] || 0); };
+    const c = await exportCad({ byId: S.acts, net: S.net, actPct: a => X1.stateFor(a, latest).p, elPct, dataDate: S.dataDate, today: isoDay(new Date()) });
+    $('#cadInfo').textContent = `Drawing downloaded (${Object.values(c).reduce((t, n) => t + n, 0).toLocaleString()} items coloured).`;
+  } catch (e) { $('#cadInfo').textContent = 'Export failed: ' + e.message; }
+}
 
 // ---------- Shell ----------
 function render() {

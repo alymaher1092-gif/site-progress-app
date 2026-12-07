@@ -102,3 +102,9 @@ Open `<your app address>/office.html` on a computer. Only users whose role is `r
   element names / positions against the annotated mechanical DXF: moves elements to their named drawing position,
   takes the drawing name for placeholder names (tracking-sheet name kept in `n0`), flags differences (`dn`, `df`),
   writes app/data/dxf-names.json (map labels when zoomed in) and tools/dxf-names-check.csv.
+
+## Batch 12 (7-Dec-2026)
+- Dashboard quantities: one Concrete line in m³ (PC, RC foundations, walls/pedestals, slabs, SOG, grout), one Insulation
+  line in m² (horizontal + vertical); concrete removed from m² and metres; Ladder/Girder (m³), Finishes (m², m), Metal
+  Works and Fence (m) removed; no Numbers section (`qtyLine` in js/dashboard.js).
+- Concerns: `start_date` column (applied 7-Dec), editable on the phone and office page, in the Excel export.

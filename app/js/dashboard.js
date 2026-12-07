@@ -88,6 +88,17 @@ function sCurve(D, byId, pctOf, today) {
     <div class="dkey"><span><i style="background:var(--head)"></i>Baseline planned</span><span><i style="background:#d98b2b"></i>Current schedule</span><span><i style="background:var(--accent);border-radius:50%"></i>Actual today ${pc(act)}</span></div>
     <div class="hint">Baseline planned to today ${pc(plNow)}, actual ${pc(act)}${act + 0.05 < plNow ? ', ' + Math.round(plNow - act) + ' pts behind' : ''}. The current-schedule line spreads each activity's value over its P6 dates (actual dates once started).</div>`;
 }
+// Quantities section lines (Aly, 7-Dec): concrete in m3 as one line; insulation in m2 as one line;
+// no concrete in m2 / m; no Ladder, Girder (m3), Finishes (m2, m), Metal Works, Fence (m); no "No." section.
+const CONCRETE = /^(PC Concrete|RC-Foundation|RC-Wall\/Pedestal|RC -Slab|SOG|Grout)$/;
+function qtyLine(t, u) {
+  t = t || 'Other';
+  if (u === 'm3') return CONCRETE.test(t) ? 'Concrete' : /^(Ladder|Girder)$/.test(t) ? null : t;
+  if (u === 'm2') return /insulation/i.test(t) ? 'Insulation' : (CONCRETE.test(t) || /^RC|Finishes/.test(t)) ? null : t;
+  if (u === 'm') return (CONCRETE.test(t) || /^RC|^(Metal Works|Finishes|Fence)$/.test(t)) ? null : t;
+  if (u === 'Ton') return t;
+  return null;
+}
 function dashOpen() { try { return JSON.parse(localStorage.getItem('dashOpen') || '{}'); } catch { return {}; } }
 
 // el: container. o = { D (dashboard.json), byId (Map id -> activity), pctOf(a), today, dataDate,
@@ -122,15 +133,16 @@ export function renderDash(el, o) {
     const a = byId.get(id); if (!a) continue;
     const p = Math.min(100, pctOf(a));
     if (p < 99.9 && a.pf && bf) slips.push({ a, d: Math.round((dayMs(a.pf) - dayMs(bf)) / 86400000), v, bf });
-    if (a.q && a.u && !/lump|day/i.test(a.u)) {
-      const k = (a.t || 'Other') + '|' + a.u;
-      const t = qty.get(k) || { trade: a.t || 'Other', u: a.u, total: 0, plan: 0, act: 0 };
+    const qt = a.q && a.u ? qtyLine(a.t, a.u) : null;
+    if (qt) {
+      const k = qt + '|' + a.u;
+      const t = qty.get(k) || { trade: qt, u: a.u, total: 0, plan: 0, act: 0 };
       t.total += a.q; t.plan += a.q * shareElapsed(bs, bf, todayEnd); t.act += a.q * p / 100; qty.set(k, t);
     }
   }
   const late30 = slips.filter(r => r.d > 30).length;
   const topSlip = slips.filter(r => r.d > 0).sort((x, y) => (y.d - x.d) || (y.v - x.v)).slice(0, 15);
-  const UNITS = ['m3', 'm2', 'm', 'Ton', 'No.'];
+  const UNITS = ['m3', 'm2', 'm', 'Ton'];
   const qrows = [...qty.values()].filter(t => t.total > 0 && (t.plan >= 1 || t.act >= 1))
     .sort((x, y) => ((UNITS.indexOf(x.u) + 9) % 9 - (UNITS.indexOf(y.u) + 9) % 9) || (y.plan - x.plan));
   const n1 = v => Math.round(v).toLocaleString();

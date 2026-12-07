@@ -571,13 +571,15 @@ function ownerDueFields(c, people = state._people || {}) {
   const names = Object.values(people).map(p => p.name).filter(Boolean).sort();
   return `<div class="row2">
       <label class="field">Owner <span class="hint">who must act</span><input id="cOwner" list="cPeople" maxlength="120" value="${esc(c.owner_name || '')}" placeholder="Name"></label>
+    </div><div class="row2">
+      <label class="field">Start date<input type="date" id="cStart" value="${esc(c.start_date || (c.created_at ? c.created_at.slice(0, 10) : todayISO()))}"></label>
       <label class="field">Due date<input type="date" id="cDue" value="${esc(c.due_date || '')}"></label>
     </div><datalist id="cPeople">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
 }
 function readOwnerDue(root, people = state._people || {}) {
   const owner_name = $('#cOwner', root).value.trim() || null;
   const hit = owner_name && Object.entries(people).find(([, p]) => (p.name || '').toLowerCase() === owner_name.toLowerCase());
-  return { owner_name, owner_id: hit ? hit[0] : null, due_date: $('#cDue', root).value || null };
+  return { owner_name, owner_id: hit ? hit[0] : null, due_date: $('#cDue', root).value || null, start_date: $('#cStart', root).value || todayISO() };
 }
 function openConcernForm() {
   const sheet = $('#sheet');
@@ -662,12 +664,13 @@ async function openConcern(c) {
       <dl class="facts"><dt>Status</dt><dd><span class="tag ${c.status === 'open' ? 'A' : 'C'}">${c.status === 'open' ? 'Open' : 'Closed'}</span>${c.dirty ? ' <span class="tag local">Not synced</span>' : ''}</dd>
         <dt>Affects</dt><dd>${esc(scopeText(c))}</dd>
         <dt>Owner</dt><dd>${esc(ownerText(c, people)) || '<span class="hint">not set</span>'}</dd>
+        <dt>Started</dt><dd>${c.start_date ? fmtDate(c.start_date) + (c.status === 'open' ? ` <span class="hint">open ${Math.max(0, dayNum(todayISO()) - dayNum(c.start_date))} days</span>` : '') : '<span class="hint">not set</span>'}</dd>
         <dt>Due</dt><dd>${c.due_date ? fmtDate(c.due_date) + ' ' + dueTag(c) : '<span class="hint">not set</span>'}</dd>
         ${c.closed_at ? `<dt>Closed</dt><dd>${fmtTime(c.closed_at)}${c.closed_by && people[c.closed_by] ? ' by ' + esc(people[c.closed_by].name) : ''}${c.close_note ? ' · ' + esc(c.close_note) : ''}</dd>` : ''}</dl>
       ${c.details ? `<p style="white-space:pre-wrap;margin:0">${esc(c.details)}</p>` : ''}
       <div class="thumbs" id="cPhotos"></div>
-      ${canClose && c.status === 'open' ? `<details class="bpick"><summary>Change owner or due date</summary>${ownerDueFields(c, people)}
-        <button class="btn block" id="cAssign" type="button">Save owner and due date</button></details>` : ''}
+      ${canClose && c.status === 'open' ? `<details class="bpick"><summary>Change owner, start or due date</summary>${ownerDueFields(c, people)}
+        <button class="btn block" id="cAssign" type="button">Save owner and dates</button></details>` : ''}
       ${canClose ? (c.status === 'open'
         ? `<label class="field">Closing note <span class="hint">optional</span><input id="cNote" placeholder="e.g. resolved by RFI-112"></label><button class="btn primary block" id="cToggle" type="button">Mark as closed</button>`
         : '<button class="btn block" id="cToggle" type="button">Reopen</button>') : ''}

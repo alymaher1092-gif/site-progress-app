@@ -337,15 +337,16 @@ async function renderConcerns() {
       <button type="button" id="cRefresh">Refresh</button><button type="button" id="cExport">Export to Excel</button>
     </div>
     <div class="hint">${list.length} concern${list.length === 1 ? '' : 's'}. Filtering by an area also shows the general ones.</div>
-    <div class="tablewrap"><table><thead><tr><th>Raised</th><th>By</th><th>Concern</th><th>Affects</th><th>Owner</th><th>Due date</th><th>Status</th><th>Photos</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Raised</th><th>By</th><th>Concern</th><th>Affects</th><th>Owner</th><th>Start date</th><th>Due date</th><th>Status</th><th>Photos</th><th></th></tr></thead><tbody>
       ${list.map(c => `<tr class="${isOverdue(c) ? 'over' : ''}"><td>${fmtTime(c.created_at)}</td><td>${esc(S.names.get(c.user_id) || '')}</td>
         <td><b>${esc(c.title)}</b>${c.details ? `<div class="hint" style="white-space:pre-wrap">${esc(c.details)}</div>` : ''}</td>
         <td>${esc(cScope(c))}</td>
         <td><input list="oPeople" data-cown="${c.id}" value="${esc(ownerOf(c))}" placeholder="Set owner" maxlength="120" style="min-width:140px"></td>
+        <td><input type="date" data-cstart="${c.id}" value="${esc(c.start_date || '')}"></td>
         <td><input type="date" data-cdue="${c.id}" value="${esc(c.due_date || '')}">${isOverdue(c) ? `<div><span class="tag over">Overdue ${overDays(c)} d</span></div>` : ''}</td>
         <td>${c.status === 'open' ? 'Open' : `Closed ${fmtDate(c.closed_at?.slice(0, 10))}${c.close_note ? '<div class="hint">' + esc(c.close_note) + '</div>' : ''}`}</td>
         <td>${c.photo_paths?.length ? `<button type="button" data-cph="${c.id}">${c.photo_paths.length} photo${c.photo_paths.length > 1 ? 's' : ''}</button>` : ''}</td>
-        <td><button type="button" data-ctog="${c.id}">${c.status === 'open' ? 'Close' : 'Reopen'}</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">No concerns.</td></tr>'}
+        <td><button type="button" data-ctog="${c.id}">${c.status === 'open' ? 'Close' : 'Reopen'}</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">No concerns.</td></tr>'}
     </tbody></table></div>
     <datalist id="oPeople">${[...new Set(S.names.values())].sort().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
   concernBadge();
@@ -359,6 +360,7 @@ async function renderConcerns() {
     const hit = name && [...S.names.entries()].find(([, n]) => n.toLowerCase() === name.toLowerCase());
     saveAssign(c, { owner_name: name, owner_id: hit ? hit[0] : null });
   });
+  $('#view').querySelectorAll('[data-cstart]').forEach(i => i.onchange = () => saveAssign(S.concerns.find(x => x.id === i.dataset.cstart), { start_date: i.value || null }));
   $('#view').querySelectorAll('[data-cdue]').forEach(i => i.onchange = () => saveAssign(S.concerns.find(x => x.id === i.dataset.cdue), { due_date: i.value || null }));
   $('#cfa').onchange = e => { S.cf.area = e.target.value; renderConcerns(); };
   $('#cfs').onchange = e => { S.cf.status = e.target.value; renderConcerns(); };
@@ -366,7 +368,7 @@ async function renderConcerns() {
   $('#cExport').onclick = () => {
     const rows = shownConcerns().map(c => ({ Raised: fmtTime(c.created_at), By: S.names.get(c.user_id) || '', Concern: c.title, Details: c.details || '',
       General: c.general ? 'Yes' : '', Areas: (c.areas || []).join(', '), Buildings: (c.buildings || []).map(b => b.split('|')[1] || b).join(', '),
-      Owner: ownerOf(c), 'Due date': c.due_date || '', Overdue: isOverdue(c) ? `${overDays(c)} days` : '',
+      Owner: ownerOf(c), 'Start date': c.start_date || '', 'Due date': c.due_date || '', Overdue: isOverdue(c) ? `${overDays(c)} days` : '',
       Status: c.status, Closed: c.closed_at ? fmtTime(c.closed_at) : '', 'Closing note': c.close_note || '', Photos: (c.photo_paths || []).length }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Concerns');
     XLSX.writeFile(wb, `Areas of concern ${isoDay(new Date())}.xlsx`);

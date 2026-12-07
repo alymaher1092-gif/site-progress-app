@@ -157,6 +157,7 @@ create index if not exists concerns_created_idx on public.concerns (created_at d
 alter table public.concerns add column if not exists owner_name text check (owner_name is null or length(owner_name) <= 120);
 alter table public.concerns add column if not exists owner_id uuid references auth.users;
 alter table public.concerns add column if not exists due_date date;
+alter table public.concerns add column if not exists start_date date;  -- batch 12 (7-Dec-2026)
 alter table public.concerns enable row level security;
 grant select, insert, update on public.concerns to authenticated;
 

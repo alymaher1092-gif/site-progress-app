@@ -93,7 +93,7 @@ export function syncNow(onProgress = () => {}) {
         const { error } = await supa.from('concerns').upsert({
           id: c.id, title: c.title, details: c.details || null, general: !!c.general, areas: c.areas || [], buildings: c.buildings || [],
           photo_paths: paths, lat: c.lat ?? null, lng: c.lng ?? null, user_id: uid, created_at: c.created_at,
-          owner_name: c.owner_name || null, owner_id: c.owner_id || null, due_date: c.due_date || null,
+          owner_name: c.owner_name || null, owner_id: c.owner_id || null, due_date: c.due_date || null, start_date: c.start_date || null,
         }, { onConflict: 'id', ignoreDuplicates: true });
         if (error) throw new Error(`Saving concern failed: ${error.message}`);
         for (let i = 0; i < (c.photo_count || 0); i++) await store.del('photos', `c:${c.id}/${i}`);
@@ -104,7 +104,7 @@ export function syncNow(onProgress = () => {}) {
         if (error) throw new Error(`Updating concern failed: ${error.message}`);
       }
       if (c.assignChanged && !c.isNew) {
-        const { error } = await supa.from('concerns').update({ owner_name: c.owner_name || null, owner_id: c.owner_id || null, due_date: c.due_date || null }).eq('id', c.id);
+        const { error } = await supa.from('concerns').update({ owner_name: c.owner_name || null, owner_id: c.owner_id || null, due_date: c.due_date || null, start_date: c.start_date || null }).eq('id', c.id);
         if (error) throw new Error(`Updating concern owner failed: ${error.message}`);
       }
       await store.put('concerns', { ...c, dirty: false, isNew: false, statusChanged: false, assignChanged: false });

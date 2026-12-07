@@ -1,5 +1,5 @@
 // Keeps the app and the activity list available with no signal on site.
-const VERSION = 'v17';
+const VERSION = 'v18';
 const SHELL = [
   './', 'index.html', 'styles.css', 'config.js', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/sync.js', 'js/photos.js', 'js/map.js', 'js/p6export.js', 'js/dashboard.js', 'js/voice.js', 'data/layout.json', 'data/network.json', 'data/dashboard.json', 'data/dxf-names.json',

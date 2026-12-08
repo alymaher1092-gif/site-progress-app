@@ -9,7 +9,7 @@ IFC network blocks: pipes are drawn as lines, chambers / pits become tappable sh
 Not on the drawing (reached from the Activities tab): cable trenches, duct banks, sleepers, service /
 potable water tank and pumps, chemical / potable / service / irrigation networks, roads, parking shed.
 """
-import ezdxf, json, math, os, sys
+import re, ezdxf, json, math, os, sys
 from ezdxf import path as zpath
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'app', 'data', 'yanbu')
@@ -86,6 +86,84 @@ def explode(doc):
     return out
 
 
+# Per-element network tracking (Aly, 8-Dec): chamber names (MH-04, DP-07, VALVE CHAMBER - 02, IC-01...) are the labels
+# on layer C-SSWR-TEXT inside each IFC network block; the leader arrow marks the chamber. Pipes are the centre / pipe
+# lines of the block, named by the chambers at their ends. Each network's P6 activities are split: chamber works
+# (chamber excavation, PC, RC footing & walls, insulation) go to every chamber, pipe works (excavation, bedding,
+# main pipes, backfilling) to every pipe. Amounts are 0, so the app and the P6 export take the plain average.
+NET_SKIP = re.compile(r'^(OUT FALL|TRANSFORMER BASIN|HOLDING TANK|TO PROPOSED|CONCRETE ENCASEMENT)', re.I)
+NET_FIX = {('oily', 'MH-07'): None}   # leader points at a pipe label: use the pipe end nearest the label
+NET_TYPE = [(r'^MH', 'Manhole'), (r'^DP', 'Drain point'), (r'^VALVE', 'Valve chamber'), (r'^IC', 'Inspection chamber')]
+
+
+def net_elements(doc, acts):
+    dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
+    inwin = lambda q: WIN[0] < q[0] < WIN[2] and WIN[1] < q[1] < WIN[3]
+    elements, shapes = [], {}
+    for ins in doc.modelspace().query('INSERT'):
+        key = next((k for k in NETWORKS if ins.dxf.name.startswith(k)), None)
+        if not key: continue
+        bname, net = NETWORKS[key]
+        texts, leads, pipes = [], [], []
+        def walk(ents, d):
+            for e in ents:
+                t = e.dxftype()
+                if t == 'INSERT' and d < 6:
+                    try: walk(list(e.virtual_entities()), d + 1)
+                    except Exception: pass
+                elif t == 'MTEXT' and e.dxf.layer == 'C-SSWR-TEXT': texts.append((e.plain_text().split('\n')[0].strip(), (e.dxf.insert.x, e.dxf.insert.y)))
+                elif t == 'LEADER' and e.dxf.layer == 'C-SSWR-TEXT': leads.append([(v.x, v.y) for v in e.vertices])
+                elif t in ('LINE', 'LWPOLYLINE') and e.dxf.layer in ('C-SSWR-CNTR', 'C-SSWR-PIPE'):
+                    pts = [(v.x, v.y) for v in zpath.make_path(e).flattening(0.03)]
+                    if len(pts) >= 2 and inwin(pts[0]) and dist(pts[0], pts[-1]) >= 1.0: pipes.append((pts[0], pts[-1]))
+        walk(list(ins.virtual_entities()), 0)
+        # chambers: label -> nearest unused leader end -> its arrow
+        cham, used = [], set()
+        for name, q in sorted((t for t in texts if inwin(t[1]) and not re.match(r'(D:|CONCRETE ENCASEMENT)', t[0], re.I)), key=lambda t: t[0]):
+            cand = sorted((min(dist(l[-1], q), dist(l[0], q)), i) for i, l in enumerate(leads) if i not in used)
+            if (net, name) in NET_FIX or not cand or cand[0][0] > 8:
+                ends = [e for pp in pipes for e in pp]
+                tip = min(ends, key=lambda e: dist(e, q)) if ends else q
+            else:
+                i = cand[0][1]; used.add(i); l = leads[i]
+                tip = l[0] if dist(l[-1], q) <= dist(l[0], q) else l[-1]
+            cham.append((name, (round(tip[0], 2), round(tip[1], 2))))
+        nice = lambda n: re.sub(r'\s*-\s*', '-', n.title()) if NET_SKIP.match(n) or n.startswith('VALVE') else n
+        # pipes: merge duplicates (double pipe outlines, parallel runs) by the chambers at their ends
+        runs = {}
+        for a, b in pipes:
+            ea = min(cham, key=lambda c: dist(c[1], a)); eb = min(cham, key=lambda c: dist(c[1], b))
+            tol = lambda c: 5 if c[0].startswith('HOLDING TANK') else 2.5   # tank label arrow sits on the tank's far edge
+            na = ea[0] if dist(ea[1], a) < tol(ea) else None; nb = eb[0] if dist(eb[1], b) < tol(eb) else None
+            if na and na == nb: continue
+            if any(x and x.startswith('TRANSFORMER BASIN') for x in (na, nb)): continue   # basin outlets belong to the transformer foundations
+            k = (na, nb) if na and nb else (na or nb or '', round(a[0]), round(a[1]))
+            if na and nb and (nb, na) in runs: k = (nb, na)
+            runs.setdefault(k, (a, b, na, nb))
+        ids = [a for a in acts if a['b'] == bname]
+        num = lambda a: int(a['id'].rsplit('.', 1)[1])
+        pcs = {num(a) for a in ids if re.match(r'pc', a['n'], re.I)}
+        is_ch = lambda a: bool(re.match(r'(pc|rc|insulation)', a['n'], re.I)) or (re.match(r'excavation', a['n'], re.I) and num(a) + 1 in pcs)
+        row = lambda a: [a['id'], 0, a.get('p') or 0, a.get('as'), a.get('af')]
+        ach = [row(a) for a in ids if is_ch(a)]; apipe = [row(a) for a in ids if not is_ch(a)]
+        tag = net.upper()
+        for name, q in cham:
+            if NET_SKIP.match(name): continue
+            k = f'Y-{tag}-{re.sub(r"[^A-Z0-9]+", "-", name.upper())}'
+            t = next((v for r_, v in NET_TYPE if re.match(r_, name)), 'Chamber')
+            elements.append({'k': k, 'n': nice(name), 'net': bname, 'g': 'Manholes & chambers', 't': t, 'p': list(q), 'a': ach})
+            h = 0.7 if t == 'Drain point' else 0.6
+            shapes.setdefault(bname, []).append({'pts': [[q[0] - h, q[1] - h], [q[0] + h, q[1] - h], [q[0] + h, q[1] + h], [q[0] - h, q[1] + h]], 'el': k})
+        for (a, b, na, nb) in runs.values():
+            n = f'{nice(na) if na else "end"} → {nice(nb) if nb else "end"}'
+            k = f'Y-{tag}-P-{re.sub(r"[^A-Z0-9]+", "-", n.upper()).strip("-")}'
+            if any(e['k'] == k for e in elements): k += f'-{len(elements)}'
+            elements.append({'k': k, 'n': 'Pipe ' + n, 'net': bname, 'g': 'Pipes', 't': 'Pipe', 'l': [[round(a[0], 2), round(a[1], 2)], [round(b[0], 2), round(b[1], 2)]], 'a': apipe})
+        print(bname, sum(1 for e in elements if e['net'] == bname and e['t'] != 'Pipe'), 'chambers,', len(runs), 'pipes;',
+              len(ach), 'chamber activities,', len(apipe), 'pipe activities')
+    return elements, shapes
+
+
 def main():
     doc = ezdxf.readfile(sys.argv[1])
     G = explode(doc)
@@ -114,8 +192,47 @@ def main():
         if not shapes: shapes = pipes   # no chambers drawn (sewage): the pipes themselves are tapped
         print(name, 'shapes', len(shapes))
         if shapes: add(name, 'Infrastructure', shapes)
+    elements, nshapes = net_elements(doc, acts)
+    for b in buildings:
+        if b['name'] in nshapes:
+            sh = nshapes[b['name']]; xs = [p[0] for x in sh for p in x['pts']]; ys = [p[1] for x in sh for p in x['pts']]
+            b['shapes'] = sh; b['bb'] = [min(xs), min(ys), max(xs), max(ys)]
+    json.dump({'elements': elements}, open(os.path.join(OUT, 'network.json'), 'w'), separators=(',', ':'))
+    # Excel export tab: every element x activity, with the activity % as the plain average of its elements (Aly, 8-Dec)
+    an = {a['id']: a['n'] for a in acts}
+    dt = lambda d: {'d': d} if d else None
+    rows = [[e['net'], e['g'], e['n'], e['k'], e['t'], x[0], an.get(x[0], ''), dt(x[3]), dt(x[4]), (x[2] or 0) / 100, None]
+            for e in elements for x in e['a']]
+    json.dump([{'tab': 'Infra - Elements', 'source': 'Yanbu coordination drawing (manhole / chamber / pipe names)',
+                'top': [['Infra networks - every manhole, chamber and pipe x its P6 activities'],
+                        ['Actual Start, Actual Finish and % Complete per element are updated from the site app; the P6 activity % is the average of its elements.']],
+                'head': ['Network', 'Group', 'Element', 'Element ID', 'Type', 'Activity ID', 'Activity Name', 'Actual Start', 'Actual Finish',
+                         '% Complete', 'Activity % (average of its elements)'],
+                'cols': {'el': 3, 'act': 5, 's': 7, 'f': 8, 'p': 9},
+                'formulas': {'10': '=AVERAGEIF($F:$F,F{r},$J:$J)'}, 'rows': rows}],
+              open(os.path.join(OUT, 'tracking.json'), 'w'), separators=(',', ':'))
     add(*PITS)
     for b in BUILDINGS: add(*b)
+    for b in buildings:
+        if b['name'] == 'Septic Tank':   # Aly 8-Dec: Tank 1 shows the first 50% of the Septic Tank progress, Tank 2 the rest
+            for i, s_ in enumerate(b['shapes']):
+                s_.update({'ids': b['ids'], 'part': f'Tank {i + 1}', 'range': [0, 50] if i == 0 else [50, 100],
+                           'note': 'first 50% of the Septic Tank progress' if i == 0 else 'second 50% of the Septic Tank progress'})
+    # Aly's edited boundaries (8-Dec): DXF with one layer APP-<BUILDING NAME> per building; its closed
+    # polylines replace that building's shapes. Usage: ... --boundaries "<edited boundaries dxf>"
+    if '--boundaries' in sys.argv:
+        bd = ezdxf.readfile(sys.argv[sys.argv.index('--boundaries') + 1])
+        lay = {}
+        for e in bd.modelspace().query('LWPOLYLINE'):
+            if e.dxf.layer.startswith('APP-') and len(e) >= 3:
+                lay.setdefault(e.dxf.layer, []).append([[round(x, 2), round(y, 2)] for x, y in e.get_points('xy')])
+        for b in buildings:
+            k = 'APP-' + re.sub(r'[^A-Za-z0-9]+', '_', b['name']).strip('_').upper()[:60]
+            if b['name'] in nshapes or b['name'] == 'Septic Tank': continue   # per-element networks / tank parts come from the drawing
+            if k in lay and lay[k] != [s['pts'] for s in b['shapes']]:
+                sh = lay[k]; xs = [p[0] for s in sh for p in s]; ys = [p[1] for s in sh for p in s]
+                b['shapes'] = [{'pts': s} for s in sh]; b['bb'] = [min(xs), min(ys), max(xs), max(ys)]
+                print('boundary from edit:', b['name'], len(sh), 'shapes')
 
     # background plan
     x0, y0, x1, y1 = WIN

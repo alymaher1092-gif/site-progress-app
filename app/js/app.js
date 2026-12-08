@@ -858,7 +858,7 @@ function openActivityElements(a) {
   const c = current(a);
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><div class="id" style="font-size:12px;color:var(--muted)">${esc(a.id)}</div><h2>${esc(a.n)}</h2>
-      <div class="hint">Tracked per element. Tap an element to update it. ${STATUS[c.status]} · ${c.pct}% overall, weighted by amount.</div></div>
+      <div class="hint">Tracked per element. Tap an element to update it. ${STATUS[c.status]} · ${c.pct}% overall, ${c.parts.every(x => !x.s.w) ? 'the average of its ' + c.parts.length + ' elements' : 'weighted by amount'}.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body"><dl class="facts"><dt>Planned</dt><dd>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</dd>
       <dt>Actual</dt><dd>${fmtDate(c.start)} → ${fmtDate(c.finish)}</dd></dl>
@@ -907,11 +907,13 @@ function colorForPct(p) {
 // points) are linked to their tracked element.
 const PROGRESS_COLORS = [[0, '#9aa5b1', 'Not started'], [1, '#f0a640', 'Started'], [50, '#e0c341', 'Over half'], [100, '#2e9e5b', 'Complete']];
 // A shape with its own P6 links (from Aly's link drawings) opens as its own part of the building.
-const asPart = (b, s) => s && s.ids ? { ...b, name: `${b.name} · ${s.part}`, ids: s.ids, shapes: [s], whole: b } : b;
+const asPart = (b, s) => s && s.ids ? { ...b, name: `${b.name} · ${s.part}`, ids: s.ids, shapes: [s], whole: b, range: s.range, part_note: s.note } : b;
 function buildingProgress(b) {
   const list = b.ids.map(id => state.byId.get(id)).filter(Boolean);
   if (!list.length) return null;
-  return list.reduce((s, a) => s + Math.min(100, current(a).pct), 0) / list.length;
+  const p = list.reduce((s, a) => s + Math.min(100, current(a).pct), 0) / list.length;
+  // a shape that stands for a share of its building's progress (Yanbu septic tanks: Tank 1 = first 50%, Tank 2 = the rest)
+  return b.range ? Math.max(0, Math.min(100, (p - b.range[0]) / (b.range[1] - b.range[0]) * 100)) : p;
 }
 // Lookahead mode: colour by how much of this month's lookahead target is achieved; work not in the lookahead is faded.
 const LA_COLORS = [['#e6e9ee', 'Not in this month'], ['#d9534f', 'Not started'], ['#f0a640', 'Under way'], ['#2e9e5b', 'Target reached']];
@@ -1023,7 +1025,7 @@ function openBuilding(b) {
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
       <dl class="facts">
-        <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> average of ${acts.length} activities
+        <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> ${b.range ? `(${b.part_note || `${b.range[0]}–${b.range[1]}% of the activities' average`})` : `average of ${acts.length} activities`}
           <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div></dd>
         <dt>Status</dt><dd><span class="tag C">${n('C')} completed</span> <span class="tag A">${n('A')} in progress</span> <span class="tag N">${n('N')} not started</span>${late ? ` <span class="tag local">${late} past planned finish</span>` : ''}</dd>
         <dt>Planned</dt><dd>${fmtDate(ps[0])} → ${fmtDate(pf[pf.length - 1])}</dd>

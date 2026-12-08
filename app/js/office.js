@@ -255,7 +255,7 @@ function renderExport() {
         <li><b>TASK</b> sheet in P6's Excel import layout: row 1 holds the P6 field names, row 2 the column titles. Activity ID, status, actual start, actual finish, Activity % Complete. Import it in P6 with File, Import, Spreadsheet (XLS/XLSX).</li>
         <li><b>Infra - Element Activities</b>, <b>Infra - Sumps &amp; Valve Ch</b> and <b>Raceways - Activity Tracker</b>: the tracking sheets in their own layout, with Actual Start, Actual Finish and % filled from the site updates (other rows keep the tracking-sheet values). Status, Earned and the other formula columns recalculate.</li>
         <li><b>Progress</b> sheet: the same rows with activity name, area, building, trade, who recorded it and when, and the P6 values before the update, for checking.</li>
-        <li>Network activities (manholes, duct banks, pipes, chambers) are worked out from all their elements, weighted by amount. Elements without a site update keep their tracking-sheet progress.</li>
+        <li>Network activities (manholes, duct banks, pipes, chambers) are worked out from all their elements, ${PID === 'yanbu' ? 'as the average of the elements (each manhole, chamber and pipe counts the same)' : 'weighted by amount'}. Elements without a site update keep their ${PID === 'yanbu' ? 'P6' : 'tracking-sheet'} progress.</li>
         <li><b>All updates</b> sheet: every site update in the period, including photos count, GPS and notes.</li>
       </ul>
       <div class="hint">Before the first real import, test it on a copy of the project. Export a few activities from P6 to Excel once and check that the column names in row 1 match your P6 version.</div>

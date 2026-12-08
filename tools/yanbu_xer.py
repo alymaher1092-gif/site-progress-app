@@ -201,7 +201,7 @@ def main():
                             'baseline_name': B['PROJECT']['r'][0]['proj_short_name'], 'baseline_file': os.path.basename(base)},
                'values': values, 'mp': mp,
                'lookahead': {'name': m0.strftime('%b') + (' - Target' if TG else ' - Schedule lookahead'), 'month': month, 'target_date': m1.isoformat(),
-                             'source': (f'the {os.path.basename(la_file)} sheet ({len(TG)} activities; target = finish by month end, else the share of the duration in the month)'
+                             'source': (f'the {os.path.basename(la_file)} sheet (target = 100% if it finishes this month, else the share of its duration in the month)'
                                         if TG else 'the P6 update of ' + data_date + ' (activities planned this month)'),
                              'eng_label': 'By building', 'rows': rows},
                # Quantities section: concrete trades merged into one line; Formwork / curing carry the

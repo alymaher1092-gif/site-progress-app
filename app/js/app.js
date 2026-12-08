@@ -947,7 +947,7 @@ async function loadMapData() {
     state.dnames = await fetch(dataUrl('dxf-names.json')).then(r => r.ok ? r.json() : null).catch(() => null);
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
-    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)|Duct Banks and Manholes/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic)/i.test(b.name) ? 'i' : 'b';
+    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)|Duct Banks and Manholes|Trench/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic)/i.test(b.name) ? 'i' : 'b';
     for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
   }
   return state.layout;

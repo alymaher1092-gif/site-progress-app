@@ -195,15 +195,19 @@ for e in [e for e in todo if e['net'] == 'Sewage' and e['t'].startswith('Pipe') 
     if len(opts) >= 1 and all(abs(length(o) - length(opts[0])) < 0.1 for o in opts):
         place(e, l=opts[0], how=f'matched pipe outline {length(opts[0]) / 2:.1f} m')
 
-# Chemical networks of the HRSG and Steam areas (tracked per element since infra tracking sheet 11):
+# Chemical networks of the HRSG and Steam areas (tracked per element since infra tracking sheet 11) and the HRSG
+# Oily / Storm zone pipes and chambers (one element each since sheet 12, tools/split_hrsg_zones.py):
 # each chamber / manhole at its label (on the drawn structure next to it), each pipe P-n on the drawn pipe nearest its label.
-chem_ch = [c for c in chains(polys('chem')) if length(c) > 0.3]
-chem_ins = [g[3] for g in G if g[0].startswith(BLK['chem'][0]) and g[2].startswith('INSERT:')]
+# (Storm pipes "BC-94.x - BC-95.x" carry no label on this drawing: tools/dxf_names.py places them from the annotated one.)
+SKIP = re.compile(r'^(Sump|Benchmark|FLOWARROW|M_Raft|D\.S\.|assa|HRSG DITCH|BC-MJ|CB-MJ|388dc|CROSS|Aecc|2e12|c0d4|41f2|A\$)', re.I)
+FAM = lambda net: 'chem' if net.startswith('Chemical Network - ') else 'oily' if net.startswith('Oily Network - HRSG') else 'storm' if net.startswith('Storm networks - HRSG') else None
+fam_ch = {k: [c for c in chains(polys(k)) if length(c) > 0.3] for k in ('chem', 'oily', 'storm')}
+fam_ins = {k: [g[3] for g in G if g[0].startswith(BLK[k][0]) and g[2].startswith('INSERT:') and not SKIP.match(g[2][7:])] for k in ('chem', 'oily', 'storm')}
 segd = lambda q, c: min(math.dist(q, [(c[a][0] + c[a + 1][0]) / 2, (c[a][1] + c[a + 1][1]) / 2]) if False else
                         min(math.dist(q, c[a]), math.dist(q, c[a + 1]), math.dist(q, [(c[a][0] + c[a + 1][0]) / 2, (c[a][1] + c[a + 1][1]) / 2])) for a in range(len(c) - 1))
-for e in [e for e in todo if e['net'].startswith('Chemical Network - ') and not e.get('z') and not (e.get('p') or e.get('l'))]:
-    n = e['n'].split(' (')[0].strip()
-    t = [t for t in T if t[0].startswith(BLK['chem'][0]) and t[2].strip().split('\n')[0].strip() == n]
+for e in [e for e in todo if FAM(e['net']) and not e.get('z') and not (e.get('p') or e.get('l'))]:
+    n = e['n'].split(' (')[0].strip(); f = FAM(e['net']); chem_ch, chem_ins = fam_ch[f], fam_ins[f]
+    t = [t for t in T if t[0].startswith(BLK[f][0]) and t[2].strip().split('\n')[0].strip() == n]
     if not t:
         continue
     q = t[0][3:5]
@@ -272,7 +276,6 @@ for gname, els in sorted(groups.items()):
 # (G11, G12 East; G13, G14 South; G15 West of the HRSG); the split of each side follows the HRSG raceway
 # groups 11-15. Each zone gets the drawn pipes (LINES, earthworks) and structures (MH-CH) on its side.
 ZNET = {'Chemical': 'chem', 'Oily': 'oily', 'Storm': 'storm'}
-SKIP = re.compile(r'^(Sump|Benchmark|FLOWARROW|M_Raft|D\.S\.|assa|HRSG DITCH|BC-MJ|CB-MJ|388dc|CROSS|Aecc|2e12|c0d4|41f2|A\$)', re.I)
 
 
 def zone_of(x, y, dx):

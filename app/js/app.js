@@ -917,6 +917,11 @@ function openNetElement(el, at = null) {
         <div class="meta"><span class="tag ${s.status}">${STATUS[s.status]} · ${Math.round(s.pct)}%</span>${s.local ? '<span class="tag local">Not synced</span>' : ''}</div>
         <div class="bar"><i style="width:${Math.min(100, s.pct)}%"></i></div></button>`;
     }).join('')}</div></div>`;
+  if (!el.z) { // a pipe / chamber of an HRSG zone: its zone earthworks are still one item for the whole zone
+    const ew = state.net.elements.find(e => e.z && e.net === el.net && e.g === el.g && / EW$/.test(e.n));
+    if (ew) sheet.querySelector('.body').insertAdjacentHTML('afterbegin', `<div class="chips" style="margin-bottom:10px"><button type="button" data-sib="${esc(ew.k)}">Zone earthworks (whole ${esc(el.g)})</button></div>`);
+    sheet.querySelectorAll('[data-sib]').forEach(b => b.onclick = () => openNetElement(state.net.byKey.get(b.dataset.sib)));
+  }
   if (el.z) {
     const sib = state.net.elements.filter(e => e.z && e.net === el.net && e.g === el.g && e.k !== el.k);
     if (sib.length) sheet.querySelector('.body').insertAdjacentHTML('afterbegin', `<div class="chips" style="margin-bottom:10px">${sib.map(e => `<button type="button" data-sib="${esc(e.k)}">${esc(e.n.split(' ').pop() === 'EW' ? 'Earthworks' : e.n.split(' ').pop() === 'MH-CH' ? 'Manholes & chambers' : 'Pipes')}</button>`).join('')}</div>`);

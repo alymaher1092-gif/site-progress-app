@@ -75,11 +75,12 @@ for e in N['elements']:
     pos = e.get('l') or ([e['p']] if e.get('p') else None)
     dist = (lambda d: dline((d['x'], d['y']), pos)) if pos else (lambda d: 1e9)
     hits = byname.get((f, typ, norm(core)), [])
+    e.pop('df', None)  # set again below if still far
     act, info = '', ''
     if hits:
         h = min(hits, key=dist); dd = dist(h)
         if dd <= 2: act = 'ok'
-        elif dd > 20 and not e['n'].startswith('?'):  # a named element far from its drawing label: list it, don't guess
+        elif dd > 20 and pos and not e['n'].startswith('?'):  # a named element far from its drawing label: list it, don't guess
             e['df'] = round(dd); act = 'far from drawing, left'; info = f'{dd:.1f} m away'
         elif len(hits) == 1 or (dd < 10 and sorted(map(dist, hits))[1] > 3 * dd):
             if pipe:

@@ -1,3 +1,4 @@
+import { dataUrl, PROJECT } from './project.js';
 // AutoCAD status drawing (DXF): one file with 7 layouts (buildings substructure / superstructure, raceways,
 // oily, chemical, storm, sea water networks). The drawing itself is prepared by tools/cad_template.py;
 // here each shape is put on the layer of its current status and the legend counts and date are filled in.
@@ -45,8 +46,8 @@ function lineStatus(list) {
 
 export async function exportCad(o) {
   const [tpl, meta] = await Promise.all([
-    fetch('data/cad-template.dxf').then(r => { if (!r.ok) throw new Error('Drawing template not found'); return r.text(); }),
-    fetch('data/cad-items.json').then(r => r.json()),
+    fetch(dataUrl('cad-template.dxf')).then(r => { if (!r.ok) throw new Error('Drawing template not found'); return r.text(); }),
+    fetch(dataUrl('cad-items.json')).then(r => r.json()),
   ]);
   const counts = {};
   const layerFor = meta.items.map(([theme, kind, ref]) => {
@@ -74,7 +75,7 @@ export async function exportCad(o) {
     .replace(/#DATE#/g, fmt(o.today)).replace(/#P6DATE#/g, fmt(o.dataDate)).replace(/#SCALE#/g, String(meta.scale));
   const blob = new Blob([out], { type: 'application/dxf' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `Site status ${o.today}.dxf`;
+  a.href = URL.createObjectURL(blob); a.download = `${PROJECT.name} site status ${o.today}.dxf`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   return counts;

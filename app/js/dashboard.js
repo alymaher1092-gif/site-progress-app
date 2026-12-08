@@ -1,3 +1,4 @@
+import { lsKey } from './project.js';
 // Dashboard, shared by the phone app and the office page.
 // 1) Whole project, value of work: planned to date from the baseline (value x elapsed share of
 //    baseline dates) against earned (value x current %).
@@ -91,15 +92,21 @@ function sCurve(D, byId, pctOf, today) {
 // Quantities section lines (Aly, 7-Dec): concrete in m3 as one line; insulation in m2 as one line;
 // no concrete in m2 / m; no Ladder, Girder (m3), Finishes (m2, m), Metal Works, Fence (m); no "No." section.
 const CONCRETE = /^(PC Concrete|RC-Foundation|RC-Wall\/Pedestal|RC -Slab|SOG|Grout)$/;
-function qtyLine(t, u) {
+function qtyLine(t, u, Q) {
   t = t || 'Other';
+  if (Q) { // project rules from dashboard.json (Yanbu): concrete trades merged, some trades left out per unit
+    if (Q.drop?.[u]?.includes(t)) return null;
+    if (u === 'm3' && Q.concrete?.includes(t)) return 'Concrete';
+    if (u === 'm2' && Q.insulation && /insulation/i.test(t)) return 'Insulation';
+    return ['m3', 'm2', 'm', 'Ton'].includes(u) ? t : null;
+  }
   if (u === 'm3') return CONCRETE.test(t) ? 'Concrete' : /^(Ladder|Girder)$/.test(t) ? null : t;
   if (u === 'm2') return /insulation/i.test(t) ? 'Insulation' : (CONCRETE.test(t) || /^RC|Finishes/.test(t)) ? null : t;
   if (u === 'm') return (CONCRETE.test(t) || /^RC|^(Metal Works|Finishes|Fence)$/.test(t)) ? null : t;
   if (u === 'Ton') return t;
   return null;
 }
-function dashOpen() { try { return JSON.parse(localStorage.getItem('dashOpen') || '{}'); } catch { return {}; } }
+function dashOpen() { try { return JSON.parse(localStorage.getItem(lsKey('dashOpen')) || '{}'); } catch { return {}; } }
 
 // el: container. o = { D (dashboard.json), byId (Map id -> activity), pctOf(a), today, dataDate,
 //   source (text for "actual from ..."), view {split}, onOpen(id) }
@@ -133,7 +140,7 @@ export function renderDash(el, o) {
     const a = byId.get(id); if (!a) continue;
     const p = Math.min(100, pctOf(a));
     if (p < 99.9 && a.pf && bf) slips.push({ a, d: Math.round((dayMs(a.pf) - dayMs(bf)) / 86400000), v, bf });
-    const qt = a.q && a.u ? qtyLine(a.t, a.u) : null;
+    const qt = a.q && a.u ? qtyLine(a.t, a.u, D.qty) : null;
     if (qt) {
       const k = qt + '|' + a.u;
       const t = qty.get(k) || { trade: qt, u: a.u, total: 0, plan: 0, act: 0 };
@@ -176,14 +183,14 @@ export function renderDash(el, o) {
       <div class="list">${topSlip.map(r => `<button class="card" type="button" data-open="${esc(r.a.id)}"><div class="id">${esc(r.a.id)} · ${esc(r.a.b || r.a.a)}</div><div class="name">${esc(r.a.n)}</div>
         <div class="meta"><span class="tag A">+${r.d} days</span><span>baseline finish ${fmtDate(r.bf)}</span><span>now ${fmtDate(r.a.pf)}</span>${r.v ? `<span>${sar(r.v)}</span>` : ''}</div></button>`).join('') || '<div class="empty">Nothing is later than the baseline.</div>'}</div>`)}
     ${sec('lookahead', esc(monthName) + ' lookahead target', `
-      <div class="hint">Agreed target from the ${esc(L.name)} sheet: ${la.length.toLocaleString()} activities. Planned to date is spread over each activity's lookahead dates.</div>
+      <div class="hint">${L.source ? `Target worked out from ${esc(L.source)}:` : `Agreed target from the ${esc(L.name)} sheet:`} ${la.length.toLocaleString()} activities. Planned to date is spread over each activity's lookahead dates.</div>
       <div class="kpis" style="margin-top:8px">
         ${kpi(sar(LT.total), 'Month target')}
         ${kpi(sar(LT.plan), 'Planned to ' + fmtDate(today))}
         ${kpi(sar(LT.act), 'Actual so far', LT.act + 1 >= LT.plan ? 'good' : 'bad')}
         ${kpi(pc(LT.total ? LT.act / LT.total * 100 : 0), 'Of target achieved')}
       </div>
-      <div class="chips" style="margin:10px 0 2px">${[['area', 'By area'], ['eng', 'By engineer'], ['trade', 'By trade']].map(([k, l]) => `<button type="button" data-split="${k}" class="${view.split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="chips" style="margin:10px 0 2px">${[['area', 'By area'], ['eng', L.eng_label || 'By engineer'], ['trade', 'By trade']].map(([k, l]) => `<button type="button" data-split="${k}" class="${view.split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="dkey"><span><i></i>Actual</span><span><s></s>Planned to date</span><span>bar = month target</span></div>
       ${dashRows(la, splitKey).map(t => barRow(t, 'sar')).join('')}`)}
     ${sec('behind', 'Furthest behind the lookahead plan', `
@@ -191,7 +198,7 @@ export function renderDash(el, o) {
         <div class="meta"><span class="tag A">${sar(r.plan - r.act)} behind</span><span>target ${sar(r.total)}</span><span>finish ${fmtDate(r.fi)}</span></div></button>` : '').join('') || '<div class="empty">Nothing is behind the plan yet.</div>'}</div>`)}
   </div>`;
   const q = s => el.querySelectorAll(s);
-  const saveOpen = () => { const s = {}; q('[data-sec]').forEach(d => { s[d.dataset.sec] = d.open; }); try { localStorage.setItem('dashOpen', JSON.stringify(s)); } catch { /* private mode */ } };
+  const saveOpen = () => { const s = {}; q('[data-sec]').forEach(d => { s[d.dataset.sec] = d.open; }); try { localStorage.setItem(lsKey('dashOpen'), JSON.stringify(s)); } catch { /* private mode */ } };
   q('[data-sec]').forEach(d => d.addEventListener('toggle', saveOpen));
   el.querySelector('#dExpand').onclick = () => { q('[data-sec]').forEach(d => { d.open = true; }); saveOpen(); };
   el.querySelector('#dCollapse').onclick = () => { q('[data-sec]').forEach(d => { d.open = false; }); saveOpen(); };

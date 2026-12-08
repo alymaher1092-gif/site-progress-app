@@ -394,7 +394,7 @@ async function renderSettings() {
       <button class="btn primary" id="exGo" type="button">Download Excel</button>
       <div class="hint" id="exInfo"></div>
       <h3 style="margin-top:8px">AutoCAD status drawing</h3>
-      <div class="hint">One DXF file with ${PID === 'yanbu' ? '5 layouts: buildings substructure and superstructure, oily, storm and sewage networks' : '7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks'}, coloured by status. Uses the progress shown on this phone.</div>
+      <div class="hint">One DXF file with ${PID === 'yanbu' ? '6 layouts: buildings substructure and superstructure, raceways, oily, storm and sewage networks' : '7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks'}, coloured by status. Uses the progress shown on this phone.</div>
       <button class="btn" id="cadGo" type="button">Download AutoCAD (DXF)</button>
       <div class="hint" id="cadInfo"></div>
     </div>
@@ -947,7 +947,7 @@ async function loadMapData() {
     state.dnames = await fetch(dataUrl('dxf-names.json')).then(r => r.ok ? r.json() : null).catch(() => null);
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
-    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic)/i.test(b.name) ? 'i' : 'b';
+    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)|Duct Banks and Manholes/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic)/i.test(b.name) ? 'i' : 'b';
     for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
   }
   return state.layout;

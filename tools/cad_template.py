@@ -31,8 +31,8 @@ THEMES = [  # code, layout name, title, legend (status -> label); linear legend 
     ('SEA', '7-Sea water network', 'SEA WATER NETWORK'),
 ]
 if PROJ == 'yanbu':
-    THEMES = THEMES[:2] + [('OILY', '3-Oily network', 'OILY WASTEWATER NETWORK'), ('STORM', '4-Storm network', 'STORM WATER NETWORK'),
-                           ('SEWAGE', '5-Sewage network', 'SEWAGE NETWORK')]
+    THEMES = THEMES[:2] + [('RACE', '3-Raceways', 'RACEWAYS - MANHOLES & DUCT BANKS'), ('OILY', '4-Oily network', 'OILY WASTEWATER NETWORK'),
+                           ('STORM', '5-Storm network', 'STORM WATER NETWORK'), ('SEWAGE', '6-Sewage network', 'SEWAGE NETWORK')]
 LEG_STRUCT = {
     'BSUB': [('GREY', 'Excavation not complete'), ('RED', 'Excavation complete, PC not started'), ('CYAN', 'PC started, in progress up to screed'),
              ('YELLOW', 'After-screed works in progress'), ('GREEN', 'RC foundations complete')],

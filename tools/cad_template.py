@@ -77,9 +77,10 @@ net_ids = {}  # Yanbu: network theme -> activity ids of that network
 for b in L['buildings']:
     for k, th in NET_THEME.items():
         if PROJ == 'yanbu' and b['name'].lower().startswith(k) and 'network' in b['name'].lower(): net_ids[th] = b['ids']
+el_themes = {NET_THEME[k] for k in NET_THEME for e in N['elements'] if k in e['net'].lower()}  # networks tracked per element: their own pipes carry the status
 for ln in L['lines']:
     th = NET_THEME.get(ln['net'])
-    if PROJ == 'yanbu' and th in net_ids: poly(ln['pts'], item(th, 'nl', net_ids[th]), width=0.5)
+    if PROJ == 'yanbu' and th in net_ids and th not in el_themes: poly(ln['pts'], item(th, 'nl', net_ids[th]), width=0.5)
     else: poly(ln['pts'], 'BACKGROUND')
 
 el_shapes = {}
@@ -107,6 +108,7 @@ def theme_of(net):
     if 'Chemical' in net: return 'CHEM'
     if 'Storm' in net: return 'STORM'
     if 'Sea' in net: return 'SEA'
+    if 'Sewage' in net: return 'SEWAGE'
     return None
 
 LINEAR = re.compile(r'pipe|duct|line|channel|earthworks|force main', re.I)
@@ -144,7 +146,7 @@ for code, name, title in THEMES:
     lay.add_text(f'{HEAD} - {title}', height=12, dxfattribs={'layer': 'TITLE'}).set_placement((30, 105))
     lay.add_text('Status as of #DATE#  -  progress from P6 #P6DATE# plus approved site updates  -  scale about 1:#SCALE#', height=7, dxfattribs={'layer': 'TITLE'}).set_placement((30, 85))
     legs = LEG_STRUCT.get(code, LEG_STRUCT['NET'])
-    rows = [('', legs)] if code in ('BSUB', 'BSUP') else [('Pipes', LEG_LINE)] if code == 'SEWAGE' else [('Manholes / pits / chambers', legs), ('Pipes / duct banks', LEG_LINE)]
+    rows = [('', legs)] if code in ('BSUB', 'BSUP') else [('Manholes / pits / chambers', legs), ('Pipes / duct banks', LEG_LINE)]
     lx = 30
     yy = 62
     for head, leg in rows:

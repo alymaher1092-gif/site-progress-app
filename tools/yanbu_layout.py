@@ -9,7 +9,7 @@ IFC network blocks: pipes are drawn as lines, chambers / pits become tappable sh
 Not on the drawing (reached from the Activities tab): cable trenches, duct banks, sleepers, service /
 potable water tank and pumps, chemical / potable / service / irrigation networks, roads, parking shed.
 """
-import ezdxf, json, math, os, sys
+import re, ezdxf, json, math, os, sys
 from ezdxf import path as zpath
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'app', 'data', 'yanbu')
@@ -116,6 +116,20 @@ def main():
         if shapes: add(name, 'Infrastructure', shapes)
     add(*PITS)
     for b in BUILDINGS: add(*b)
+    # Aly's edited boundaries (8-Dec): DXF with one layer APP-<BUILDING NAME> per building; its closed
+    # polylines replace that building's shapes. Usage: ... --boundaries "<edited boundaries dxf>"
+    if '--boundaries' in sys.argv:
+        bd = ezdxf.readfile(sys.argv[sys.argv.index('--boundaries') + 1])
+        lay = {}
+        for e in bd.modelspace().query('LWPOLYLINE'):
+            if e.dxf.layer.startswith('APP-') and len(e) >= 3:
+                lay.setdefault(e.dxf.layer, []).append([[round(x, 2), round(y, 2)] for x, y in e.get_points('xy')])
+        for b in buildings:
+            k = 'APP-' + re.sub(r'[^A-Za-z0-9]+', '_', b['name']).strip('_').upper()[:60]
+            if k in lay and lay[k] != [s['pts'] for s in b['shapes']]:
+                sh = lay[k]; xs = [p[0] for s in sh for p in s]; ys = [p[1] for s in sh for p in s]
+                b['shapes'] = [{'pts': s} for s in sh]; b['bb'] = [min(xs), min(ys), max(xs), max(ys)]
+                print('boundary from edit:', b['name'], len(sh), 'shapes')
 
     # background plan
     x0, y0, x1, y1 = WIN

@@ -1,7 +1,12 @@
 // Voice input: speak the progress instead of typing it (English).
 // Uses the browser's speech recognition (Chrome on Android, Safari on iPhone). On most phones the
 // speech is turned into text by Google / Apple servers, so it needs a signal; everything else works offline.
+import { supa, isConfigured } from './sync.js';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// iPhone app opened from the home-screen icon: Apple's speech recognition is not available there, so the app
+// records the voice itself and the AI service (voice-progress function) writes it out.
+const IOS_APP = navigator.standalone === true || (/iPhone|iPad/.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches);
+const CAN_RECORD = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 // The mic button is always shown: where the phone's speech service cannot be used from the app (iPhone apps
 // added to the home screen often refuse it), a text box opens instead and the keyboard's own dictation mic works there.
 export const voiceSupported = true;
@@ -29,16 +34,70 @@ function typeInstead(lang, reason) {
   });
 }
 
-// Listen once; resolves with the best few transcripts (lower case), or the typed text from the fallback box.
+// Record up to 45 s from the microphone (box with Stop / Cancel), send it to the AI to be written out.
+// Resolves with [text], or with the keyboard box when recording or the AI is not possible.
+async function recordAndTranscribe(lang) {
+  const ar = lang.startsWith('ar');
+  if (!CAN_RECORD) return typeInstead(lang, '');
+  if (!isConfigured || !navigator.onLine) return typeInstead(lang, ar ? 'لا توجد إشارة.' : 'No signal for the AI service.');
+  const { data: ses } = await supa.auth.getSession();
+  if (!ses?.session) return typeInstead(lang, ar ? 'سجّل الدخول أولاً.' : 'Sign in first to use the AI voice.');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return typeInstead(lang, ar ? 'الميكروفون غير مسموح للتطبيق.' : 'The microphone is not allowed for this app (phone Settings › Safari or the app).'); }
+  if (!document.getElementById('vtCss')) document.head.insertAdjacentHTML('beforeend', `<style id="vtCss">${VT_CSS}</style>`);
+  const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const d = document.createElement('dialog');
+  d.className = 'sheet vtype';
+  d.innerHTML = `<form method="dialog" class="body" ${ar ? 'dir="rtl"' : ''}>
+      <h2>🎙 ${ar ? 'تكلم الآن…' : 'Listening… speak now'}</h2>
+      <div class="hint" id="vrInfo">${ar ? 'اضغط تم عند الانتهاء.' : 'Tap Done when you finish.'} <b id="vrSec">0</b> s</div>
+      <div class="two"><button class="btn" value="cancel" type="submit">${ar ? 'إلغاء' : 'Cancel'}</button><button class="btn primary" value="ok" type="submit" id="vrDone">${ar ? 'تم' : 'Done'}</button></div>
+    </form>`;
+  document.body.appendChild(d);
+  const t0 = Date.now();
+  const tick = setInterval(() => { const n = Math.round((Date.now() - t0) / 1000); d.querySelector('#vrSec').textContent = n; if (n >= 45) d.close('ok'); }, 500);
+  const stopped = new Promise(r => { rec.onstop = r; });
+  rec.start();
+  d.showModal();
+  const ok = await new Promise(r => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
+  clearInterval(tick);
+  if (rec.state !== 'inactive') rec.stop();
+  await stopped;
+  stream.getTracks().forEach(t => t.stop());
+  if (!ok) { d.remove(); return null; }
+  // keep the box open while the AI writes it out
+  d.querySelector('h2').textContent = ar ? 'جارٍ كتابة ما قلته…' : 'Writing out what you said…';
+  d.querySelector('#vrInfo').textContent = ''; d.querySelector('.two').hidden = true; d.showModal();
+  const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
+  try {
+    const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
+    const { data, error } = await supa.functions.invoke('voice-progress', { body: { audio: b64, mime: blob.type, lang } });
+    d.close(); d.remove();
+    if (error) {
+      const st = error.context?.status;
+      return typeInstead(lang, st === 429 ? (ar ? 'انتهى الحد اليومي المجاني للذكاء الاصطناعي.' : 'The AI free limit for today is used up.') : (ar ? 'لم تستجب خدمة الذكاء الاصطناعي.' : 'The AI service did not answer.'));
+    }
+    const text = String(data?.text || '').trim();
+    if (!text) throw new Error(ar ? 'لم يُسمع شيء.' : 'Nothing heard. Tap the mic and speak.');
+    return [text.toLowerCase()];
+  } catch (e) { if (d.open) d.close(); d.remove(); if (e instanceof Error && /Nothing|لم يُسمع/.test(e.message)) throw e; return typeInstead(lang, ar ? 'لم تستجب خدمة الذكاء الاصطناعي.' : 'The AI service did not answer.'); }
+}
+
+// Listen once; resolves with the best few transcripts (lower case), the text the AI wrote out from a
+// recording, or the typed text from the keyboard box.
 export function listen({ onState, lang = 'en-US' } = {}) {
-  if (!SR) return typeInstead(lang, '');
+  if (!SR || IOS_APP) return recordAndTranscribe(lang);
   return new Promise((resolve, reject) => {
     if (!navigator.onLine) return reject(new Error('Voice input needs a signal on most phones. Type it in, or try again when online.'));
     const r = new SR();
     r.lang = lang; r.interimResults = false; r.maxAlternatives = 3; r.continuous = false;
     let got = null, done = false, heardAudio = false;
     const finish = f => { if (done) return; done = true; clearTimeout(tmr); onState?.('idle'); f(); };
-    const fallback = why => finish(() => { try { r.abort(); } catch { /* already stopped */ } typeInstead(lang, why).then(resolve); });
+    const fallback = () => finish(() => { try { r.abort(); } catch { /* already stopped */ } recordAndTranscribe(lang).then(resolve, reject); });
     // Some phones never start the speech service from an installed app: no sound event within 5 s means it is not coming.
     const tmr = setTimeout(() => { if (!heardAudio && !got) fallback('The phone did not start listening.'); }, 5000);
     r.onaudiostart = r.onstart = () => { heardAudio = true; };

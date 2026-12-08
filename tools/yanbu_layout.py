@@ -173,9 +173,38 @@ def net_elements(doc, acts):
 RW_BLDG = 'SC Area - Duct Banks and Manholes'
 RW_INSIDE = ('Synchronous Condenser Building', 'Main Electrical Building', 'Compressed Air Building', 'Fire Fighting Pump Room', 'Emergency Diesel Generator (EDG)')
 # trench network split between the P6 trench buildings (box = x0, y0, x1, y1 on the plant grid; None = the rest)
-TRENCH_BOXES = [('SC Area - Trenches Works Under GCB Area', (5017, 9990, 5027, 10022)),
+TRENCH_BOXES = [('SC Area - Trenches Works Under GCB Area', (5011, 9990, 5027, 10022)),
                 ('Cable Trenches - Compressed Air & Fire Pump Room', (5025, 10023, 5045, 10045)),
                 ('SC Area - Trenches Works For the Remaining Area', None)]
+
+
+def pdf_footprint(pdf, doc):
+    """Footprint of every raceway / duct bank / trench from Aly's PDF plot of the "Raceways & Trenches" frame
+    (8-Dec). The PDF is the frame around the second copy of the raceway block: its red frame rectangle maps onto
+    the colour-1 polyline round the "Raceways & Trenches" title, and the copy's insert offset brings it back onto
+    the plant grid. All blue strokes are thickened and closed so hatches and trench walls fill in."""
+    import pdfplumber
+    from shapely.geometry import LineString as SL, Polygon as SP
+    from shapely.ops import unary_union
+    from ezdxf import bbox
+    ms = doc.modelspace()
+    ins = [e.dxf.insert for e in ms.query('INSERT') if e.dxf.name.startswith('Plant Overall Cable Raceway')]
+    o = max(ins, key=lambda v: v.x) - min(ins, key=lambda v: v.x)
+    t = next(e.dxf.insert for e in ms.query('TEXT MTEXT') if 'Raceways & Trenches' in (e.plain_text() if e.dxftype() == 'MTEXT' else e.dxf.text))
+    fr = [b for b in (bbox.extents([e]) for e in ms.query('LWPOLYLINE') if e.dxf.get('color') == 1 and e.closed)
+          if b.extmin.x <= t.x <= b.extmax.x and b.extmin.y <= t.y <= b.extmax.y]
+    fr = max(fr, key=lambda b: b.size.x)
+    pg = pdfplumber.open(pdf).pages[0]
+    r = max((r for r in pg.rects if r.get('stroking_color') == (1.0, 0.0, 0.0)), key=lambda r: r['width'])
+    S = r['width'] / fr.size.x
+    T = lambda x, y: (fr.extmin.x + (x - r['x0']) / S - o.x, fr.extmax.y - (y - r['top']) / S - o.y)
+    blue = (0.0, 0.0, 1.0)
+    segs = [SL([T(x, y) for x, y in (q.get('pts') or [(q['x0'], q['top']), (q['x1'], q['bottom'])])])
+            for q in pg.lines + pg.curves + pg.rects if blue in (q.get('stroking_color'), q.get('non_stroking_color'))]
+    fp = unary_union([g.buffer(0.08, quad_segs=2) for g in segs if g.length > 0]).buffer(0.6, quad_segs=2).buffer(-0.6, quad_segs=2)
+    out = [SP(g.exterior) for g in (fp.geoms if hasattr(fp, 'geoms') else [fp])]   # trench insides filled
+    print('raceway PDF: scale %.3f pt/m, %d strokes' % (S, len(segs)))
+    return unary_union(out).simplify(0.05)
 
 
 def raceway_elements(doc, acts):
@@ -266,6 +295,8 @@ def raceway_elements(doc, acts):
             for B in skip: g = g.difference(B)
             if not g.is_empty: lines.append(g)
     fp = unary_union([l.buffer(0.08, quad_segs=2) for l in lines]).buffer(0.7, quad_segs=2).buffer(-0.7, quad_segs=2).simplify(0.05)
+    if '--raceway-pdf' in sys.argv:                         # Aly's clean raceway plot (8-Dec) replaces the DXF lines
+        fp = pdf_footprint(sys.argv[sys.argv.index('--raceway-pdf') + 1], doc)
     used = unary_union([SPt(m[1]).buffer(1.2, cap_style=3) for m in mh])
     def polys(g):
         out = []

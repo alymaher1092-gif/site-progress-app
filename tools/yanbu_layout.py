@@ -164,6 +164,92 @@ def net_elements(doc, acts):
     return elements, shapes
 
 
+
+# Raceways (Aly, 8-Dec): electrical manholes are the 2.3 m squares (layer PSP-PD-EQAR-CEQP) of block
+# "Plant Overall Cable Raceway R04", named by their MH-xx labels; a duct bank is a straight run between two
+# manholes that the raceway / conduit lines follow for 90% of its length. All go to the single P6 building
+# "SC Area - Duct Banks and Manholes": manhole activities (excavation, PC, RC footing / walls, slab & cover,
+# insulation, backfill) to every manhole, "Duct - ..." activities to every duct bank. P6 % = plain average.
+RW_BLDG = 'SC Area - Duct Banks and Manholes'
+
+
+def raceway_elements(doc, acts):
+    dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
+    inwin = lambda q: WIN[0] < q[0] < WIN[2] and WIN[1] < q[1] < WIN[3]
+    ins = next((e for e in doc.modelspace().query('INSERT') if e.dxf.name.startswith('Plant Overall Cable Raceway')), None)
+    if ins is None: return [], []
+    ox, oy = ins.dxf.insert.x, ins.dxf.insert.y          # inserted at ~0,0 without scale: block coords = site coords
+    texts, geom = [], []
+    def walk(ents, d, src):
+        for e in ents:
+            t = e.dxftype()
+            if t == 'INSERT' and d < 6:
+                try: walk(list(e.virtual_entities()), d + 1, e.dxf.name)
+                except Exception: pass
+            elif t in ('MTEXT', 'TEXT'):
+                texts.append(((e.plain_text() if t == 'MTEXT' else e.dxf.text), (e.dxf.insert.x + ox, e.dxf.insert.y + oy)))
+            elif t not in SKIP_T:
+                try: pts = [(v.x + ox, v.y + oy) for v in zpath.make_path(e).flattening(0.05)]
+                except Exception: continue
+                if len(pts) >= 2 and inwin(pts[0]): geom.append((e.dxf.layer, src, pts))
+    walk(list(doc.blocks.get(ins.dxf.name)), 0, ins.dxf.name)
+    labels = [(re.split(r'[\s\n]', t)[0], q) for t, q in texts if inwin(q) and re.match(r'MH-\d+', t)]
+    mh = []
+    for lay, src, pts in geom:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if lay != 'PSP-PD-EQAR-CEQP' or max(xs) - min(xs) < 2.1 or max(xs) - min(xs) > 4: continue
+        c = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        name, q = min(labels, key=lambda l: dist(l[1], c))
+        if dist(q, c) < 2 and not any(dist(m[1], c) < 1 for m in mh): mh.append([name, c])
+    for name, q in labels:                                  # labelled manholes drawn another way (MH-16)
+        if not any(dist(m[1], q) < 2 for m in mh):
+            sq = [p for lay, src, p in geom if lay == '0' and len(p) >= 4 and dist(p[0], p[-1]) < 0.05 and dist(((min(x for x, _ in p) + max(x for x, _ in p)) / 2, (min(y for _, y in p) + max(y for _, y in p)) / 2), q) < 1.5]
+            mh.append([name, ((min(x for x, _ in sq[0]) + max(x for x, _ in sq[0])) / 2, (min(y for _, y in sq[0]) + max(y for _, y in sq[0])) / 2) if sq else q])
+    seen = {}
+    for m in mh: seen.setdefault(m[0], []).append(m)
+    for name, ms in seen.items():                           # the drawing labels two manholes MH-11: tell them apart
+        if len(ms) > 1:
+            for m in sorted(ms, key=lambda m: m[1][0]): m[0] = f"{name} ({'west' if m is min(ms, key=lambda m: m[1][0]) else 'east'})"
+    segs = []
+    for lay, src, pts in geom:
+        if lay in ('Raceway', 'PSP-PD-ELEC-DBCC', 'PSP-PD-ELEC-CNDT') or (lay == '0' and (src.startswith('P1B') or src.startswith('Plant'))):
+            segs += list(zip(pts, pts[1:]))
+    grid = {}
+    for sg in segs:
+        for gx in range(int(min(sg[0][0], sg[1][0]) // 2), int(max(sg[0][0], sg[1][0]) // 2) + 1):
+            for gy in range(int(min(sg[0][1], sg[1][1]) // 2), int(max(sg[0][1], sg[1][1]) // 2) + 1):
+                grid.setdefault((gx, gy), []).append(sg)
+    def dseg(p, sg):
+        (x1, y1), (x2, y2) = sg; dx, dy = x2 - x1, y2 - y1; L = dx * dx + dy * dy
+        t = 0 if L == 0 else max(0, min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / L))
+        return math.hypot(p[0] - x1 - t * dx, p[1] - y1 - t * dy)
+    near = lambda p: any(dseg(p, sg) < 0.8 for sg in grid.get((int(p[0] // 2), int(p[1] // 2)), []))
+    runs = []
+    for i in range(len(mh)):
+        for j in range(i + 1, len(mh)):
+            a, b = mh[i][1], mh[j][1]; L = dist(a, b)
+            if L > 70 or L < 3: continue
+            n = int(L); pts = [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(2, n - 1)]
+            if not pts or any(k not in (i, j) and dseg(mh[k][1], (a, b)) < 1.5 for k in range(len(mh))): continue
+            if sum(map(near, pts)) / len(pts) > 0.9: runs.append((mh[i], mh[j]))
+    ids = [a for a in acts if a['b'] == RW_BLDG]
+    row = lambda a: [a['id'], 0, a.get('p') or 0, a.get('as'), a.get('af')]
+    amh = [row(a) for a in ids if not a['n'].lower().startswith('duct')]
+    adb = [row(a) for a in ids if a['n'].lower().startswith('duct')]
+    els, shapes = [], []
+    key = lambda n: re.sub(r'[^A-Z0-9]+', '-', n.upper()).strip('-')
+    for name, c in sorted(mh, key=lambda m: [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', m[0])]):
+        k = f'Y-RW-{key(name)}'
+        els.append({'k': k, 'n': name, 'net': 'Raceways SC Area', 'g': 'Duct banks and manholes', 't': 'Manhole', 'p': [round(c[0], 2), round(c[1], 2)], 'a': amh})
+        shapes.append({'pts': [[round(c[0] + dx, 2), round(c[1] + dy, 2)] for dx, dy in ((-1.15, -1.15), (1.15, -1.15), (1.15, 1.15), (-1.15, 1.15))], 'el': k})
+    for (na, a), (nb, b) in runs:
+        k = f'Y-RW-DB-{key(na)}-{key(nb)}'
+        els.append({'k': k, 'n': f'Duct bank {na} → {nb}', 'net': 'Raceways SC Area', 'g': 'Duct banks and manholes', 't': 'Duct bank',
+                    'l': [[round(a[0], 2), round(a[1], 2)], [round(b[0], 2), round(b[1], 2)]], 'a': adb})
+    print('raceways:', len(mh), 'manholes,', len(runs), 'duct banks;', len(amh), 'manhole activities,', len(adb), 'duct activities')
+    return els, shapes
+
+
 def main():
     doc = ezdxf.readfile(sys.argv[1])
     G = explode(doc)
@@ -197,6 +283,9 @@ def main():
         if b['name'] in nshapes:
             sh = nshapes[b['name']]; xs = [p[0] for x in sh for p in x['pts']]; ys = [p[1] for x in sh for p in x['pts']]
             b['shapes'] = sh; b['bb'] = [min(xs), min(ys), max(xs), max(ys)]
+    rw_els, rw_shapes = raceway_elements(doc, acts)
+    elements += rw_els
+    if rw_shapes: add(RW_BLDG, 'Synchronous Condenser', [x['pts'] for x in rw_shapes]); buildings[-1]['shapes'] = rw_shapes
     json.dump({'elements': elements}, open(os.path.join(OUT, 'network.json'), 'w'), separators=(',', ':'))
     # Excel export tab: every element x activity, with the activity % as the plain average of its elements (Aly, 8-Dec)
     an = {a['id']: a['n'] for a in acts}
@@ -228,7 +317,7 @@ def main():
                 lay.setdefault(e.dxf.layer, []).append([[round(x, 2), round(y, 2)] for x, y in e.get_points('xy')])
         for b in buildings:
             k = 'APP-' + re.sub(r'[^A-Za-z0-9]+', '_', b['name']).strip('_').upper()[:60]
-            if b['name'] in nshapes or b['name'] == 'Septic Tank': continue   # per-element networks / tank parts come from the drawing
+            if b['name'] in nshapes or b['name'] in ('Septic Tank', RW_BLDG): continue   # per-element networks / tank parts come from the drawing
             if k in lay and lay[k] != [s['pts'] for s in b['shapes']]:
                 sh = lay[k]; xs = [p[0] for s in sh for p in s]; ys = [p[1] for s in sh for p in s]
                 b['shapes'] = [{'pts': s} for s in sh]; b['bb'] = [min(xs), min(ys), max(xs), max(ys)]

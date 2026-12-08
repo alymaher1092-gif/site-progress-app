@@ -243,7 +243,7 @@ function renderExport() {
     </div>
     <div class="section">
       <h3>AutoCAD status drawing</h3>
-      <div class="hint">One DXF file (opens in AutoCAD) with ${PID === 'yanbu' ? '5 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 oily, 4 storm and 5 sewage networks' : '7 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 chemical, 6 storm and 7 sea water networks'}. Plant-grid coordinates, with a legend and counts on each layout.</div>
+      <div class="hint">One DXF file (opens in AutoCAD) with ${PID === 'yanbu' ? '6 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 storm and 6 sewage networks' : '7 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 chemical, 6 storm and 7 sea water networks'}. Plant-grid coordinates, with a legend and counts on each layout.</div>
       <div class="hint">Buildings, manholes, pits and chambers: grey excavation not complete, red excavation complete and PC not started, cyan PC started up to screed, yellow after-screed works in progress, green complete. Pipes and duct banks: grey not started, red excavation, yellow in progress, green completed.</div>
       <label class="check"><input type="checkbox" id="cadP"> Also include updates still waiting for review</label>
       <button class="btn primary" id="cadGo" type="button">Download AutoCAD (DXF)</button>

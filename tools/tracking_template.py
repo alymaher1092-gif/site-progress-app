@@ -1,7 +1,7 @@
 """Build app/data/tracking.json: the site-input sheets of the two tracking workbooks, kept in their own
 layout, so the P6 export can add them as tabs filled with the progress recorded in the app.
 
-Usage: python3 tools/tracking_template.py <09-MRJ_Infra_Tracking_Sheet.xlsx> <01-Raceways_Part_03_...xlsx>
+Usage: python3 tools/tracking_template.py <NN-MRJ_Infra_Tracking_Sheet.xlsx (now 11)> <01-Raceways_Part_03_...xlsx>
 
 Each sheet keeps its title rows, header and every row in order. Formula columns are stored once as a
 template ({r} = row number) so the file stays small; the export writes them back as live formulas.

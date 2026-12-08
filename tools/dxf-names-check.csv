@@ -43,7 +43,7 @@ GT-11-OILY-P02-P-279.5,Oily Network - GT-11,Pipe,P-279.5 (DP-OILY-209.5 -> DP-OI
 GT-11-OILY-P02-P-31.5,Oily Network - GT-11,Pipe,P-31.5 (DP-OILY-54.5 -> DP-OILY-53.5),,not on drawing,nearest pipe P-32.5 1.5 m
 GT-11-OILY-P02-P-32.5,Oily Network - GT-11,Pipe,P-32.5 (DP-OILY-55.5 -> DP-OILY-54.5),,ok,
 GT-11-OILY-P02-P-33.5,Oily Network - GT-11,Pipe,P-33.5 (DP-OILY-53.5 -> DP-OILY-210.5),,ok,
-GT-11-OILY-P02-P-44.5,Oily Network - GT-11,Pipe,P-44.5 (DP-OILY-210.5 -> False Start Up),,moved,2.2 m away
+GT-11-OILY-P02-P-44.5,Oily Network - GT-11,Pipe,P-44.5 (DP-OILY-210.5 -> False Start Up),,ok,
 GT-11-OILY-P02-P-66.5,Oily Network - GT-11,Pipe,P-66.5 (DP-OILY-93.5 -> DP-OILY-210.5),,ok,
 GT-11-OILY-P03-DP-OILY-143.5,Oily Network - GT-11,Chamber,DP-OILY-143.5,,ok,
 GT-11-OILY-P03-DP-OILY-148.5,Oily Network - GT-11,Chamber,DP-OILY-148.5,,ok,
@@ -84,47 +84,47 @@ GT-11-OILY-P04-P-54.5,Oily Network - GT-11,Pipe,P-54.5 (DP-OILY-96.5 -> MH-55.5)
 GT-11-OILY-P04-P-55.5,Oily Network - GT-11,Pipe,P-55.5 (MH-55.5 -> 11GMB02BB001),,ok,
 GT-11-OILY-P05-DP-OILY-100.5,Oily Network - GT-11,Chamber,DP-OILY-100.5,,ok,
 GT-11-OILY-P05-DP-OILY-64,Oily Network - GT-11,Chamber,DP-OILY-64,,ok,
-GT-11-OILY-P05-DP-OILY-66.1atGT-13,Oily Network - GT-11,Chamber,? (= DP-OILY-66.1 at GT-13),,moved,110.2 m away
+GT-11-OILY-P05-DP-OILY-66.1atGT-13,Oily Network - GT-11,Chamber,? (= DP-OILY-66.1 at GT-13),,ok,
 GT-11-OILY-P05-DP-OILY-92.5,Oily Network - GT-11,Chamber,DP-OILY-92.5,,ok,
 GT-11-OILY-P05-DP-OILY-94.5,Oily Network - GT-11,Chamber,DP-OILY-94.5,,ok,
 GT-11-OILY-P05-DP-OILY-97.5,Oily Network - GT-11,Chamber,DP-OILY-97.5,,ok,
 GT-11-OILY-P05-DP-OILY-98.5,Oily Network - GT-11,Chamber,DP-OILY-98.5,,ok,
-GT-11-OILY-P05-MH-62atGT-13,Oily Network - GT-11,Chamber,? (= MH-62 at GT-13),,moved,109.9 m away
-GT-11-OILY-P05-MH-7atGT-13,Oily Network - GT-11,Chamber,? (= MH-7 at GT-13),,moved,110.1 m away
+GT-11-OILY-P05-MH-62atGT-13,Oily Network - GT-11,Chamber,? (= MH-62 at GT-13),,ok,
+GT-11-OILY-P05-MH-7atGT-13,Oily Network - GT-11,Chamber,? (= MH-7 at GT-13),,ok,
 GT-11-OILY-P05-P-2.5,Oily Network - GT-11,Pipe,P-2.5 (GT Lub OIL -> DP-OILY-100.5),,ok,
-GT-11-OILY-P05-P-246.5,Oily Network - GT-11,Pipe,P-246.5 (VALVE CHAMBER 01.5 -> ? (= MH-62 at GT-13)),,moved,7.2 m away
-GT-11-OILY-P05-P-249.1,Oily Network - GT-11,Pipe,P-249.1 (VALVE CHAMBER 02.5 -> ? (= MH-7 at GT-13)),,moved,8.0 m away
+GT-11-OILY-P05-P-246.5,Oily Network - GT-11,Pipe,P-246.5 (VALVE CHAMBER 01.5 -> ? (= MH-62 at GT-13)),,ok,
+GT-11-OILY-P05-P-249.1,Oily Network - GT-11,Pipe,P-249.1 (VALVE CHAMBER 02.5 -> ? (= MH-7 at GT-13)),,ok,
 GT-11-OILY-P05-P-276.5,Oily Network - GT-11,Pipe,P-276.5 (DP-OILY-94.5 -> DP-OILY-92.5),,ok,
-GT-11-OILY-P05-P-41.5,Oily Network - GT-11,Pipe,P-41.5 (DP-OILY-64 -> ? (= DP-OILY-66.1 at GT-13)),,moved,4.0 m away
+GT-11-OILY-P05-P-41.5,Oily Network - GT-11,Pipe,P-41.5 (DP-OILY-64 -> ? (= DP-OILY-66.1 at GT-13)),,ok,
 GT-11-OILY-P05-P-69.5,Oily Network - GT-11,Pipe,P-69.5 (DP-OILY-100.5 -> DP-OILY-98.5),,ok,
-GT-11-OILY-P05-P-70.5,Oily Network - GT-11,Pipe,P-70.5 (DP-OILY-98.5 -> ? (= DP-OILY-66.1 at GT-13)),,moved,5.3 m away
+GT-11-OILY-P05-P-70.5,Oily Network - GT-11,Pipe,P-70.5 (DP-OILY-98.5 -> ? (= DP-OILY-66.1 at GT-13)),,ok,
 GT-11-OILY-P05-P-72.5,Oily Network - GT-11,Pipe,P-72.5 (DP-OILY-97.5 -> DP-OILY-98.5),,ok,
 GT-11-OILY-P05-P-nolabelDP-OILY-92.3toDP-OILY-66.1atGT-,Oily Network - GT-11,Pipe,? (= P-(no label) DP-OILY-92.3 to DP-OILY-66.1 at GT-13) (DP-OILY-92.5 -> ? (= DP-OILY-66.1 at GT-13)),,not on drawing,nearest pipe P-277.5 3.0 m
 GT-11-OILY-P06-P-250.5,Oily Network - GT-11,Pipe,P-250.5 (VALVE CHAMBER 04.5 -> MH-43.5),,not on drawing,nearest pipe P-303.5 2.7 m
 GT-11-OILY-P06-P-268.5,Oily Network - GT-11,Pipe,P-268.5 (Valve Chamber 03.5 -> 11GMB01BB001),,not on drawing,nearest pipe P-265.5 6.6 m
-GT-11-OILY-P06-P-303.5,Oily Network - GT-11,Pipe,P-303.5 (Sump of TR -> VALVE CHAMBER 04.5),,moved,2.7 m away
-GT-11-OILY-P06-P-304.5,Oily Network - GT-11,Pipe,P-304.5 (Sump of TR -> VALVE CHAMBER 04.5),,moved,3.1 m away
+GT-11-OILY-P06-P-303.5,Oily Network - GT-11,Pipe,P-303.5 (Sump of TR -> VALVE CHAMBER 04.5),,ok,
+GT-11-OILY-P06-P-304.5,Oily Network - GT-11,Pipe,P-304.5 (Sump of TR -> VALVE CHAMBER 04.5),,ok,
 GT-11-OILY-P07-MH-69.5,Oily Network - GT-11,Chamber,MH-69.5,,ok,
-GT-11-OILY-P07-P-3.5,Oily Network - GT-11,Pipe,P-3.5 (Sump of PCC TR -> MH-69.5),,moved,2.2 m away
-GT-11-OILY-P07-P-73.5,Oily Network - GT-11,Pipe,P-73.5 (MH-69.5 -> ? (= MH-34 at GT-13)),,moved,9.7 m away
-GT-11-OILY-P08-DP-OILY-68atGT-13,Oily Network - GT-11,Chamber,? (= DP-OILY-68 at GT-13),,moved,102.6 m away
-GT-11-OILY-P08-MH-31atGT-13,Oily Network - GT-11,Chamber,? (= MH-31 at GT-13),,moved,110.2 m away
-GT-11-OILY-P08-MH-34atGT-13,Oily Network - GT-11,Chamber,? (= MH-34 at GT-13),,moved,110.2 m away
-GT-11-OILY-P08-MH-37atGT-13,Oily Network - GT-11,Chamber,? (= MH-37 at GT-13),,moved,110.1 m away
+GT-11-OILY-P07-P-3.5,Oily Network - GT-11,Pipe,P-3.5 (Sump of PCC TR -> MH-69.5),,ok,
+GT-11-OILY-P07-P-73.5,Oily Network - GT-11,Pipe,P-73.5 (MH-69.5 -> ? (= MH-34 at GT-13)),,ok,
+GT-11-OILY-P08-DP-OILY-68atGT-13,Oily Network - GT-11,Chamber,? (= DP-OILY-68 at GT-13),,ok,
+GT-11-OILY-P08-MH-31atGT-13,Oily Network - GT-11,Chamber,? (= MH-31 at GT-13),,ok,
+GT-11-OILY-P08-MH-34atGT-13,Oily Network - GT-11,Chamber,? (= MH-34 at GT-13),,ok,
+GT-11-OILY-P08-MH-37atGT-13,Oily Network - GT-11,Chamber,? (= MH-37 at GT-13),,ok,
 GT-11-OILY-P08-MH-43.5,Oily Network - GT-11,Chamber,MH-43.5,,ok,
 GT-11-OILY-P08-P-211.5,Oily Network - GT-11,Pipe,P-211.5 (? (= MH-37 at GT-13) -> ? (= MH-31 at GT-13)),,not on drawing,nearest pipe P-195.1 4.1 m
-GT-11-OILY-P08-P-212.5,Oily Network - GT-11,Pipe,P-212.5 (? (= MH-31 at GT-13) -> MH-43.5),,moved,6.2 m away
-GT-11-OILY-P08-P-214.5,Oily Network - GT-11,Pipe,P-214.5 (MH-43.5 -> 11GMB01BB001),,moved,9.1 m away
-GT-11-OILY-P08-P-75.5,Oily Network - GT-11,Pipe,P-75.5 (? (= MH-34 at GT-13) -> ? (= MH-37 at GT-13)),,moved,10.1 m away
-GT-11-OILY-P08-P-76atGT-13,Oily Network - GT-11,Pipe,? (= P-76 at GT-13) (? (= DP-OILY-68 at GT-13) -> ? (= MH-34 at GT-13)),,moved,109.6 m away
+GT-11-OILY-P08-P-212.5,Oily Network - GT-11,Pipe,P-212.5 (? (= MH-31 at GT-13) -> MH-43.5),,ok,
+GT-11-OILY-P08-P-214.5,Oily Network - GT-11,Pipe,P-214.5 (MH-43.5 -> 11GMB01BB001),,ok,
+GT-11-OILY-P08-P-75.5,Oily Network - GT-11,Pipe,P-75.5 (? (= MH-34 at GT-13) -> ? (= MH-37 at GT-13)),,ok,
+GT-11-OILY-P08-P-76atGT-13,Oily Network - GT-11,Pipe,? (= P-76 at GT-13) (? (= DP-OILY-68 at GT-13) -> ? (= MH-34 at GT-13)),,ok,
 GT-11-OILY-ValveChambers-VC-1,Oily Network - GT-11,Chamber,ValveChambers VC,,not on drawing,nearest chamber Valve Chamber 03.5 1.6 m
 GT-11-OILY-ValveChambers-VC-2,Oily Network - GT-11,Pipe,ValveChambers VC,,not on drawing,nearest pipe P-303.4 2.5 m
 GT-11-OILY-ValveChambers-VC-3,Oily Network - GT-11,Pipe,ValveChambers VC,,not on drawing,nearest pipe P-246.5 9.0 m
 GT-11-STORM-P01-BC-36,Storm networks - GT-11,Chamber,BC-36,,ok,
 GT-11-STORM-P01-BC-37,Storm networks - GT-11,Chamber,BC-37,,ok,
 GT-11-STORM-P01-BC-37.1,Storm networks - GT-11,Chamber,BC-37.1,,ok,
-GT-11-STORM-P01-MH-1.1.5atGT-13,Storm networks - GT-11,Chamber,? (= MH-1.1.5 at GT-13),,moved,89.8 m away
-GT-11-STORM-P01-MH-2.6atGT-13,Storm networks - GT-11,Chamber,? (= MH-2.6 at GT-13),,moved,110.2 m away
+GT-11-STORM-P01-MH-1.1.5atGT-13,Storm networks - GT-11,Chamber,? (= MH-1.1.5 at GT-13),,ok,
+GT-11-STORM-P01-MH-2.6atGT-13,Storm networks - GT-11,Chamber,? (= MH-2.6 at GT-13),,ok,
 GT-11-STORM-P01-P-nolabelBC-30toMH-1.1.5atGT-13,Storm networks - GT-11,Pipe,? (= P-(no label) BC-30 to MH-1.1.5 at GT-13) (BC-36 -> ? (= MH-1.1.5 at GT-13)),,not on drawing,nearest pipe BC-35.2 - BC-35 41.7 m
 GT-11-STORM-P01-P-nolabelBC-37.1toBC-37,Storm networks - GT-11,Pipe,P-(no label) BC-37.1 to BC-37 (BC-37.1 -> BC-37),,not on drawing,nearest pipe BC-37 - MH-1.2.4 11.2 m
 GT-11-STORM-P01-P-nolabelBC-79toMH-2.6atGT-13,Storm networks - GT-11,Pipe,? (= P-(no label) BC-79 to MH-2.6 at GT-13) (BC-37 -> ? (= MH-2.6 at GT-13)),,not on drawing,nearest pipe BC-37 - MH-1.2.4 11.2 m
@@ -172,7 +172,7 @@ GT-12-OILY-P02-P-233.4,Oily Network - GT-12,Pipe,P-233.4 (DP-OILY-53.4 -> DP-OIL
 GT-12-OILY-P02-P-279.4,Oily Network - GT-12,Pipe,P-279.4 (DP-OILY-209.4 -> DP-OILY-93.4),,ok,
 GT-12-OILY-P02-P-31.4,Oily Network - GT-12,Pipe,P-31.4 (DP-OILY-54.4 -> DP-OILY-53.4),,not on drawing,nearest pipe P-32.4 1.5 m
 GT-12-OILY-P02-P-32.4,Oily Network - GT-12,Pipe,P-32.4 (DP-OILY-55.4 -> DP-OILY-54.4),,ok,
-GT-12-OILY-P02-P-44.4,Oily Network - GT-12,Pipe,P-44.4 (DP-OILY-210.4 -> False Start Up),,moved,2.2 m away
+GT-12-OILY-P02-P-44.4,Oily Network - GT-12,Pipe,P-44.4 (DP-OILY-210.4 -> False Start Up),,ok,
 GT-12-OILY-P02-P-66.4,Oily Network - GT-12,Pipe,P-66.4 (DP-OILY-93.4 -> DP-OILY-210.4),,ok,
 GT-12-OILY-P03-DP-OILY-143.4,Oily Network - GT-12,Chamber,DP-OILY-143.4,,ok,
 GT-12-OILY-P03-DP-OILY-148.4,Oily Network - GT-12,Chamber,DP-OILY-148.4,,ok,
@@ -213,47 +213,47 @@ GT-12-OILY-P04-P-54.4,Oily Network - GT-12,Pipe,P-54.4 (DP-OILY-96.4 -> MH-55.4)
 GT-12-OILY-P04-P-55.4,Oily Network - GT-12,Pipe,P-55.4 (MH-55.4 -> 12GMB02BB001),,ok,
 GT-12-OILY-P05-DP-OILY-100.4,Oily Network - GT-12,Chamber,DP-OILY-100.4,,ok,
 GT-12-OILY-P05-DP-OILY-65,Oily Network - GT-12,Chamber,DP-OILY-65,,ok,
-GT-12-OILY-P05-DP-OILY-66.1atGT-13,Oily Network - GT-12,Chamber,? (= DP-OILY-66.1 at GT-13),,moved,55.2 m away
+GT-12-OILY-P05-DP-OILY-66.1atGT-13,Oily Network - GT-12,Chamber,? (= DP-OILY-66.1 at GT-13),,ok,
 GT-12-OILY-P05-DP-OILY-92.4,Oily Network - GT-12,Chamber,DP-OILY-92.4,,ok,
 GT-12-OILY-P05-DP-OILY-94.4,Oily Network - GT-12,Chamber,DP-OILY-94.4,,ok,
 GT-12-OILY-P05-DP-OILY-97.4,Oily Network - GT-12,Chamber,DP-OILY-97.4,,ok,
 GT-12-OILY-P05-DP-OILY-98.4,Oily Network - GT-12,Chamber,DP-OILY-98.4,,ok,
 GT-12-OILY-P05-MH-37,Oily Network - GT-12,Chamber,MH-37,,ok,
-GT-12-OILY-P05-MH-62atGT-13,Oily Network - GT-12,Chamber,? (= MH-62 at GT-13),,moved,54.9 m away
+GT-12-OILY-P05-MH-62atGT-13,Oily Network - GT-12,Chamber,? (= MH-62 at GT-13),,ok,
 GT-12-OILY-P05-P-2.4,Oily Network - GT-12,Pipe,P-2.4 (GT Lub OIL -> DP-OILY-100.4),,ok,
-GT-12-OILY-P05-P-246.4,Oily Network - GT-12,Pipe,P-246.4 (VALVE CHAMBER 01.4 -> ? (= MH-62 at GT-13)),,moved,7.3 m away
-GT-12-OILY-P05-P-249.2,Oily Network - GT-12,Pipe,P-249.2 (VALVE CHAMBER 02.4 -> MH-37),,moved,7.9 m away
+GT-12-OILY-P05-P-246.4,Oily Network - GT-12,Pipe,P-246.4 (VALVE CHAMBER 01.4 -> ? (= MH-62 at GT-13)),,ok,
+GT-12-OILY-P05-P-249.2,Oily Network - GT-12,Pipe,P-249.2 (VALVE CHAMBER 02.4 -> MH-37),,ok,
 GT-12-OILY-P05-P-276.4,Oily Network - GT-12,Pipe,P-276.4 (DP-OILY-94.4 -> DP-OILY-92.4),,ok,
-GT-12-OILY-P05-P-41.4,Oily Network - GT-12,Pipe,P-41.4 (DP-OILY-65 -> ? (= DP-OILY-66.1 at GT-13)),,moved,4.0 m away
+GT-12-OILY-P05-P-41.4,Oily Network - GT-12,Pipe,P-41.4 (DP-OILY-65 -> ? (= DP-OILY-66.1 at GT-13)),,ok,
 GT-12-OILY-P05-P-69..4,Oily Network - GT-12,Pipe,P-69..4 (DP-OILY-100.4 -> DP-OILY-98.4),,ok,
-GT-12-OILY-P05-P-70.4,Oily Network - GT-12,Pipe,P-70.4 (DP-OILY-98.4 -> ? (= DP-OILY-66.1 at GT-13)),,moved,5.3 m away
+GT-12-OILY-P05-P-70.4,Oily Network - GT-12,Pipe,P-70.4 (DP-OILY-98.4 -> ? (= DP-OILY-66.1 at GT-13)),,ok,
 GT-12-OILY-P05-P-72.4,Oily Network - GT-12,Pipe,P-72.4 (DP-OILY-97.4 -> DP-OILY-98.4),,ok,
 GT-12-OILY-P05-P-nolabelDP-OILY-92.3toDP-OILY-66.1atGT-,Oily Network - GT-12,Pipe,? (= P-(no label) DP-OILY-92.3 to DP-OILY-66.1 at GT-13) (DP-OILY-92.4 -> ? (= DP-OILY-66.1 at GT-13)),,not on drawing,nearest pipe P-277.4 2.9 m
 GT-12-OILY-P06-P-250.4,Oily Network - GT-12,Pipe,P-250.4 (VALVE CHAMBER 04.4 -> MH-43.4),,not on drawing,nearest pipe P-303.4 2.6 m
 GT-12-OILY-P06-P-268.4,Oily Network - GT-12,Pipe,P-268.4 (Valve Chamber 03.4 -> 12GMB01BB001),,not on drawing,nearest pipe P-265.4 6.6 m
-GT-12-OILY-P06-P-303.4,Oily Network - GT-12,Pipe,P-303.4 (Sump of TR -> VALVE CHAMBER 04.4),,moved,2.6 m away
-GT-12-OILY-P06-P-304.4,Oily Network - GT-12,Pipe,P-304.4 (Sump of TR -> VALVE CHAMBER 04.4),,moved,3.1 m away
+GT-12-OILY-P06-P-303.4,Oily Network - GT-12,Pipe,P-303.4 (Sump of TR -> VALVE CHAMBER 04.4),,ok,
+GT-12-OILY-P06-P-304.4,Oily Network - GT-12,Pipe,P-304.4 (Sump of TR -> VALVE CHAMBER 04.4),,ok,
 GT-12-OILY-P07-MH-69.4,Oily Network - GT-12,Chamber,MH-69.4,,ok,
-GT-12-OILY-P07-P-3.4,Oily Network - GT-12,Pipe,P-3.4 (Sump of PCC TR -> MH-69.4),,moved,2.2 m away
+GT-12-OILY-P07-P-3.4,Oily Network - GT-12,Pipe,P-3.4 (Sump of PCC TR -> MH-69.4),,ok,
 GT-12-OILY-P07-P-73.4,Oily Network - GT-12,Pipe,P-73.4 (MH-69.4 -> MH-33),,ok,
-GT-12-OILY-P08-DP-OILY-68atGT-13,Oily Network - GT-12,Chamber,? (= DP-OILY-68 at GT-13),,moved,49.3 m away
+GT-12-OILY-P08-DP-OILY-68atGT-13,Oily Network - GT-12,Chamber,? (= DP-OILY-68 at GT-13),,ok,
 GT-12-OILY-P08-MH-30,Oily Network - GT-12,Chamber,MH-30,,ok,
 GT-12-OILY-P08-MH-33,Oily Network - GT-12,Chamber,MH-33,,ok,
-GT-12-OILY-P08-MH-37atGT-13,Oily Network - GT-12,Chamber,? (= MH-37 at GT-13),,moved,55.1 m away
+GT-12-OILY-P08-MH-37atGT-13,Oily Network - GT-12,Chamber,? (= MH-37 at GT-13),,ok,
 GT-12-OILY-P08-MH-43.4,Oily Network - GT-12,Chamber,MH-43.4,,ok,
 GT-12-OILY-P08-P-211.4,Oily Network - GT-12,Pipe,P-211.4 (? (= MH-37 at GT-13) -> MH-30),,ok,
 GT-12-OILY-P08-P-212.4,Oily Network - GT-12,Pipe,P-212.4 (MH-30 -> MH-43.4),,ok,
-GT-12-OILY-P08-P-214.4,Oily Network - GT-12,Pipe,P-214.4 (MH-43.4 -> 12GMB01BB001),,moved,9.1 m away
+GT-12-OILY-P08-P-214.4,Oily Network - GT-12,Pipe,P-214.4 (MH-43.4 -> 12GMB01BB001),,ok,
 GT-12-OILY-P08-P-43,Oily Network - GT-12,Pipe,P-43 (? (= DP-OILY-68 at GT-13) -> MH-33),,"far from drawing, left",21.5 m away
-GT-12-OILY-P08-P-75.4,Oily Network - GT-12,Pipe,P-75.4 (MH-33 -> ? (= MH-37 at GT-13)),,moved,8.1 m away
+GT-12-OILY-P08-P-75.4,Oily Network - GT-12,Pipe,P-75.4 (MH-33 -> ? (= MH-37 at GT-13)),,ok,
 GT-12-OILY-ValveChambers-VC-1,Oily Network - GT-12,Chamber,ValveChambers VC,,not on drawing,nearest chamber Valve Chamber 03.4 3.3 m
 GT-12-OILY-ValveChambers-VC-2,Oily Network - GT-12,Pipe,ValveChambers VC,,not on drawing,nearest pipe P-303.3 2.5 m
 GT-12-OILY-ValveChambers-VC-3,Oily Network - GT-12,Pipe,ValveChambers VC,,not on drawing,nearest pipe P-246.4 10.1 m
-GT-12-STORM-P01-BC-30atGT-13,Storm networks - GT-12,Chamber,? (= BC-30 at GT-13),,moved,55.1 m away
+GT-12-STORM-P01-BC-30atGT-13,Storm networks - GT-12,Chamber,? (= BC-30 at GT-13),,ok,
 GT-12-STORM-P01-BC-31,Storm networks - GT-12,Chamber,BC-31,,ok,
 GT-12-STORM-P01-BC-31.1,Storm networks - GT-12,Chamber,BC-31.1,,ok,
-GT-12-STORM-P01-MH-1.1.5atGT-13,Storm networks - GT-12,Chamber,? (= MH-1.1.5 at GT-13),,moved,48.1 m away
-GT-12-STORM-P01-MH-2.6atGT-13,Storm networks - GT-12,Chamber,? (= MH-2.6 at GT-13),,moved,55.2 m away
+GT-12-STORM-P01-MH-1.1.5atGT-13,Storm networks - GT-12,Chamber,? (= MH-1.1.5 at GT-13),,ok,
+GT-12-STORM-P01-MH-2.6atGT-13,Storm networks - GT-12,Chamber,? (= MH-2.6 at GT-13),,ok,
 GT-12-STORM-P01-P-nolabelBC-30toMH-1.1.5atGT-13,Storm networks - GT-12,Pipe,? (= P-(no label) BC-30 to MH-1.1.5 at GT-13) (? (= BC-30 at GT-13) -> ? (= MH-1.1.5 at GT-13)),,not on drawing,nearest pipe BC-31 - MH-1.1.4 17.3 m
 GT-12-STORM-P01-P-nolabelBC-31.1toBC-31,Storm networks - GT-12,Pipe,P-(no label) BC-31.1 to BC-31 (BC-31.1 -> BC-31),,not on drawing,nearest pipe BC-31 - MH-1.1.4 11.2 m
 GT-12-STORM-P01-P-nolabelBC-79toMH-2.6atGT-13,Storm networks - GT-12,Pipe,? (= P-(no label) BC-79 to MH-2.6 at GT-13) (BC-31 -> ? (= MH-2.6 at GT-13)),,not on drawing,nearest pipe BC-31 - MH-1.1.4 11.2 m
@@ -301,7 +301,7 @@ GT-13-OILY-P02-P-233.3,Oily Network - GT-13,Pipe,P-233.3 (DP-OILY-53.3 -> DP-OIL
 GT-13-OILY-P02-P-279.3,Oily Network - GT-13,Pipe,P-279.3 (DP-OILY-209.3 -> DP-OILY-93.3),,ok,
 GT-13-OILY-P02-P-31.3,Oily Network - GT-13,Pipe,P-31.3 (DP-OILY-54.3 -> DP-OILY-53.3),,not on drawing,nearest pipe P-32.3 1.5 m
 GT-13-OILY-P02-P-32.3,Oily Network - GT-13,Pipe,P-32.3 (DP-OILY-55.3 -> DP-OILY-54.3),,ok,
-GT-13-OILY-P02-P-44.3,Oily Network - GT-13,Pipe,P-44.3 (DP-OILY-210.3 -> False Start Up),,moved,2.3 m away
+GT-13-OILY-P02-P-44.3,Oily Network - GT-13,Pipe,P-44.3 (DP-OILY-210.3 -> False Start Up),,ok,
 GT-13-OILY-P02-P-66.3,Oily Network - GT-13,Pipe,P-66.3 (DP-OILY-93.3 -> DP-OILY-210.3),,ok,
 GT-13-OILY-P03-DP-OILY-143.3,Oily Network - GT-13,Chamber,DP-OILY-143.3,,ok,
 GT-13-OILY-P03-DP-OILY-148.3,Oily Network - GT-13,Chamber,DP-OILY-148.3,,ok,
@@ -357,13 +357,13 @@ GT-13-OILY-P05-P-41.3,Oily Network - GT-13,Pipe,P-41.3 (DP-OILY-63.1 -> DP-OILY-
 GT-13-OILY-P05-P-69.3,Oily Network - GT-13,Pipe,P-69.3 (DP-OILY-100.3 -> DP-OILY-98.3),,ok,
 GT-13-OILY-P05-P-70.3,Oily Network - GT-13,Pipe,P-70.3 (DP-OILY-98.3 -> DP-OILY-66.1),,ok,
 GT-13-OILY-P05-P-72.3,Oily Network - GT-13,Pipe,P-72.3 (DP-OILY-97.3 -> DP-OILY-98.3),,ok,
-GT-13-OILY-P05-P-nolabelDP-OILY-92.3toDP-OILY-66.1,Oily Network - GT-13,Pipe,P-(no label) DP-OILY-92.3 to DP-OILY-66.1 (DP-OILY-92.3 -> DP-OILY-66.1),P-277.3,renamed,drawing: P-277.3
+GT-13-OILY-P05-P-nolabelDP-OILY-92.3toDP-OILY-66.1,Oily Network - GT-13,Pipe,P-(no label) DP-OILY-92.3 to DP-OILY-66.1 (DP-OILY-92.3 -> DP-OILY-66.1),P-277.3,ok,
 GT-13-OILY-P06-P-250.3,Oily Network - GT-13,Pipe,P-250.3 (Valve Chamber 04.3 -> MH-43.3),,not on drawing,nearest pipe P-303.3 2.6 m
 GT-13-OILY-P06-P-268.3,Oily Network - GT-13,Pipe,P-268.3 (Valve Chamber 03.3 -> 13GMB01BB001),,not on drawing,nearest pipe P-265.3 6.6 m
-GT-13-OILY-P06-P-303.3,Oily Network - GT-13,Pipe,P-303.3 (Sump of TR -> Valve Chamber 04.3),,moved,2.6 m away
+GT-13-OILY-P06-P-303.3,Oily Network - GT-13,Pipe,P-303.3 (Sump of TR -> Valve Chamber 04.3),,ok,
 GT-13-OILY-P06-P-304.3,Oily Network - GT-13,Pipe,P-304.3 (Sump of TR -> Valve Chamber 04.3),,not on drawing,nearest pipe P-303.3 2.6 m
 GT-13-OILY-P07-MH-69.3,Oily Network - GT-13,Chamber,MH-69.3,,ok,
-GT-13-OILY-P07-P-3.3,Oily Network - GT-13,Pipe,P-3.3 (Sump of PCC TR -> MH-69.3),,moved,2.2 m away
+GT-13-OILY-P07-P-3.3,Oily Network - GT-13,Pipe,P-3.3 (Sump of PCC TR -> MH-69.3),,ok,
 GT-13-OILY-P07-P-73.3,Oily Network - GT-13,Pipe,P-73.3 (MH-69.3 -> MH-34),,ok,
 GT-13-OILY-P08-DP-OILY-68,Oily Network - GT-13,Chamber,DP-OILY-68,,"far from drawing, left",22.9 m away
 GT-13-OILY-P08-MH-31,Oily Network - GT-13,Chamber,MH-31,,ok,
@@ -372,9 +372,9 @@ GT-13-OILY-P08-MH-37,Oily Network - GT-13,Chamber,MH-37,,ok,
 GT-13-OILY-P08-MH-43.3,Oily Network - GT-13,Chamber,MH-43.3,,ok,
 GT-13-OILY-P08-P-211.3,Oily Network - GT-13,Pipe,P-211.3 (MH-37 -> MH-31),,ok,
 GT-13-OILY-P08-P-212.3,Oily Network - GT-13,Pipe,P-212.3 (MH-31 -> MH-43.3),,ok,
-GT-13-OILY-P08-P-214.3,Oily Network - GT-13,Pipe,P-214.3 (MH-43.3 -> 13GMB01BB001),,moved,9.0 m away
+GT-13-OILY-P08-P-214.3,Oily Network - GT-13,Pipe,P-214.3 (MH-43.3 -> 13GMB01BB001),,ok,
 GT-13-OILY-P08-P-75.3,Oily Network - GT-13,Pipe,P-75.3 (MH-34 -> MH-37),,ok,
-GT-13-OILY-P08-P-76,Oily Network - GT-13,Pipe,P-76 (DP-OILY-68 -> MH-34),,moved,7.1 m away
+GT-13-OILY-P08-P-76,Oily Network - GT-13,Pipe,P-76 (DP-OILY-68 -> MH-34),,ok,
 GT-13-OILY-ValveChambers-VC-1,Oily Network - GT-13,Chamber,ValveChambers VC,,not on drawing,nearest chamber Valve Chamber 03.3 4.9 m
 GT-13-OILY-ValveChambers-VC-2,Oily Network - GT-13,Pipe,ValveChambers VC,,not on drawing,nearest pipe P-271 4.1 m
 GT-13-OILY-ValveChambers-VC-3,Oily Network - GT-13,Pipe,ValveChambers VC,,not on drawing,nearest pipe P-249.3 9.8 m
@@ -385,7 +385,71 @@ GT-13-STORM-P01-MH-1.1.5,Storm networks - GT-13,Chamber,MH-1.1.5,,"far from draw
 GT-13-STORM-P01-MH-2.6,Storm networks - GT-13,Chamber,MH-2.6,,ok,
 GT-13-STORM-P01-P-nolabelBC-30toMH-1.1.5,Storm networks - GT-13,Pipe,P-(no label) BC-30 to MH-1.1.5 (BC-30 -> MH-1.1.5),,not on drawing,nearest pipe BC-30 - MH-1.1.5 5.3 m
 GT-13-STORM-P01-P-nolabelBC-79.1toBC-79,Storm networks - GT-13,Pipe,P-(no label) BC-79.1 to BC-79 (BC-79.1 -> BC-79),,not on drawing,nearest pipe BC-79 - MH-2.6 11.2 m
-GT-13-STORM-P01-P-nolabelBC-79toMH-2.6,Storm networks - GT-13,Pipe,P-(no label) BC-79 to MH-2.6 (BC-79 -> MH-2.6),BC-79 - MH-2.6,renamed,drawing: BC-79 - MH-2.6
+GT-13-STORM-P01-P-nolabelBC-79toMH-2.6,Storm networks - GT-13,Pipe,P-(no label) BC-79 to MH-2.6 (BC-79 -> MH-2.6),BC-79 - MH-2.6,ok,
+HRSG-11-CHEM-G11-CH-DP-176.5,Chemical Network - HRSG-11,Chamber,CH-DP-176.5,,ok,
+HRSG-11-CHEM-G11-P-95.5,Chemical Network - HRSG-11,Pipe,P-95.5 (CH-DP-176.5 -> CH-DP-178.5),,ok,
+HRSG-11-CHEM-G11-CH-DP-178.5,Chemical Network - HRSG-11,Chamber,CH-DP-178.5,,ok,
+HRSG-11-CHEM-G11-P-98.5,Chemical Network - HRSG-11,Pipe,P-98.5 (CH-DP-178.5 -> CH-DP-177.5),,ok,
+HRSG-11-CHEM-G11-CH-DP-177.5,Chemical Network - HRSG-11,Chamber,CH-DP-177.5,,ok,
+HRSG-11-CHEM-G12-P-2.5,Chemical Network - HRSG-11,Pipe,P-2.5 (open end -> CH-DP-179.5),,ok,
+HRSG-11-CHEM-G12-CH-DP-179.5,Chemical Network - HRSG-11,Chamber,CH-DP-179.5,,moved,3.9 m away
+HRSG-11-CHEM-G12-P-3.5,Chemical Network - HRSG-11,Pipe,P-3.5 (CH-DP-179.5 -> CH-DP-180.5),,ok,
+HRSG-11-CHEM-G12-P-96.5,Chemical Network - HRSG-11,Pipe,P-96.5 (CH-DP-177.5 -> MH-1.5),,ok,
+HRSG-11-CHEM-G12-MH-1.5,Chemical Network - HRSG-11,Chamber,MH-1.5,,ok,
+HRSG-11-CHEM-G13-P-119.1,Chemical Network - HRSG-11,Pipe,P-119.1 (MH-8.1 -> open end),,not on drawing,nearest pipe P-44.1 2.5 m
+HRSG-11-CHEM-G13-CH-DP-44.1,Chemical Network - HRSG-11,Chamber,CH-DP-44.1,,not on drawing,nearest chamber CH-DP-5.5 27.8 m
+HRSG-11-CHEM-G13-CH-DP-43.1,Chemical Network - HRSG-11,Chamber,CH-DP-43.1,,not on drawing,nearest chamber MH-5.5 20.9 m
+HRSG-11-CHEM-G13-MH-8.1,Chemical Network - HRSG-11,Chamber,MH-8.1,,not on drawing,nearest chamber MH-5.5 25.5 m
+HRSG-11-CHEM-G13-P-44.1,Chemical Network - HRSG-11,Pipe,P-44.1 (CH-DP-44.1 -> MH-8.1),,ok,
+HRSG-11-CHEM-G13-P-43.1,Chemical Network - HRSG-11,Pipe,P-43.1 (CH-DP-43.1 -> MH-8.1),,not on drawing,nearest pipe P-44.1 3.4 m
+HRSG-11-CHEM-G13-CH-DP-180.5,Chemical Network - HRSG-11,Chamber,CH-DP-180.5,,ok,
+HRSG-11-CHEM-G13-P-99.5,Chemical Network - HRSG-11,Pipe,P-99.5 (CH-DP-180.5 -> CH-DP-5.5),,ok,
+HRSG-11-CHEM-G13-P-100.5,Chemical Network - HRSG-11,Pipe,P-100.5 (CH-DP-180.5 -> CH-DP-5.5),,not on drawing,nearest pipe P-99.5 5.4 m
+HRSG-11-CHEM-G13-P-97.5,Chemical Network - HRSG-11,Pipe,P-97.5 (MH-1.5 -> MH-5.5),,ok,
+HRSG-11-CHEM-G13-MH-5.5,Chemical Network - HRSG-11,Chamber,MH-5.5,,ok,
+HRSG-11-CHEM-G13-P-117.5,Chemical Network - HRSG-11,Pipe,P-117.5 (MH-5.5 -> open end),,ok,
+HRSG-11-CHEM-G13-CH-DP-5.5,Chemical Network - HRSG-11,Chamber,CH-DP-5.5,,ok,
+HRSG-11-CHEM-G14-P-144.5,Chemical Network - HRSG-11,Pipe,P-144.5 (CH-DP-189.5 -> CH-DP-190.5),,ok,
+HRSG-11-CHEM-G14-P-145.5,Chemical Network - HRSG-11,Pipe,P-145.5 (CH-DP-190.5 -> CH-DP-5.5),,ok,
+HRSG-11-CHEM-G14-CH-DP-190.5,Chemical Network - HRSG-11,Chamber,CH-DP-190.5,,ok,
+HRSG-11-CHEM-G14-CH-DP-189.5,Chemical Network - HRSG-11,Chamber,CH-DP-189.5,,ok,
+HRSG-11-CHEM-G15-P-143.5,Chemical Network - HRSG-11,Pipe,P-143.5 (CH-DP-188.5 -> CH-DP-189.5),,ok,
+HRSG-11-CHEM-G15-CH-DP-188.5,Chemical Network - HRSG-11,Chamber,CH-DP-188.5,,ok,
+HRSG-11-CHEM-G15-P-9.5,Chemical Network - HRSG-11,Pipe,P-9.5 (CH-DP-55.5 -> CH-DP-188.5),,ok,
+HRSG-11-CHEM-G15-CH-DP-55.5,Chemical Network - HRSG-11,Chamber,CH-DP-55.5,,ok,
+HRSG-11-CHEM-G15-P-5.5,Chemical Network - HRSG-11,Pipe,P-5.5 (CH-DP-51.5 -> CH-DP-55.5),,ok,
+HRSG-11-CHEM-G15-P-4.5,Chemical Network - HRSG-11,Pipe,P-4.5 (CH-DP-50.5 -> CH-DP-51.5),,ok,
+HRSG-11-CHEM-G15-CH-DP-51.5,Chemical Network - HRSG-11,Chamber,CH-DP-51.5,,ok,
+HRSG-11-CHEM-G15-CH-DP-50.5,Chemical Network - HRSG-11,Chamber,CH-DP-50.5,,ok,
+HRSG-12-CHEM-G11-CH-DP-176.4,Chemical Network - HRSG-12,Chamber,CH-DP-176.4,,ok,
+HRSG-12-CHEM-G11-P-95.4,Chemical Network - HRSG-12,Pipe,P-95.4 (CH-DP-176.4 -> CH-DP-178.4),,ok,
+HRSG-12-CHEM-G11-CH-DP-178.4,Chemical Network - HRSG-12,Chamber,CH-DP-178.4,,ok,
+HRSG-12-CHEM-G11-P-98.4,Chemical Network - HRSG-12,Pipe,P-98.4 (CH-DP-178.4 -> CH-DP-177.4),,ok,
+HRSG-12-CHEM-G11-CH-DP-177.4,Chemical Network - HRSG-12,Chamber,CH-DP-177.4,,ok,
+HRSG-12-CHEM-G12-P-2.4,Chemical Network - HRSG-12,Pipe,P-2.4 (open end -> CH-DP-179.4),,ok,
+HRSG-12-CHEM-G12-P-96.4,Chemical Network - HRSG-12,Pipe,P-96.4 (CH-DP-177.4 -> MH-1.4),,ok,
+HRSG-12-CHEM-G12-MH-1.4,Chemical Network - HRSG-12,Chamber,MH-1.4,,ok,
+HRSG-12-CHEM-G12-CH-DP-179.4,Chemical Network - HRSG-12,Chamber,CH-DP-179.4,,ok,
+HRSG-12-CHEM-G13-CH-DP-180.4,Chemical Network - HRSG-12,Chamber,CH-DP-180.4,,ok,
+HRSG-12-CHEM-G13-P-99.4,Chemical Network - HRSG-12,Pipe,P-99.4 (CH-DP-180.4 -> CH-DP-5.4),,ok,
+HRSG-12-CHEM-G13-P-100.4,Chemical Network - HRSG-12,Pipe,P-100.4 (CH-DP-180.4 -> CH-DP-5.4),,not on drawing,nearest pipe P-99.4 5.4 m
+HRSG-12-CHEM-G13-P-3.4,Chemical Network - HRSG-12,Pipe,P-3.4 (CH-DP-179.4 -> CH-DP-180.4),,ok,
+HRSG-12-CHEM-G13-P-97.4,Chemical Network - HRSG-12,Pipe,P-97.4 (MH-1.4 -> MH-5.4),,ok,
+HRSG-12-CHEM-G13-MH-5.4,Chemical Network - HRSG-12,Chamber,MH-5.4,,ok,
+HRSG-12-CHEM-G13-P-117.4,Chemical Network - HRSG-12,Pipe,P-117.4 (MH-5.4 -> open end),,ok,
+HRSG-12-CHEM-G13-CH-DP-5.4,Chemical Network - HRSG-12,Chamber,CH-DP-5.4,,ok,
+HRSG-12-CHEM-G14-P-144.4,Chemical Network - HRSG-12,Pipe,P-144.4 (CH-DP-189.4 -> CH-DP-190.4),,ok,
+HRSG-12-CHEM-G14-P-145.4,Chemical Network - HRSG-12,Pipe,P-145.4 (CH-DP-190.4 -> CH-DP-5.4),,ok,
+HRSG-12-CHEM-G14-CH-DP-190.4,Chemical Network - HRSG-12,Chamber,CH-DP-190.4,,ok,
+HRSG-12-CHEM-G14-CH-DP-189.4,Chemical Network - HRSG-12,Chamber,CH-DP-189.4,,ok,
+HRSG-12-CHEM-G15-P-143.4,Chemical Network - HRSG-12,Pipe,P-143.4 (CH-DP-188.4 -> CH-DP-189.4),,ok,
+HRSG-12-CHEM-G15-CH-DP-188.4,Chemical Network - HRSG-12,Chamber,CH-DP-188.4,,ok,
+HRSG-12-CHEM-G15-P-9.4,Chemical Network - HRSG-12,Pipe,P-9.4 (CH-DP-55.4 -> CH-DP-188.4),,ok,
+HRSG-12-CHEM-G15-CH-DP-55.4,Chemical Network - HRSG-12,Chamber,CH-DP-55.4,,ok,
+HRSG-12-CHEM-G15-P-5.4,Chemical Network - HRSG-12,Pipe,P-5.4 (CH-DP-51.4 -> CH-DP-55.4),,ok,
+HRSG-12-CHEM-G15-P-4.4,Chemical Network - HRSG-12,Pipe,P-4.4 (CH-DP-50.4 -> CH-DP-51.4),,ok,
+HRSG-12-CHEM-G15-CH-DP-51.4,Chemical Network - HRSG-12,Chamber,CH-DP-51.4,,ok,
+HRSG-12-CHEM-G15-CH-DP-50.4,Chemical Network - HRSG-12,Chamber,CH-DP-50.4,,ok,
 OWW-GR01-CH-01,Oily Wastewater,Chamber,CH-01 (no label),,not on drawing,nearest chamber DP-OILY-128.5 78.6 m
 OWW-GR01-CH-02,Oily Wastewater,Chamber,CH-02 (no label),,not on drawing,nearest chamber DP-OILY-128.5 90.4 m
 OWW-GR01-MH-6.1,Oily Wastewater,Chamber,MH-6.1,,not on drawing,nearest chamber DP-OILY-129.5 16.4 m
@@ -397,8 +461,8 @@ OWW-GR01-P03,Oily Wastewater,Pipe,P03 GRP D160 (oil) 11m,,not on drawing,nearest
 OWW-GR01-P04,Oily Wastewater,Pipe,P04 GRP D160 (oil) 11m,,not on drawing,nearest pipe P-218.5 77.1 m
 OWW-GR01-P05,Oily Wastewater,Pipe,P05 GRP D160 (oil) 10.5m,,not on drawing,nearest pipe P-218.5 77.7 m
 OWW-GR01-P06,Oily Wastewater,Pipe,P06 GRP D160 (oil) 10.5m,,not on drawing,nearest pipe P-218.5 77.7 m
-OWW-GR01-P07,Oily Wastewater,Pipe,P07 GRP D160 (oil) 11.0m,,not on drawing,nearest pipe P-220.5 13.7 m
-OWW-GR01-P08,Oily Wastewater,Pipe,P08 GRP D160 (oil) 11.0m,,not on drawing,nearest pipe P-220.5 13.7 m
+OWW-GR01-P07,Oily Wastewater,Pipe,P07 GRP D160 (oil) 11.0m,,not on drawing,nearest pipe P-218.5 77.0 m
+OWW-GR01-P08,Oily Wastewater,Pipe,P08 GRP D160 (oil) 11.0m,,not on drawing,nearest pipe P-218.5 77.1 m
 OWW-GR01-P09,Oily Wastewater,Pipe,P09 GRP D160 (oil) 5.3m,,not on drawing,nearest pipe P-220.5 13.7 m
 OWW-GR01-P10,Oily Wastewater,Pipe,P10 GRP D160 (oil) 5.3m,,not on drawing,nearest pipe P-220.5 13.7 m
 OWW-GR02-DP30-01,Oily Wastewater,Chamber,DP30-01 (no label),,not on drawing,nearest chamber MH-69.5 77.8 m
@@ -407,18 +471,18 @@ OWW-GR02-DP60-01,Oily Wastewater,Chamber,DP60-01 (no label),,not on drawing,near
 OWW-GR02-DP60-02,Oily Wastewater,Chamber,DP60-02 (no label),,not on drawing,nearest chamber DP-OILY-140 76.6 m
 OWW-GR02-DP60-03,Oily Wastewater,Chamber,DP60-03 (no label),,not on drawing,nearest chamber DP-OILY-140 80.1 m
 OWW-GR02-DP60-04,Oily Wastewater,Chamber,DP60-04 (no label),,not on drawing,nearest chamber MH-79 57.9 m
-OWW-GR02-P01,Oily Wastewater,Pipe,P01 GRP D160 (oil) 4.7m,P-34.1 (P01),renamed,drawing: P-34.1
-OWW-GR02-P02,Oily Wastewater,Pipe,P02 GRP D160 (oil) 4.7m,P-34.1 (P02),renamed,drawing: P-34.1
-OWW-GR02-P03,Oily Wastewater,Pipe,P03 GRP D160 (oil) 1.7m,P-34.3 (P03),renamed,drawing: P-34.3
-OWW-GR02-P04,Oily Wastewater,Pipe,P04 GRP D160 (oil) 1.7m,P-34.3 (P04),renamed,drawing: P-34.3
+OWW-GR02-P01,Oily Wastewater,Pipe,P01 GRP D160 (oil) 4.7m,P-34.1 (P01),ok,
+OWW-GR02-P02,Oily Wastewater,Pipe,P02 GRP D160 (oil) 4.7m,P-34.1 (P02),ok,
+OWW-GR02-P03,Oily Wastewater,Pipe,P03 GRP D160 (oil) 1.7m,P-34.3 (P03),ok,
+OWW-GR02-P04,Oily Wastewater,Pipe,P04 GRP D160 (oil) 1.7m,P-34.3 (P04),ok,
 OWW-GR02-P05,Oily Wastewater,Pipe,P05 GRP D160 (oil) 5.5m,,not on drawing,nearest pipe P-35.1 11.8 m
 OWW-GR02-P06,Oily Wastewater,Pipe,P06 GRP D160 (oil) 5.5m,,not on drawing,nearest pipe P-35.1 11.9 m
 OWW-GR02-P07,Oily Wastewater,Pipe,P07 GRP D160 (oil) 0.7m,,"no position, name not on drawing",
 OWW-GR02-P08,Oily Wastewater,Pipe,P08 GRP D160 (oil) 0.7m,,"no position, name not on drawing",
-OWW-GR02-P09,Oily Wastewater,Pipe,P09 GRP D160 (oil) 22.7m,P-35.1 (P09),renamed,drawing: P-35.1
-OWW-GR02-P10,Oily Wastewater,Pipe,P10 GRP D160 (oil) 22.7m,P-35.1 (P10),renamed,drawing: P-35.1
-OWW-GR02-P11,Oily Wastewater,Pipe,P11 GRP D160 (oil) 6.7m,P-34.5 (P11),renamed,drawing: P-34.5
-OWW-GR02-P12,Oily Wastewater,Pipe,P12 GRP D160 (oil) 6.7m,P-34.5 (P12),renamed,drawing: P-34.5
+OWW-GR02-P09,Oily Wastewater,Pipe,P09 GRP D160 (oil) 22.7m,P-35.1 (P09),ok,
+OWW-GR02-P10,Oily Wastewater,Pipe,P10 GRP D160 (oil) 22.7m,P-35.1 (P10),ok,
+OWW-GR02-P11,Oily Wastewater,Pipe,P11 GRP D160 (oil) 6.7m,P-34.5 (P11),ok,
+OWW-GR02-P12,Oily Wastewater,Pipe,P12 GRP D160 (oil) 6.7m,P-34.5 (P12),ok,
 OWW-GR03-CH-01,Oily Wastewater,Chamber,CH-01 (no label),,not on drawing,nearest chamber MH-43.5 25.1 m
 OWW-GR03-DP60-01,Oily Wastewater,Chamber,DP60-01 (no label),,not on drawing,nearest chamber MH-79 50.0 m
 OWW-GR03-MH1.2-01,Oily Wastewater,Chamber,MH1.2-01 (no label),,not on drawing,nearest chamber MH-79 33.6 m
@@ -458,12 +522,12 @@ OWW-GR05-CH-03,Oily Wastewater,Chamber,CH-03 (no label),,"no position, name not 
 OWW-GR05-MH1.5-01,Oily Wastewater,Chamber,MH1.5-01 (no label),,not on drawing,nearest chamber MH-43.5 19.8 m
 OWW-GR05-MH1.5-02,Oily Wastewater,Chamber,MH1.5-02 (no label),,not on drawing,nearest chamber MH-43.5 27.3 m
 OWW-GR05-MH1.5-03,Oily Wastewater,Chamber,MH1.5-03 (no label),,not on drawing,nearest chamber MH-43.5 32.3 m
-OWW-GR05-MH1.5-04,Oily Wastewater,Chamber,MH1.5-04 (no label),MH-17.1,renamed,drawing: MH-17.1
+OWW-GR05-MH1.5-04,Oily Wastewater,Chamber,MH1.5-04 (no label),MH-17.1,ok,
 OWW-GR05-P01,Oily Wastewater,Pipe,P01 GRP D160 (oil) 4.7m,,not on drawing,nearest pipe P-214.5 22.6 m
 OWW-GR05-P02,Oily Wastewater,Pipe,P02 GRP D160 (oil) 4.7m,,not on drawing,nearest pipe P-214.5 22.8 m
 OWW-GR05-P03,Oily Wastewater,Pipe,P03 GRP D160 (oil) 0.2m,,not on drawing,nearest pipe P-3.5 1.2 m
-OWW-GR05-P04,Oily Wastewater,Pipe,P04 GRP D160 (oil) 4.6m,P-30.5 (P04),renamed,drawing: P-30.5
-OWW-GR05-P05,Oily Wastewater,Pipe,P05 GRP D160 (oil) 4.6m,P-30.5 (P05),renamed,drawing: P-30.5
+OWW-GR05-P04,Oily Wastewater,Pipe,P04 GRP D160 (oil) 4.6m,P-30.5 (P04),ok,
+OWW-GR05-P05,Oily Wastewater,Pipe,P05 GRP D160 (oil) 4.6m,P-30.5 (P05),ok,
 OWW-GR05-P06,Oily Wastewater,Pipe,P06 GRP D160 (oil) 8.9m,,not on drawing,nearest pipe P-214.5 20.3 m
 OWW-GR05-P07,Oily Wastewater,Pipe,P07 GRP D160 (oil) 8.9m,,not on drawing,nearest pipe P-214.5 20.5 m
 OWW-GR05-P08,Oily Wastewater,Pipe,P08 GRP D160 (oil) 8.0m,,not on drawing,nearest pipe P-212.5 19.7 m
@@ -473,31 +537,31 @@ OWW-GR05-P11,Oily Wastewater,Pipe,P11 GRP D160 (oil) 2.0m,,"no position, name no
 OWW-GR05-P12,Oily Wastewater,Pipe,P12 GRP D160 (oil) 0.2m,,not on drawing,nearest pipe P-3.5 1.2 m
 OWW-GR05-P13,Oily Wastewater,Pipe,P13 GRP D160 (oil) 2.2m,,not on drawing,nearest pipe P-214.5 23.2 m
 OWW-GR05-P14,Oily Wastewater,Pipe,P14 GRP D160 (oil) 2.2m,,not on drawing,nearest pipe P-214.5 23.3 m
-OWW-GR05-P15,Oily Wastewater,Pipe,P15 GRP D160 (oil) 3.1m,P-304.5 (P15),renamed,drawing: P-304.5
+OWW-GR05-P15,Oily Wastewater,Pipe,P15 GRP D160 (oil) 3.1m,P-304.5 (P15),ok,
 OWW-GR05-P16,Oily Wastewater,Pipe,P16 GRP D160 (oil) 3.1m,,not on drawing,nearest pipe P-212.5 20.7 m
-OWW-GR05-P17,Oily Wastewater,Pipe,P17 GRP D160 (oil) 2.1m,,"no position, name not on drawing",
-OWW-GR05-P18,Oily Wastewater,Pipe,P18 GRP D160 (oil) 2.1m,,"no position, name not on drawing",
-OWW-GR06-CH-01,Oily Wastewater,Chamber,CH-01 (no label),Valve Chamber 21,renamed,drawing: Valve Chamber 21
-OWW-GR06-DP60-01,Oily Wastewater,Chamber,DP60-01 (no label),DP-OILY-140,renamed,drawing: DP-OILY-140
-OWW-GR06-DP60C-01,Oily Wastewater,Chamber,DP60C-01 (no label),DP-OILY-141,renamed,drawing: DP-OILY-141
-OWW-GR06-MH1.2-01,Oily Wastewater,Chamber,MH1.2-01 (no label),MH-89,renamed,drawing: MH-89
-OWW-GR06-MH1.5-01,Oily Wastewater,Chamber,MH1.5-01 (no label),MH-88,renamed,drawing: MH-88
-OWW-GR06-MH1.5-02,Oily Wastewater,Chamber,MH1.5-02 (no label),MH-77,renamed,drawing: MH-77
-OWW-GR06-MH1.5-03,Oily Wastewater,Chamber,MH1.5-03 (no label),MH-78,renamed,drawing: MH-78
-OWW-GR06-P01,Oily Wastewater,Pipe,P01 GRP D160 (oil) 15.8m,P-122 (P01),renamed,drawing: P-122
-OWW-GR06-P02,Oily Wastewater,Pipe,P02 GRP D160 (oil) 15.8m,P-122 (P02),renamed,drawing: P-122
-OWW-GR06-P03,Oily Wastewater,Pipe,P03 GRP D160 (oil) 11.2m,P-122.1 (P03),renamed,drawing: P-122.1
-OWW-GR06-P04,Oily Wastewater,Pipe,P04 GRP D160 (oil) 11.2m,P-122.1 (P04),renamed,drawing: P-122.1
-OWW-GR06-P05,Oily Wastewater,Pipe,P05 GRP D160 (oil) 25.5m,P-123 (P05),renamed,drawing: P-123
-OWW-GR06-P06,Oily Wastewater,Pipe,P06 GRP D160 (oil) 25.5m,P-123 (P06),renamed,drawing: P-123
+OWW-GR05-P17,Oily Wastewater,Pipe,P17 GRP D160 (oil) 2.1m,,not on drawing,nearest pipe P-214.5 23.3 m
+OWW-GR05-P18,Oily Wastewater,Pipe,P18 GRP D160 (oil) 2.1m,,not on drawing,nearest pipe P-214.5 23.2 m
+OWW-GR06-CH-01,Oily Wastewater,Chamber,CH-01 (no label),Valve Chamber 21,ok,
+OWW-GR06-DP60-01,Oily Wastewater,Chamber,DP60-01 (no label),DP-OILY-140,ok,
+OWW-GR06-DP60C-01,Oily Wastewater,Chamber,DP60C-01 (no label),DP-OILY-141,ok,
+OWW-GR06-MH1.2-01,Oily Wastewater,Chamber,MH1.2-01 (no label),MH-89,ok,
+OWW-GR06-MH1.5-01,Oily Wastewater,Chamber,MH1.5-01 (no label),MH-88,ok,
+OWW-GR06-MH1.5-02,Oily Wastewater,Chamber,MH1.5-02 (no label),MH-77,ok,
+OWW-GR06-MH1.5-03,Oily Wastewater,Chamber,MH1.5-03 (no label),MH-78,ok,
+OWW-GR06-P01,Oily Wastewater,Pipe,P01 GRP D160 (oil) 15.8m,P-122 (P01),ok,
+OWW-GR06-P02,Oily Wastewater,Pipe,P02 GRP D160 (oil) 15.8m,P-122 (P02),ok,
+OWW-GR06-P03,Oily Wastewater,Pipe,P03 GRP D160 (oil) 11.2m,P-122.1 (P03),ok,
+OWW-GR06-P04,Oily Wastewater,Pipe,P04 GRP D160 (oil) 11.2m,P-122.1 (P04),ok,
+OWW-GR06-P05,Oily Wastewater,Pipe,P05 GRP D160 (oil) 25.5m,P-123 (P05),ok,
+OWW-GR06-P06,Oily Wastewater,Pipe,P06 GRP D160 (oil) 25.5m,P-123 (P06),ok,
 OWW-GR06-P07,Oily Wastewater,Pipe,P07 GRP D160 (oil) 44.5m,,"no position, name not on drawing",
 OWW-GR06-P08,Oily Wastewater,Pipe,P08 GRP D160 (oil) 44.5m,,"no position, name not on drawing",
-OWW-GR06-P09,Oily Wastewater,Pipe,P09 GRP D160 (oil) 25.9m,P-297 (P09),renamed,drawing: P-297
-OWW-GR06-P10,Oily Wastewater,Pipe,P10 GRP D160 (oil) 25.9m,P-297 (P10),renamed,drawing: P-297
-OWW-GR06-P11,Oily Wastewater,Pipe,P11 GRP D160 (oil) 15.1m,P-298 (P11),renamed,drawing: P-298
-OWW-GR06-P12,Oily Wastewater,Pipe,P12 GRP D160 (oil) 15.1m,P-298 (P12),renamed,drawing: P-298
-OWW-GR06-P13,Oily Wastewater,Pipe,P13 GRP D160 (oil) 11.6m,P-299 (P13),renamed,drawing: P-299
-OWW-GR06-P14,Oily Wastewater,Pipe,P14 GRP D160 (oil) 11.6m,P-299 (P14),renamed,drawing: P-299
+OWW-GR06-P09,Oily Wastewater,Pipe,P09 GRP D160 (oil) 25.9m,P-297 (P09),ok,
+OWW-GR06-P10,Oily Wastewater,Pipe,P10 GRP D160 (oil) 25.9m,P-297 (P10),ok,
+OWW-GR06-P11,Oily Wastewater,Pipe,P11 GRP D160 (oil) 15.1m,P-298 (P11),ok,
+OWW-GR06-P12,Oily Wastewater,Pipe,P12 GRP D160 (oil) 15.1m,P-298 (P12),ok,
+OWW-GR06-P13,Oily Wastewater,Pipe,P13 GRP D160 (oil) 11.6m,P-299 (P13),ok,
+OWW-GR06-P14,Oily Wastewater,Pipe,P14 GRP D160 (oil) 11.6m,P-299 (P14),ok,
 OWW-SUMP-10GMB01-10GMB01B-sump-structure,Oily Wastewater,Chamber,10GMB01B sump structure,,not on drawing,nearest chamber MH-43.5 39.0 m
 OWW-SUMP-10GMB01-Sump-3-3-3.0-x-3.0-m-,Oily Wastewater,Chamber,Sump 3-3 (3.0 x 3.0 m),,not on drawing,nearest chamber MH-43.5 39.0 m
 SEW-GR01-P01,Sewage,Pipe,P01 HDPE force main D110 256.1m,,not on drawing,
@@ -540,21 +604,21 @@ STW-GR02-MH-1.1.3,Storm Water,Chamber,MH-1.1.3,,ok,
 STW-GR02-MH-1.1.4,Storm Water,Chamber,MH-1.1.4,,ok,
 STW-GR02-MH-1.1.5,Storm Water,Chamber,MH-1.1.5,,ok,
 STW-GR02-MH-1.1.6,Storm Water,Chamber,MH-1.1.6,,ok,
-STW-GR02-P-BC-30-MH-1.1.5,Storm Water,Pipe,P BC-30 to MH-1.1.5,BC-30 - MH-1.1.5,renamed,drawing: BC-30 - MH-1.1.5
-STW-GR02-P-BC-31-MH-1.1.4,Storm Water,Pipe,P BC-31 to MH-1.1.4,BC-31 - MH-1.1.4,renamed,drawing: BC-31 - MH-1.1.4
+STW-GR02-P-BC-30-MH-1.1.5,Storm Water,Pipe,P BC-30 to MH-1.1.5,BC-30 - MH-1.1.5,ok,
+STW-GR02-P-BC-31-MH-1.1.4,Storm Water,Pipe,P BC-31 to MH-1.1.4,BC-31 - MH-1.1.4,ok,
 STW-GR02-P-BC-97.3-MH-1.1.1,Storm Water,Pipe,P BC-97.3 to MH-1.1.1,,not on drawing,nearest pipe BC-97.3 - MH-1.1.1 3.1 m
-STW-GR02-P-CB-100-MH-1.1.3,Storm Water,Pipe,P CB-100 to MH-1.1.3,CB-100 - MH-1.1.3,renamed,drawing: CB-100 - MH-1.1.3
+STW-GR02-P-CB-100-MH-1.1.3,Storm Water,Pipe,P CB-100 to MH-1.1.3,CB-100 - MH-1.1.3,ok,
 STW-GR02-P-CB-30-MH-1.1.1,Storm Water,Pipe,P CB-30 to MH-1.1.1,,not on drawing,nearest pipe BC-97.3 - MH-1.1.1 3.1 m
-STW-GR02-P-CB-31-MH-1.1.6,Storm Water,Pipe,P CB-31 to MH-1.1.6,CB-31 - MH-1.1.6,renamed,drawing: CB-31 - MH-1.1.6
+STW-GR02-P-CB-31-MH-1.1.6,Storm Water,Pipe,P CB-31 to MH-1.1.6,CB-31 - MH-1.1.6,ok,
 STW-GR02-P-CB-32-MH-1.1.5,Storm Water,Pipe,P CB-32 to MH-1.1.5,,not on drawing,nearest pipe BC-30 - MH-1.1.5 6.1 m
-STW-GR02-P-CB-97-MH-1.1.3,Storm Water,Pipe,P CB-97 to MH-1.1.3,CB-97 - MH-1.1.3,renamed,drawing: CB-97 - MH-1.1.3
-STW-GR02-P-MH-1.1.1-MH-1.1,Storm Water,Pipe,P MH-1.1.1 to MH-1.1,MH-1.1.1 - MH-1.1,renamed,drawing: MH-1.1.1 - MH-1.1
-STW-GR02-P-MH-1.1.1.A-MH-1.1.1,Storm Water,Pipe,P MH-1.1.1.A to MH-1.1.1,MH-1.1.1.A - MH-1.1.1,renamed,drawing: MH-1.1.1.A - MH-1.1.1
-STW-GR02-P-MH-1.1.2-MH-1.1.1,Storm Water,Pipe,P MH-1.1.2 to MH-1.1.1,MH-1.1.2 - MH-1.1.1,renamed,drawing: MH-1.1.2 - MH-1.1.1
-STW-GR02-P-MH-1.1.3-MH-1.1.2,Storm Water,Pipe,P MH-1.1.3 to MH-1.1.2,MH-1.1.3 - MH-1.1.2,renamed,drawing: MH-1.1.3 - MH-1.1.2
-STW-GR02-P-MH-1.1.4-MH-1.1.3,Storm Water,Pipe,P MH-1.1.4 to MH-1.1.3,MH-1.1.4 - MH-1.1.3,renamed,drawing: MH-1.1.4 - MH-1.1.3
-STW-GR02-P-MH-1.1.5-MH-1.1.4,Storm Water,Pipe,P MH-1.1.5 to MH-1.1.4,MH-1.1.5 - MH-1.1.4,renamed,drawing: MH-1.1.5 - MH-1.1.4
-STW-GR02-P-MH-1.1.6-MH-1.1.5,Storm Water,Pipe,P MH-1.1.6 to MH-1.1.5,MH-1.1.6 - MH-1.1.5,renamed,drawing: MH-1.1.6 - MH-1.1.5
+STW-GR02-P-CB-97-MH-1.1.3,Storm Water,Pipe,P CB-97 to MH-1.1.3,CB-97 - MH-1.1.3,ok,
+STW-GR02-P-MH-1.1.1-MH-1.1,Storm Water,Pipe,P MH-1.1.1 to MH-1.1,MH-1.1.1 - MH-1.1,ok,
+STW-GR02-P-MH-1.1.1.A-MH-1.1.1,Storm Water,Pipe,P MH-1.1.1.A to MH-1.1.1,MH-1.1.1.A - MH-1.1.1,ok,
+STW-GR02-P-MH-1.1.2-MH-1.1.1,Storm Water,Pipe,P MH-1.1.2 to MH-1.1.1,MH-1.1.2 - MH-1.1.1,ok,
+STW-GR02-P-MH-1.1.3-MH-1.1.2,Storm Water,Pipe,P MH-1.1.3 to MH-1.1.2,MH-1.1.3 - MH-1.1.2,ok,
+STW-GR02-P-MH-1.1.4-MH-1.1.3,Storm Water,Pipe,P MH-1.1.4 to MH-1.1.3,MH-1.1.4 - MH-1.1.3,ok,
+STW-GR02-P-MH-1.1.5-MH-1.1.4,Storm Water,Pipe,P MH-1.1.5 to MH-1.1.4,MH-1.1.5 - MH-1.1.4,ok,
+STW-GR02-P-MH-1.1.6-MH-1.1.5,Storm Water,Pipe,P MH-1.1.6 to MH-1.1.5,MH-1.1.6 - MH-1.1.5,ok,
 STW-GR03-BC-34,Storm Water,Chamber,BC-34,,ok,
 STW-GR03-CB-101,Storm Water,Chamber,CB-101,,ok,
 STW-GR03-CB-34,Storm Water,Chamber,CB-34,,ok,
@@ -568,36 +632,36 @@ STW-GR03-MH-1.2.3,Storm Water,Chamber,MH-1.2.3,,ok,
 STW-GR03-MH-1.2.4,Storm Water,Chamber,MH-1.2.4,,ok,
 STW-GR03-MH-1.2.5,Storm Water,Chamber,MH-1.2.5,,ok,
 STW-GR03-MH-1.2.6,Storm Water,Chamber,MH-1.2.6,,ok,
-STW-GR03-P-BC-34-MH-1.2.5,Storm Water,Pipe,P BC-34 to MH-1.2.5,BC-34 - MH-1.2.5,renamed,drawing: BC-34 - MH-1.2.5
-STW-GR03-P-BC-37-MH-1.2.4,Storm Water,Pipe,P BC-37 to MH-1.2.4,BC-37 - MH-1.2.4,renamed,drawing: BC-37 - MH-1.2.4
+STW-GR03-P-BC-34-MH-1.2.5,Storm Water,Pipe,P BC-34 to MH-1.2.5,BC-34 - MH-1.2.5,ok,
+STW-GR03-P-BC-37-MH-1.2.4,Storm Water,Pipe,P BC-37 to MH-1.2.4,BC-37 - MH-1.2.4,ok,
 STW-GR03-P-BC-97.4-MH-1.2.1,Storm Water,Pipe,P BC-97.4 to MH-1.2.1,,not on drawing,nearest pipe BC-97.4 - MH-1.2.1 3.1 m
-STW-GR03-P-CB-101-MH-1.2.3,Storm Water,Pipe,P CB-101 to MH-1.2.3,CB-101 - MH-1.2.3,renamed,drawing: CB-101 - MH-1.2.3
+STW-GR03-P-CB-101-MH-1.2.3,Storm Water,Pipe,P CB-101 to MH-1.2.3,CB-101 - MH-1.2.3,ok,
 STW-GR03-P-CB-34-MH-1.2.5,Storm Water,Pipe,P CB-34 to MH-1.2.5,,not on drawing,nearest pipe BC-34 - MH-1.2.5 6.0 m
-STW-GR03-P-CB-35-MH-1.2.6,Storm Water,Pipe,P CB-35 to MH-1.2.6,CB-35 - MH-1.2.6,renamed,drawing: CB-35 - MH-1.2.6
+STW-GR03-P-CB-35-MH-1.2.6,Storm Water,Pipe,P CB-35 to MH-1.2.6,CB-35 - MH-1.2.6,ok,
 STW-GR03-P-CB-36-MH-1.2.6,Storm Water,Pipe,P CB-36 to MH-1.2.6,,not on drawing,nearest pipe CB-35 - MH-1.2.6 8.2 m
 STW-GR03-P-CB-38-MH-1.2.1,Storm Water,Pipe,P CB-38 to MH-1.2.1,,not on drawing,nearest pipe BC-97.4 - MH-1.2.1 3.1 m
-STW-GR03-P-CB-98-MH-1.2.3,Storm Water,Pipe,P CB-98 to MH-1.2.3,CB-98 - MH-1.2.3,renamed,drawing: CB-98 - MH-1.2.3
-STW-GR03-P-MH-1.2.1-MH-1.2,Storm Water,Pipe,P MH-1.2.1 to MH-1.2,MH-1.2.1 - MH-1.2,renamed,drawing: MH-1.2.1 - MH-1.2
-STW-GR03-P-MH-1.2.1.A-MH-1.2.1,Storm Water,Pipe,P MH-1.2.1.A to MH-1.2.1,MH-1.2.1.A - MH-1.2.1,renamed,drawing: MH-1.2.1.A - MH-1.2.1
-STW-GR03-P-MH-1.2.2-MH-1.2.1,Storm Water,Pipe,P MH-1.2.2 to MH-1.2.1,MH-1.2.2 - MH-1.2.1,renamed,drawing: MH-1.2.2 - MH-1.2.1
-STW-GR03-P-MH-1.2.3-MH-1.2.2,Storm Water,Pipe,P MH-1.2.3 to MH-1.2.2,MH-1.2.3 - MH-1.2.2,renamed,drawing: MH-1.2.3 - MH-1.2.2
-STW-GR03-P-MH-1.2.4-MH-1.2.3,Storm Water,Pipe,P MH-1.2.4 to MH-1.2.3,MH-1.2.4 - MH-1.2.3,renamed,drawing: MH-1.2.4 - MH-1.2.3
-STW-GR03-P-MH-1.2.5-MH-1.2.4,Storm Water,Pipe,P MH-1.2.5 to MH-1.2.4,MH-1.2.5 - MH-1.2.4,renamed,drawing: MH-1.2.5 - MH-1.2.4
-STW-GR03-P-MH-1.2.6-MH-1.2.5,Storm Water,Pipe,P MH-1.2.6 to MH-1.2.5,MH-1.2.6 - MH-1.2.5,renamed,drawing: MH-1.2.6 - MH-1.2.5
+STW-GR03-P-CB-98-MH-1.2.3,Storm Water,Pipe,P CB-98 to MH-1.2.3,CB-98 - MH-1.2.3,ok,
+STW-GR03-P-MH-1.2.1-MH-1.2,Storm Water,Pipe,P MH-1.2.1 to MH-1.2,MH-1.2.1 - MH-1.2,ok,
+STW-GR03-P-MH-1.2.1.A-MH-1.2.1,Storm Water,Pipe,P MH-1.2.1.A to MH-1.2.1,MH-1.2.1.A - MH-1.2.1,ok,
+STW-GR03-P-MH-1.2.2-MH-1.2.1,Storm Water,Pipe,P MH-1.2.2 to MH-1.2.1,MH-1.2.2 - MH-1.2.1,ok,
+STW-GR03-P-MH-1.2.3-MH-1.2.2,Storm Water,Pipe,P MH-1.2.3 to MH-1.2.2,MH-1.2.3 - MH-1.2.2,ok,
+STW-GR03-P-MH-1.2.4-MH-1.2.3,Storm Water,Pipe,P MH-1.2.4 to MH-1.2.3,MH-1.2.4 - MH-1.2.3,ok,
+STW-GR03-P-MH-1.2.5-MH-1.2.4,Storm Water,Pipe,P MH-1.2.5 to MH-1.2.4,MH-1.2.5 - MH-1.2.4,ok,
+STW-GR03-P-MH-1.2.6-MH-1.2.5,Storm Water,Pipe,P MH-1.2.6 to MH-1.2.5,MH-1.2.6 - MH-1.2.5,ok,
 STW-GR04-BC-36,Storm Water,Chamber,BC-36,,ok,
 STW-GR04-CHANNEL,Storm Water,Chamber,Channel,,differs,drawing: BC-36
 STW-GR04-P-BC-36-END,Storm Water,Pipe,P BC-36 to END,,not on drawing,nearest pipe BC-35.2 - BC-35 41.7 m
 STW-GR05-BC-35,Storm Water,Chamber,BC-35,,ok,
 STW-GR05-BC-35.1,Storm Water,Chamber,BC-35.1,,"far from drawing, left",24.4 m away
-STW-GR05-BC-35.2-1,Storm Water,Chamber,BC-35.2,,moved,"6.8 m away, nearest of 2 with this name"
-STW-GR05-BC-35.2-2,Storm Water,Chamber,BC-35.2,,moved,"6.8 m away, nearest of 2 with this name"
+STW-GR05-BC-35.2-1,Storm Water,Chamber,BC-35.2,,ok,
+STW-GR05-BC-35.2-2,Storm Water,Chamber,BC-35.2,,ok,
 STW-GR05-P-BC-35-END,Storm Water,Pipe,P BC-35 to END,,not on drawing,nearest pipe BC-35.1' - BC-35 11.4 m
 STW-GR05-P-BC-35.1-BC-35,Storm Water,Pipe,P BC-35.1 to BC-35,,not on drawing,nearest pipe BC-35.1' - BC-35 11.4 m
-STW-GR05-P-BC-35.2-BC-35,Storm Water,Pipe,P BC-35.2 to BC-35,BC-35.2 - BC-35,renamed,drawing: BC-35.2 - BC-35
+STW-GR05-P-BC-35.2-BC-35,Storm Water,Pipe,P BC-35.2 to BC-35,BC-35.2 - BC-35,ok,
 STW-GR05-P-BC-35.2-BC-35.1,Storm Water,Pipe,P BC-35.2 to BC-35.1,,not on drawing,nearest pipe BC-35.2 - BC-35 6.0 m
-STW-GR06-BC-1,Storm Water,Chamber,BC-1,,moved,15.2 m away
-STW-GR06-BC-2,Storm Water,Chamber,BC-2,,moved,4.0 m away
-STW-GR06-BC-3,Storm Water,Chamber,BC-3,,moved,6.7 m away
+STW-GR06-BC-1,Storm Water,Chamber,BC-1,,ok,
+STW-GR06-BC-2,Storm Water,Chamber,BC-2,,ok,
+STW-GR06-BC-3,Storm Water,Chamber,BC-3,,ok,
 STW-GR06-BC-4,Storm Water,Chamber,BC-4,,"far from drawing, left",22.3 m away
 STW-GR06-BC-5,Storm Water,Chamber,BC-5,,"far from drawing, left",58.0 m away
 STW-GR06-BC-7,Storm Water,Chamber,BC-7,,ok,
@@ -610,54 +674,54 @@ STW-GR06-CB-5,Storm Water,Chamber,CB-5,,ok,
 STW-GR06-CB-6,Storm Water,Chamber,CB-6,,ok,
 STW-GR06-CB-9,Storm Water,Chamber,CB-9,,ok,
 STW-GR06-CHANNEL,Storm Water,Chamber,Channel,,not on drawing,nearest chamber MH-17.12.2 18.6 m
-STW-GR06-DEC CHAMBER(1.5X4.5),Storm Water,Chamber,DEC CHAMBER(1.5X4.5),,moved,2.2 m away
+STW-GR06-DEC CHAMBER(1.5X4.5),Storm Water,Chamber,DEC CHAMBER(1.5X4.5),,ok,
 STW-GR06-MH-17.11,Storm Water,Chamber,MH-17.11,,ok,
 STW-GR06-MH-17.12,Storm Water,Chamber,MH-17.12,,ok,
 STW-GR06-MH-17.12.1,Storm Water,Chamber,MH-17.12.1,,ok,
 STW-GR06-MH-17.12.2,Storm Water,Chamber,MH-17.12.2,,ok,
 STW-GR06-MH-17.12.3,Storm Water,Chamber,MH-17.12.3,,ok,
-STW-GR06-MH-17.12.4,Storm Water,Chamber,MH-17.12.4,,moved,2.9 m away
+STW-GR06-MH-17.12.4,Storm Water,Chamber,MH-17.12.4,,ok,
 STW-GR06-MH-17.13,Storm Water,Chamber,MH-17.13,,ok,
-STW-GR06-MH-35,Storm Water,Chamber,MH-35,,moved,6.6 m away
+STW-GR06-MH-35,Storm Water,Chamber,MH-35,,ok,
 STW-GR06-P-BC-1-MH-35,Storm Water,Pipe,P BC-1 to MH-35,,not on drawing,nearest pipe MH-35 - MH-17.12.2 7.3 m
 STW-GR06-P-BC-2-BC-1,Storm Water,Pipe,P BC-2 to BC-1,,not on drawing,nearest pipe BC-2 - BC-1 2.1 m
-STW-GR06-P-BC-3-BC-4,Storm Water,Pipe,P BC-3 to BC-4,BC-3 - BC-4,renamed,drawing: BC-3 - BC-4
-STW-GR06-P-BC-4-BC-2,Storm Water,Pipe,P BC-4 to BC-2,BC-4 - BC-2,renamed,drawing: BC-4 - BC-2
-STW-GR06-P-BC-5-MH-17.12.4,Storm Water,Pipe,P BC-5 to MH-17.12.4,BC-2 - BC-1,renamed,drawing: BC-2 - BC-1
-STW-GR06-P-BC-7-MH-17.12.1,Storm Water,Pipe,P BC-7 to MH-17.12.1,BC-7 - MH-17.12.1,renamed,drawing: BC-7 - MH-17.12.1
-STW-GR06-P-BC-7.1-BC-7,Storm Water,Pipe,P BC-7.1 to BC-7,BC-7.1 - BC-7,renamed,drawing: BC-7.1 - BC-7
-STW-GR06-P-BC-7.2-BC-7.1,Storm Water,Pipe,P BC-7.2 to BC-7.1,BC-7.2 - BC-7.1,renamed,drawing: BC-7.2 - BC-7.1
-STW-GR06-P-BC-7.3-BC-7.2,Storm Water,Pipe,P BC-7.3 to BC-7.2,BC-7.3 - BC-7.2,renamed,drawing: BC-7.3 - BC-7.2
+STW-GR06-P-BC-3-BC-4,Storm Water,Pipe,P BC-3 to BC-4,BC-3 - BC-4,ok,
+STW-GR06-P-BC-4-BC-2,Storm Water,Pipe,P BC-4 to BC-2,BC-4 - BC-2,ok,
+STW-GR06-P-BC-5-MH-17.12.4,Storm Water,Pipe,P BC-5 to MH-17.12.4,BC-2 - BC-1,ok,
+STW-GR06-P-BC-7-MH-17.12.1,Storm Water,Pipe,P BC-7 to MH-17.12.1,BC-7 - MH-17.12.1,ok,
+STW-GR06-P-BC-7.1-BC-7,Storm Water,Pipe,P BC-7.1 to BC-7,BC-7.1 - BC-7,ok,
+STW-GR06-P-BC-7.2-BC-7.1,Storm Water,Pipe,P BC-7.2 to BC-7.1,BC-7.2 - BC-7.1,ok,
+STW-GR06-P-BC-7.3-BC-7.2,Storm Water,Pipe,P BC-7.3 to BC-7.2,BC-7.3 - BC-7.2,ok,
 STW-GR06-P-BC-9-MH-17.12.4,Storm Water,Pipe,P BC-9 to MH-17.12.4,,not on drawing,nearest pipe BC-9 - MH-17.12.4 1.6 m
-STW-GR06-P-CB-3-MH-17.11,Storm Water,Pipe,P CB-3 to MH-17.11,CB-3 - MH-17.11,renamed,drawing: CB-3 - MH-17.11
-STW-GR06-P-CB-4-MH-17.12.1,Storm Water,Pipe,P CB-4 to MH-17.12.1,CB-4 - MH-17.12.1,renamed,drawing: CB-4 - MH-17.12.1
+STW-GR06-P-CB-3-MH-17.11,Storm Water,Pipe,P CB-3 to MH-17.11,CB-3 - MH-17.11,ok,
+STW-GR06-P-CB-4-MH-17.12.1,Storm Water,Pipe,P CB-4 to MH-17.12.1,CB-4 - MH-17.12.1,ok,
 STW-GR06-P-CB-5-MH-17.12.2,Storm Water,Pipe,P CB-5 to MH-17.12.2,,not on drawing,nearest pipe MH-35 - MH-17.12.2 1.8 m
 STW-GR06-P-CB-6-MH-17.12.3,Storm Water,Pipe,P CB-6 to MH-17.12.3,,not on drawing,nearest pipe MH-17.12.4 - MH-17.12.3 3.0 m
 STW-GR06-P-CB-7-MH-17.12,Storm Water,Pipe,P CB-7 to MH-17.12,,not on drawing,nearest pipe CB-7 - MH-17.12 2.9 m
 STW-GR06-P-CB-8-MH-17.13,Storm Water,Pipe,P CB-8 to MH-17.13,,not on drawing,nearest pipe MH-17.13 - MH-17.12 19.8 m
 STW-GR06-P-CB-9-MH-17.12,Storm Water,Pipe,P CB-9 to MH-17.12,,not on drawing,nearest pipe CB-7 - MH-17.12 7.4 m
-STW-GR06-P-DECCHAMBER(1.5X4.5)-MH-17.12.3,Storm Water,Pipe,P DEC CHAMBER(1.5X4.5) to MH-17.12.3,DEC CHAMBER(1.5X4.5) - MH-17.12.3,renamed,drawing: DEC CHAMBER(1.5X4.5) - MH-17.12.3
-STW-GR06-P-MH-17.11-MH-17.10,Storm Water,Pipe,P MH-17.11 to MH-17.10,MH-17.11 - MH-17.10,renamed,drawing: MH-17.11 - MH-17.10
-STW-GR06-P-MH-17.12-MH-17.11,Storm Water,Pipe,P MH-17.12 to MH-17.11,MH-17.12 - MH-17.11,renamed,drawing: MH-17.12 - MH-17.11
-STW-GR06-P-MH-17.12.1-MH-17.12,Storm Water,Pipe,P MH-17.12.1 to MH-17.12,MH-17.12.1 - MH-17.12,renamed,drawing: MH-17.12.1 - MH-17.12
-STW-GR06-P-MH-17.12.2-MH-17.12.1,Storm Water,Pipe,P MH-17.12.2 to MH-17.12.1,MH-17.12.2 - MH-17.12.1,renamed,drawing: MH-17.12.2 - MH-17.12.1
-STW-GR06-P-MH-17.12.3-MH-17.12.2,Storm Water,Pipe,P MH-17.12.3 to MH-17.12.2,MH-17.12.3 - MH-17.12.2,renamed,drawing: MH-17.12.3 - MH-17.12.2
-STW-GR06-P-MH-17.12.4-MH-17.12.3,Storm Water,Pipe,P MH-17.12.4 to MH-17.12.3,MH-17.12.4 - MH-17.12.3,renamed,drawing: MH-17.12.4 - MH-17.12.3
-STW-GR06-P-MH-17.13-MH-17.12,Storm Water,Pipe,P MH-17.13 to MH-17.12,MH-17.13 - MH-17.12,renamed,drawing: MH-17.13 - MH-17.12
+STW-GR06-P-DECCHAMBER(1.5X4.5)-MH-17.12.3,Storm Water,Pipe,P DEC CHAMBER(1.5X4.5) to MH-17.12.3,DEC CHAMBER(1.5X4.5) - MH-17.12.3,ok,
+STW-GR06-P-MH-17.11-MH-17.10,Storm Water,Pipe,P MH-17.11 to MH-17.10,MH-17.11 - MH-17.10,ok,
+STW-GR06-P-MH-17.12-MH-17.11,Storm Water,Pipe,P MH-17.12 to MH-17.11,MH-17.12 - MH-17.11,ok,
+STW-GR06-P-MH-17.12.1-MH-17.12,Storm Water,Pipe,P MH-17.12.1 to MH-17.12,MH-17.12.1 - MH-17.12,ok,
+STW-GR06-P-MH-17.12.2-MH-17.12.1,Storm Water,Pipe,P MH-17.12.2 to MH-17.12.1,MH-17.12.2 - MH-17.12.1,ok,
+STW-GR06-P-MH-17.12.3-MH-17.12.2,Storm Water,Pipe,P MH-17.12.3 to MH-17.12.2,MH-17.12.3 - MH-17.12.2,ok,
+STW-GR06-P-MH-17.12.4-MH-17.12.3,Storm Water,Pipe,P MH-17.12.4 to MH-17.12.3,MH-17.12.4 - MH-17.12.3,ok,
+STW-GR06-P-MH-17.13-MH-17.12,Storm Water,Pipe,P MH-17.13 to MH-17.12,MH-17.13 - MH-17.12,ok,
 STW-GR06-P-MH-35-MH-17.12.2,Storm Water,Pipe,P MH-35 to MH-17.12.2,,not on drawing,nearest pipe MH-35 - MH-17.12.2 2.9 m
 STW-GR07-CHANNEL,Storm Water,Chamber,Channel,,"no position, name not on drawing",
 STW-GR08-CHANNEL,Storm Water,Chamber,Channel,,"no position, name not on drawing",
 STW-GR09-CB-27,Storm Water,Chamber,CB-27,,ok,
 STW-GR09-MH-17,Storm Water,Chamber,MH-17,,ok,
-STW-GR09-P-CB-27-MH-17,Storm Water,Pipe,P CB-27 to MH-17,CB-27 - MH-17,renamed,drawing: CB-27 - MH-17
+STW-GR09-P-CB-27-MH-17,Storm Water,Pipe,P CB-27 to MH-17,CB-27 - MH-17,ok,
 STW-GR09-P-MH-17-END,Storm Water,Pipe,P MH-17 to END,,not on drawing,nearest pipe CB-27 - MH-17 3.9 m
 STW-GR09-P-MH-17.1-MH-17,Storm Water,Pipe,P MH-17.1 to MH-17,,not on drawing,nearest pipe MH-17.1 - MH-17 1.1 m
-STW-GR09-P-MH-18-MH-17,Storm Water,Pipe,P MH-18 to MH-17,MH-18 - MH-17,renamed,drawing: MH-18 - MH-17
+STW-GR09-P-MH-18-MH-17,Storm Water,Pipe,P MH-18 to MH-17,MH-18 - MH-17,ok,
 STW-GR10-BC-12,Storm Water,Chamber,BC-12,,ok,
 STW-GR10-BC-13,Storm Water,Chamber,BC-13,,ok,
 STW-GR10-BC-14,Storm Water,Chamber,BC-14,,ok,
 STW-GR10-BC-15,Storm Water,Chamber,BC-15,,ok,
-STW-GR10-CB-1,Storm Water,Chamber,CB-1,,moved,14.0 m away
+STW-GR10-CB-1,Storm Water,Chamber,CB-1,,ok,
 STW-GR10-CB-13,Storm Water,Chamber,CB-13,,ok,
 STW-GR10-CB-14,Storm Water,Chamber,CB-14,,ok,
 STW-GR10-MH-17.1,Storm Water,Chamber,MH-17.1,,ok,
@@ -666,20 +730,20 @@ STW-GR10-MH-17.3,Storm Water,Chamber,MH-17.3,,ok,
 STW-GR10-MH-17.4,Storm Water,Chamber,MH-17.4,,ok,
 STW-GR10-MH-17.5,Storm Water,Chamber,MH-17.5,,ok,
 STW-GR10-MH-17.6,Storm Water,Chamber,MH-17.6,,ok,
-STW-GR10-P-BC-12-MH-17.1,Storm Water,Pipe,P BC-12 to MH-17.1,BC-12 - MH-17.1,renamed,drawing: BC-12 - MH-17.1
-STW-GR10-P-BC-13-BC-12,Storm Water,Pipe,P BC-13 to BC-12,BC-13 - BC-12,renamed,drawing: BC-13 - BC-12
-STW-GR10-P-BC-14-BC-13,Storm Water,Pipe,P BC-14 to BC-13,BC-14 - BC-13,renamed,drawing: BC-14 - BC-13
-STW-GR10-P-BC-15-BC-14,Storm Water,Pipe,P BC-15 to BC-14,BC-15 - BC-14,renamed,drawing: BC-15 - BC-14
+STW-GR10-P-BC-12-MH-17.1,Storm Water,Pipe,P BC-12 to MH-17.1,BC-12 - MH-17.1,ok,
+STW-GR10-P-BC-13-BC-12,Storm Water,Pipe,P BC-13 to BC-12,BC-13 - BC-12,ok,
+STW-GR10-P-BC-14-BC-13,Storm Water,Pipe,P BC-14 to BC-13,BC-14 - BC-13,ok,
+STW-GR10-P-BC-15-BC-14,Storm Water,Pipe,P BC-15 to BC-14,BC-15 - BC-14,ok,
 STW-GR10-P-CB-1-MH-17.1,Storm Water,Pipe,P CB-1 to MH-17.1,,not on drawing,nearest pipe CB-1 - MH-17.1 3.5 m
-STW-GR10-P-CB-13-MH-17.6,Storm Water,Pipe,P CB-13 to MH-17.6,CB-13 - MH-17.6,renamed,drawing: CB-13 - MH-17.6
-STW-GR10-P-CB-14-MH-17.2,Storm Water,Pipe,P CB-14 to MH-17.2,CB-14 - MH-17.2,renamed,drawing: CB-14 - MH-17.2
+STW-GR10-P-CB-13-MH-17.6,Storm Water,Pipe,P CB-13 to MH-17.6,CB-13 - MH-17.6,ok,
+STW-GR10-P-CB-14-MH-17.2,Storm Water,Pipe,P CB-14 to MH-17.2,CB-14 - MH-17.2,ok,
 STW-GR10-P-MH-17.1-MH-17,Storm Water,Pipe,P MH-17.1 to MH-17,,not on drawing,nearest pipe MH-17.1 - MH-17 1.1 m
 STW-GR10-P-MH-17.2-MH-17.1,Storm Water,Pipe,P MH-17.2 to MH-17.1,,not on drawing,nearest pipe MH-17.2 - MH-17.1 1.1 m
 STW-GR10-P-MH-17.3-MH-17.2,Storm Water,Pipe,P MH-17.3 to MH-17.2,,not on drawing,nearest pipe MH-17.3 - MH-17.2 1.1 m
 STW-GR10-P-MH-17.4-MH-17.3,Storm Water,Pipe,P MH-17.4 to MH-17.3,,not on drawing,nearest pipe MH-17.4 - MH-17.3 1.1 m
 STW-GR10-P-MH-17.5-MH-17.4,Storm Water,Pipe,P MH-17.5 to MH-17.4,,not on drawing,nearest pipe MH-17.5 - MH-17.4 1.1 m
-STW-GR10-P-MH-17.6-MH-17.5,Storm Water,Pipe,P MH-17.6 to MH-17.5,MH-17.6 - MH-17.5,renamed,drawing: MH-17.6 - MH-17.5
-STW-GR10-P-MH-17.6-MH-17.7,Storm Water,Pipe,P MH-17.6 to MH-17.7,MH-17.7 - MH-17.6,renamed,drawing: MH-17.7 - MH-17.6
+STW-GR10-P-MH-17.6-MH-17.5,Storm Water,Pipe,P MH-17.6 to MH-17.5,MH-17.6 - MH-17.5,ok,
+STW-GR10-P-MH-17.6-MH-17.7,Storm Water,Pipe,P MH-17.6 to MH-17.7,MH-17.7 - MH-17.6,ok,
 STW-GR11-BC-25,Storm Water,Chamber,BC-25,,ok,
 STW-GR11-BC-26,Storm Water,Chamber,BC-26,,ok,
 STW-GR11-BC-27,Storm Water,Chamber,BC-27,,ok,
@@ -693,19 +757,19 @@ STW-GR11-MH-20,Storm Water,Chamber,MH-20,,ok,
 STW-GR11-MH-21,Storm Water,Chamber,MH-21,,ok,
 STW-GR11-MH-22,Storm Water,Chamber,MH-22,,ok,
 STW-GR11-MH-23,Storm Water,Chamber,MH-23,,ok,
-STW-GR11-P-BC-25-MH-19,Storm Water,Pipe,P BC-25 to MH-19,BC-25 - MH-19,renamed,drawing: BC-25 - MH-19
-STW-GR11-P-BC-26-BC-25,Storm Water,Pipe,P BC-26 to BC-25,BC-26 - BC-25,renamed,drawing: BC-26 - BC-25
-STW-GR11-P-BC-27-BC-26,Storm Water,Pipe,P BC-27 to BC-26,BC-27 - BC-26,renamed,drawing: BC-27 - BC-26
-STW-GR11-P-BC-28-BC-27,Storm Water,Pipe,P BC-28 to BC-27,BC-28 - BC-27,renamed,drawing: BC-28 - BC-27
-STW-GR11-P-CB-15-MH-19,Storm Water,Pipe,P CB-15 to MH-19,CB-15 - MH-19,renamed,drawing: CB-15 - MH-19
-STW-GR11-P-CB-16-MH-20,Storm Water,Pipe,P CB-16 to MH-20,CB-16 - MH-20,renamed,drawing: CB-16 - MH-20
-STW-GR11-P-CB-17-MH-22,Storm Water,Pipe,P CB-17 to MH-22,CB-17 - MH-22,renamed,drawing: CB-17 - MH-22
-STW-GR11-P-MH-18-MH-17,Storm Water,Pipe,P MH-18 to MH-17,MH-18 - MH-17,renamed,drawing: MH-18 - MH-17
+STW-GR11-P-BC-25-MH-19,Storm Water,Pipe,P BC-25 to MH-19,BC-25 - MH-19,ok,
+STW-GR11-P-BC-26-BC-25,Storm Water,Pipe,P BC-26 to BC-25,BC-26 - BC-25,ok,
+STW-GR11-P-BC-27-BC-26,Storm Water,Pipe,P BC-27 to BC-26,BC-27 - BC-26,ok,
+STW-GR11-P-BC-28-BC-27,Storm Water,Pipe,P BC-28 to BC-27,BC-28 - BC-27,ok,
+STW-GR11-P-CB-15-MH-19,Storm Water,Pipe,P CB-15 to MH-19,CB-15 - MH-19,ok,
+STW-GR11-P-CB-16-MH-20,Storm Water,Pipe,P CB-16 to MH-20,CB-16 - MH-20,ok,
+STW-GR11-P-CB-17-MH-22,Storm Water,Pipe,P CB-17 to MH-22,CB-17 - MH-22,ok,
+STW-GR11-P-MH-18-MH-17,Storm Water,Pipe,P MH-18 to MH-17,MH-18 - MH-17,ok,
 STW-GR11-P-MH-19-MH-18,Storm Water,Pipe,P MH-19 to MH-18,,not on drawing,nearest pipe MH-19 - MH-18 1.1 m
 STW-GR11-P-MH-20-MH-19,Storm Water,Pipe,P MH-20 to MH-19,,not on drawing,nearest pipe MH-20 - MH-19 1.1 m
 STW-GR11-P-MH-21-MH-20,Storm Water,Pipe,P MH-21 to MH-20,,not on drawing,nearest pipe MH-21 - MH-20 1.1 m
 STW-GR11-P-MH-22-MH-21,Storm Water,Pipe,P MH-22 to MH-21,,not on drawing,nearest pipe MH-22 - MH-21 1.1 m
-STW-GR11-P-MH-23-MH-22,Storm Water,Pipe,P MH-23 to MH-22,MH-23 - MH-22,renamed,drawing: MH-23 - MH-22
+STW-GR11-P-MH-23-MH-22,Storm Water,Pipe,P MH-23 to MH-22,MH-23 - MH-22,ok,
 STW-GR11-P-MH-24-MH-23,Storm Water,Pipe,P MH-24 to MH-23,,not on drawing,nearest pipe MH-24 - MH-23 1.1 m
 STW-GR12-BC-32,Storm Water,Chamber,BC-32,,ok,
 STW-GR12-CB-28,Storm Water,Chamber,CB-28,,ok,
@@ -714,41 +778,41 @@ STW-GR12-CB-44,Storm Water,Chamber,CB-44,,ok,
 STW-GR12-MH-1.1,Storm Water,Chamber,MH-1.1,,ok,
 STW-GR12-P-BC-32-MH-1.1,Storm Water,Pipe,P BC-32 to MH-1.1,,not on drawing,nearest pipe BC-32 - MH-1.1 1.9 m
 STW-GR12-P-CB-28-MH-1,Storm Water,Pipe,P CB-28 to MH-1,,not on drawing,nearest pipe MH-2 - MH-1 7.2 m
-STW-GR12-P-CB-29-MH-1.1,Storm Water,Pipe,P CB-29 to MH-1.1,CB-29 - MH-1.1,renamed,drawing: CB-29 - MH-1.1
-STW-GR12-P-CB-44-MH-1.1,Storm Water,Pipe,P CB-44 to MH-1.1,CB-44 - MH-1.1,renamed,drawing: CB-44 - MH-1.1
-STW-GR12-P-MH-1.1-MH-1,Storm Water,Pipe,P MH-1.1 to MH-1,MH-1.1 - MH-1,renamed,drawing: MH-1.1 - MH-1
-STW-GR12-P-MH-1.1.1-MH-1.1,Storm Water,Pipe,P MH-1.1.1 to MH-1.1,MH-1.1.1 - MH-1.1,renamed,drawing: MH-1.1.1 - MH-1.1
-STW-GR12-P-MH-1.2-MH-1.1,Storm Water,Pipe,P MH-1.2 to MH-1.1,CB-29 - MH-1.1,renamed,drawing: CB-29 - MH-1.1
+STW-GR12-P-CB-29-MH-1.1,Storm Water,Pipe,P CB-29 to MH-1.1,CB-29 - MH-1.1,ok,
+STW-GR12-P-CB-44-MH-1.1,Storm Water,Pipe,P CB-44 to MH-1.1,CB-44 - MH-1.1,ok,
+STW-GR12-P-MH-1.1-MH-1,Storm Water,Pipe,P MH-1.1 to MH-1,MH-1.1 - MH-1,ok,
+STW-GR12-P-MH-1.1.1-MH-1.1,Storm Water,Pipe,P MH-1.1.1 to MH-1.1,MH-1.1.1 - MH-1.1,ok,
+STW-GR12-P-MH-1.2-MH-1.1,Storm Water,Pipe,P MH-1.2 to MH-1.1,CB-29 - MH-1.1,ok,
 STW-GR13-BC-38,Storm Water,Chamber,BC-38,,ok,
-STW-GR13-CB-39,Storm Water,Chamber,CB-39,,moved,11.5 m away
+STW-GR13-CB-39,Storm Water,Chamber,CB-39,,ok,
 STW-GR13-CB-40,Storm Water,Chamber,CB-40,,ok,
 STW-GR13-MH-1.2,Storm Water,Chamber,MH-1.2,,ok,
 STW-GR13-P-BC-38-MH-1.2,Storm Water,Pipe,P BC-38 to MH-1.2,,not on drawing,nearest pipe BC-38 - MH-1.2 1.6 m
 STW-GR13-P-CB-39-MH-1.2,Storm Water,Pipe,P CB-39 to MH-1.2,,not on drawing,nearest pipe BC-38 - MH-1.2 3.4 m
-STW-GR13-P-CB-40-MH-1.2,Storm Water,Pipe,P CB-40 to MH-1.2,CB-40 - MH-1.2,renamed,drawing: CB-40 - MH-1.2
-STW-GR13-P-MH-1.2-MH-1.1,Storm Water,Pipe,P MH-1.2 to MH-1.1,CB-29 - MH-1.1,renamed,drawing: CB-29 - MH-1.1
-STW-GR13-P-MH-1.2.1-MH-1.2,Storm Water,Pipe,P MH-1.2.1 to MH-1.2,MH-1.2.1 - MH-1.2,renamed,drawing: MH-1.2.1 - MH-1.2
-STW-GR13-P-MH-1.3-MH-1.2,Storm Water,Pipe,P MH-1.3 to MH-1.2,MH-1.3 - MH-1.2,renamed,drawing: MH-1.3 - MH-1.2
+STW-GR13-P-CB-40-MH-1.2,Storm Water,Pipe,P CB-40 to MH-1.2,CB-40 - MH-1.2,ok,
+STW-GR13-P-MH-1.2-MH-1.1,Storm Water,Pipe,P MH-1.2 to MH-1.1,CB-29 - MH-1.1,ok,
+STW-GR13-P-MH-1.2.1-MH-1.2,Storm Water,Pipe,P MH-1.2.1 to MH-1.2,MH-1.2.1 - MH-1.2,ok,
+STW-GR13-P-MH-1.3-MH-1.2,Storm Water,Pipe,P MH-1.3 to MH-1.2,MH-1.3 - MH-1.2,ok,
 STW-GR14-BC-39,Storm Water,Chamber,BC-39,,ok,
 STW-GR14-CB-41,Storm Water,Chamber,CB-41,,ok,
 STW-GR14-CB-42,Storm Water,Chamber,CB-42,,ok,
 STW-GR14-CB-43,Storm Water,Chamber,CB-43,,ok,
-STW-GR14-CB-93,Storm Water,Chamber,CB-93,,moved,8.2 m away
+STW-GR14-CB-93,Storm Water,Chamber,CB-93,,ok,
 STW-GR14-CB-94,Storm Water,Chamber,CB-94,,ok,
-STW-GR14-MH-1.3,Storm Water,Chamber,MH-1.3,,moved,2.7 m away
+STW-GR14-MH-1.3,Storm Water,Chamber,MH-1.3,,ok,
 STW-GR14-MH-1.3.1,Storm Water,Chamber,MH-1.3.1,,ok,
 STW-GR14-MH-1.3.2,Storm Water,Chamber,MH-1.3.2,,ok,
-STW-GR14-P-BC-39-MH-1.3.1,Storm Water,Pipe,P BC-39 to MH-1.3.1,BC-39 - MH-1.3.1,renamed,drawing: BC-39 - MH-1.3.1
+STW-GR14-P-BC-39-MH-1.3.1,Storm Water,Pipe,P BC-39 to MH-1.3.1,BC-39 - MH-1.3.1,ok,
 STW-GR14-P-BC-97.5-MH-1.3.1,Storm Water,Pipe,P BC-97.5 to MH-1.3.1,,not on drawing,nearest pipe BC-97.5 - MH-1.3.1 3.3 m
-STW-GR14-P-CB-41-MH-1.3,Storm Water,Pipe,P CB-41 to MH-1.3,CB-41 - MH-1.3,renamed,drawing: CB-41 - MH-1.3
+STW-GR14-P-CB-41-MH-1.3,Storm Water,Pipe,P CB-41 to MH-1.3,CB-41 - MH-1.3,ok,
 STW-GR14-P-CB-42-MH-1.3.2,Storm Water,Pipe,P CB-42 to MH-1.3.2,,not on drawing,nearest pipe CB-94 - MH-1.3.2 1.8 m
 STW-GR14-P-CB-43-MH-1.3.1,Storm Water,Pipe,P CB-43 to MH-1.3.1,,not on drawing,nearest pipe BC-97.5 - MH-1.3.1 3.3 m
 STW-GR14-P-CB-93-MH-1.3,Storm Water,Pipe,P CB-93 to MH-1.3,,not on drawing,nearest pipe CB-93 - MH-1.3 1.8 m
-STW-GR14-P-CB-94-MH-1.3.2,Storm Water,Pipe,P CB-94 to MH-1.3.2,CB-94 - MH-1.3.2,renamed,drawing: CB-94 - MH-1.3.2
-STW-GR14-P-MH-1.3-MH-1.2,Storm Water,Pipe,P MH-1.3 to MH-1.2,MH-1.3 - MH-1.2,renamed,drawing: MH-1.3 - MH-1.2
+STW-GR14-P-CB-94-MH-1.3.2,Storm Water,Pipe,P CB-94 to MH-1.3.2,CB-94 - MH-1.3.2,ok,
+STW-GR14-P-MH-1.3-MH-1.2,Storm Water,Pipe,P MH-1.3 to MH-1.2,MH-1.3 - MH-1.2,ok,
 STW-GR14-P-MH-1.3.1-MH-1.3,Storm Water,Pipe,P MH-1.3.1 to MH-1.3,,not on drawing,nearest pipe MH-1.3.1 - MH-1.3 1.3 m
-STW-GR14-P-MH-1.3.1.A-MH-1.3.1,Storm Water,Pipe,P MH-1.3.1.A to MH-1.3.1,MH-1.3.1.A - MH-1.3.1,renamed,drawing: MH-1.3.1.A - MH-1.3.1
-STW-GR14-P-MH-1.3.2-MH-1.3.1,Storm Water,Pipe,P MH-1.3.2 to MH-1.3.1,MH-1.3.2 - MH-1.3.1,renamed,drawing: MH-1.3.2 - MH-1.3.1
+STW-GR14-P-MH-1.3.1.A-MH-1.3.1,Storm Water,Pipe,P MH-1.3.1.A to MH-1.3.1,MH-1.3.1.A - MH-1.3.1,ok,
+STW-GR14-P-MH-1.3.2-MH-1.3.1,Storm Water,Pipe,P MH-1.3.2 to MH-1.3.1,MH-1.3.2 - MH-1.3.1,ok,
 STW-GR15-BC-10,Storm Water,Chamber,BC-10,,ok,
 STW-GR15-BC-91.1,Storm Water,Chamber,BC-91.1,,ok,
 STW-GR15-BC-92.1,Storm Water,Chamber,BC-92.1,,ok,
@@ -758,24 +822,24 @@ STW-GR15-CHANNEL,Storm Water,Chamber,Channel,,not on drawing,nearest chamber CB-
 STW-GR15-MH-17.7,Storm Water,Chamber,MH-17.7,,ok,
 STW-GR15-MH-17.8,Storm Water,Chamber,MH-17.8,,ok,
 STW-GR15-MH-17.9,Storm Water,Chamber,MH-17.9,,ok,
-STW-GR15-P-BC-10-MH-17.10,Storm Water,Pipe,P BC-10 to MH-17.10,BC-10 - MH-17.10,renamed,drawing: BC-10 - MH-17.10
-STW-GR15-P-BC-90.1-BC-91.1,Storm Water,Pipe,P BC-90.1 to BC-91.1,BC-90.1 - BC-91.1,renamed,drawing: BC-90.1 - BC-91.1
-STW-GR15-P-BC-91.1-BC-92.1,Storm Water,Pipe,P BC-91.1 to BC-92.1,BC-91.1 - BC-92.1,renamed,drawing: BC-91.1 - BC-92.1
-STW-GR15-P-BC-92.1-MH-17.7,Storm Water,Pipe,P BC-92.1 to MH-17.7,BC-92.1 - MH-17.7,renamed,drawing: BC-92.1 - MH-17.7
+STW-GR15-P-BC-10-MH-17.10,Storm Water,Pipe,P BC-10 to MH-17.10,BC-10 - MH-17.10,ok,
+STW-GR15-P-BC-90.1-BC-91.1,Storm Water,Pipe,P BC-90.1 to BC-91.1,BC-90.1 - BC-91.1,ok,
+STW-GR15-P-BC-91.1-BC-92.1,Storm Water,Pipe,P BC-91.1 to BC-92.1,BC-91.1 - BC-92.1,ok,
+STW-GR15-P-BC-92.1-MH-17.7,Storm Water,Pipe,P BC-92.1 to MH-17.7,BC-92.1 - MH-17.7,ok,
 STW-GR15-P-CB-11-MH-17.8,Storm Water,Pipe,P CB-11 to MH-17.8,,not on drawing,nearest pipe CB-12 - MH-17.8 2.3 m
-STW-GR15-P-CB-12-MH-17.8,Storm Water,Pipe,P CB-12 to MH-17.8,CB-12 - MH-17.8,renamed,drawing: CB-12 - MH-17.8
-STW-GR15-P-MH-17.11-MH-17.10,Storm Water,Pipe,P MH-17.11 to MH-17.10,MH-17.11 - MH-17.10,renamed,drawing: MH-17.11 - MH-17.10
-STW-GR15-P-MH-17.6-MH-17.7,Storm Water,Pipe,P MH-17.6 to MH-17.7,MH-17.7 - MH-17.6,renamed,drawing: MH-17.7 - MH-17.6
-STW-GR15-P-MH-17.7-MH-17.8,Storm Water,Pipe,P MH-17.7 to MH-17.8,MH-17.8 - MH-17.7,renamed,drawing: MH-17.8 - MH-17.7
-STW-GR15-P-MH-17.8-MH-17.9,Storm Water,Pipe,P MH-17.8 to MH-17.9,MH-17.9 - MH-17.8,renamed,drawing: MH-17.9 - MH-17.8
-STW-GR15-P-MH-17.9-MH-17.10,Storm Water,Pipe,P MH-17.9 to MH-17.10,MH-17.10 - MH-17.9,renamed,drawing: MH-17.10 - MH-17.9
-STW-GR16-CB-2,Storm Water,Chamber,CB-2,,moved,5.9 m away
+STW-GR15-P-CB-12-MH-17.8,Storm Water,Pipe,P CB-12 to MH-17.8,CB-12 - MH-17.8,ok,
+STW-GR15-P-MH-17.11-MH-17.10,Storm Water,Pipe,P MH-17.11 to MH-17.10,MH-17.11 - MH-17.10,ok,
+STW-GR15-P-MH-17.6-MH-17.7,Storm Water,Pipe,P MH-17.6 to MH-17.7,MH-17.7 - MH-17.6,ok,
+STW-GR15-P-MH-17.7-MH-17.8,Storm Water,Pipe,P MH-17.7 to MH-17.8,MH-17.8 - MH-17.7,ok,
+STW-GR15-P-MH-17.8-MH-17.9,Storm Water,Pipe,P MH-17.8 to MH-17.9,MH-17.9 - MH-17.8,ok,
+STW-GR15-P-MH-17.9-MH-17.10,Storm Water,Pipe,P MH-17.9 to MH-17.10,MH-17.10 - MH-17.9,ok,
+STW-GR16-CB-2,Storm Water,Chamber,CB-2,,ok,
 STW-GR16-CHANNEL,Storm Water,Chamber,Channel,,not on drawing,nearest chamber MH-17.10 2.0 m
 STW-GR16-MH-17.10,Storm Water,Chamber,MH-17.10,,ok,
-STW-GR16-P-BC-10-MH-17.10,Storm Water,Pipe,P BC-10 to MH-17.10,BC-10 - MH-17.10,renamed,drawing: BC-10 - MH-17.10
+STW-GR16-P-BC-10-MH-17.10,Storm Water,Pipe,P BC-10 to MH-17.10,BC-10 - MH-17.10,ok,
 STW-GR16-P-CB-2-MH-17.10,Storm Water,Pipe,P CB-2 to MH-17.10,,not on drawing,nearest pipe BC-10 - MH-17.10 9.4 m
-STW-GR16-P-MH-17.11-MH-17.10,Storm Water,Pipe,P MH-17.11 to MH-17.10,MH-17.11 - MH-17.10,renamed,drawing: MH-17.11 - MH-17.10
-STW-GR16-P-MH-17.9-MH-17.10,Storm Water,Pipe,P MH-17.9 to MH-17.10,MH-17.10 - MH-17.9,renamed,drawing: MH-17.10 - MH-17.9
+STW-GR16-P-MH-17.11-MH-17.10,Storm Water,Pipe,P MH-17.11 to MH-17.10,MH-17.11 - MH-17.10,ok,
+STW-GR16-P-MH-17.9-MH-17.10,Storm Water,Pipe,P MH-17.9 to MH-17.10,MH-17.10 - MH-17.9,ok,
 SWN-GR01-MH-19,Sea Water,Chamber,MH-19,,ok,
 SWN-GR01-MH-20,Sea Water,Chamber,MH-20,,ok,
 SWN-GR01-MH-21,Sea Water,Chamber,MH-21,,ok,
@@ -785,7 +849,7 @@ SWN-GR01-P-MH-19-MH-20,Sea Water,Pipe,P MH-19 to MH-20,,not on drawing,nearest p
 SWN-GR01-P-MH-20-MH-21,Sea Water,Pipe,P MH-20 to MH-21,,not on drawing,nearest pipe MH-20 - MH-21 1.4 m
 SWN-GR01-P-MH-21-MH-22,Sea Water,Pipe,P MH-21 to MH-22,,not on drawing,nearest pipe MH-21 - MH-22 1.4 m
 SWN-GR01-P-MH-22-MH-23,Sea Water,Pipe,P MH-22 to MH-23,,not on drawing,nearest pipe MH-22 - MH-23 1.4 m
-SWN-GR02-MH-12.1,Sea Water,Chamber,MH-12.1,,moved,4.2 m away
+SWN-GR02-MH-12.1,Sea Water,Chamber,MH-12.1,,ok,
 SWN-GR02-MH-13,Sea Water,Chamber,MH-13,,ok,
 SWN-GR02-MH-14,Sea Water,Chamber,MH-14,,ok,
 SWN-GR02-MH-15,Sea Water,Chamber,MH-15,,ok,
@@ -793,17 +857,17 @@ SWN-GR02-MH-16,Sea Water,Chamber,MH-16,,ok,
 SWN-GR02-MH-17,Sea Water,Chamber,MH-17,,ok,
 SWN-GR02-MH-18,Sea Water,Chamber,MH-18,,ok,
 SWN-GR02-P-MH-12.1-MH-13,Sea Water,Pipe,P MH-12.1 to MH-13,,not on drawing,nearest pipe MH-12.1 - MH-13 8.8 m
-SWN-GR02-P-MH-13-MH-14,Sea Water,Pipe,P MH-13 to MH-14,MH-13 - MH-14,renamed,drawing: MH-13 - MH-14
-SWN-GR02-P-MH-14-MH-15,Sea Water,Pipe,P MH-14 to MH-15,MH-14 - MH-15,renamed,drawing: MH-14 - MH-15
-SWN-GR02-P-MH-15-MH-16,Sea Water,Pipe,P MH-15 to MH-16,MH-15 - MH-16,renamed,drawing: MH-15 - MH-16
-SWN-GR02-P-MH-16-MH-17,Sea Water,Pipe,P MH-16 to MH-17,MH-16 - MH-17,renamed,drawing: MH-16 - MH-17
+SWN-GR02-P-MH-13-MH-14,Sea Water,Pipe,P MH-13 to MH-14,MH-13 - MH-14,ok,
+SWN-GR02-P-MH-14-MH-15,Sea Water,Pipe,P MH-14 to MH-15,MH-14 - MH-15,ok,
+SWN-GR02-P-MH-15-MH-16,Sea Water,Pipe,P MH-15 to MH-16,MH-15 - MH-16,ok,
+SWN-GR02-P-MH-16-MH-17,Sea Water,Pipe,P MH-16 to MH-17,MH-16 - MH-17,ok,
 SWN-GR02-P-MH-17-MH-18,Sea Water,Pipe,P MH-17 to MH-18,,not on drawing,nearest pipe MH-17 - MH-18 1.1 m
 SWN-GR03-P-MH-19-MH-19.1,Sea Water,Pipe,P MH-19 to MH-19.1,,not on drawing,nearest pipe MH-18 - MH-19 19.1 m
 SWN-GR04-P-MH-18-MH-18.2,Sea Water,Pipe,P MH-18 to MH-18.2,,not on drawing,nearest pipe MH-18 - MH-19 18.9 m
 SWN-GR04-P01,Sea Water,Pipe,P01 GRP D1200 38.0m,,not on drawing,nearest pipe MH-18 - MH-19 18.9 m
 SWN-GR05-MH-24,Sea Water,Chamber,MH-24,,ok,
 SWN-GR05-MH-25,Sea Water,Chamber,MH-25,,ok,
-SWN-GR05-P-MH-24-MH-25,Sea Water,Pipe,P MH-24 to MH-25,MH-24 - MH-25,renamed,drawing: MH-24 - MH-25
+SWN-GR05-P-MH-24-MH-25,Sea Water,Pipe,P MH-24 to MH-25,MH-24 - MH-25,ok,
 SWN-GR05-P01,Sea Water,Pipe,P01 GRP D1200 54.9m,,not on drawing,nearest pipe MH-24 - MH-25 1.4 m
 SWN-GR06-MH-25.1,Sea Water,Chamber,MH-25.1,,ok,
 SWN-GR06-MH-25.2,Sea Water,Chamber,MH-25.2,,ok,
@@ -815,15 +879,15 @@ SWN-GR06-P-MH-25.1-MH-25.2,Sea Water,Pipe,P MH-25.1 to MH-25.2,,not on drawing,n
 SWN-GR06-P-MH-25.2-MH-25.3,Sea Water,Pipe,P MH-25.2 to MH-25.3,,not on drawing,nearest pipe MH-25.3 - MH-25.2 1.4 m
 SWN-GR06-P-MH-25.3-MH-25.4,Sea Water,Pipe,P MH-25.3 to MH-25.4,,not on drawing,nearest pipe MH-25.4 - MH-25.3 1.4 m
 SWN-GR06-P-MH-25.4-MH-25.5,Sea Water,Pipe,P MH-25.4 to MH-25.5,,not on drawing,nearest pipe MH-25.5 - MH-25.4 1.4 m
-SWN-GR06-P-MH-25.5-MH-25.5.1,Sea Water,Pipe,P MH-25.5 to MH-25.5.1,MH-25.5.1 - MH-25.5,renamed,drawing: MH-25.5.1 - MH-25.5
+SWN-GR06-P-MH-25.5-MH-25.5.1,Sea Water,Pipe,P MH-25.5 to MH-25.5.1,MH-25.5.1 - MH-25.5,ok,
 SWN-GR06-P01,Sea Water,Pipe,P01 GRP D1400 41.9m,,not on drawing,nearest pipe MH-25.4 - MH-25.3 2.9 m
 SWN-GR07-MH-25.6,Sea Water,Chamber,MH-25.6,,ok,
 SWN-GR07-MH-25.7,Sea Water,Chamber,MH-25.7,,ok,
 SWN-GR07-MH-25.8,Sea Water,Chamber,MH-25.8,,ok,
 SWN-GR07-MH-25.9,Sea Water,Chamber,MH-25.9,,ok,
 SWN-GR07-P-MH-25.6-MH-25.7,Sea Water,Pipe,P MH-25.6 to MH-25.7,,not on drawing,nearest pipe MH-25.7 - MH-25.6 1.1 m
-SWN-GR07-P-MH-25.7-MH-25.8,Sea Water,Pipe,P MH-25.7 to MH-25.8,MH-25.8 - MH-25.7,renamed,drawing: MH-25.8 - MH-25.7
-SWN-GR07-P-MH-25.8-MH-25.9,Sea Water,Pipe,P MH-25.8 to MH-25.9,MH-25.9 - MH-25.8,renamed,drawing: MH-25.9 - MH-25.8
+SWN-GR07-P-MH-25.7-MH-25.8,Sea Water,Pipe,P MH-25.7 to MH-25.8,MH-25.8 - MH-25.7,ok,
+SWN-GR07-P-MH-25.8-MH-25.9,Sea Water,Pipe,P MH-25.8 to MH-25.9,MH-25.9 - MH-25.8,ok,
 SWN-GR07-P-MH-25.9-MH-25.9.1,Sea Water,Pipe,P MH-25.9 to MH-25.9.1,,not on drawing,nearest pipe MH-25.10 - MH-25.9 17.4 m
 SWN-GR07-P01,Sea Water,Pipe,P01 GRP D1200 68.3m,,not on drawing,nearest pipe MH-25.8 - MH-25.7 18.2 m
 SWN-GR08-MH-25.6.1(1),Sea Water,Chamber,MH-25.6.1(1),,differs,drawing: MH-25.1.1
@@ -831,17 +895,17 @@ SWN-GR08-MH-25.6.2(1),Sea Water,Chamber,MH-25.6.2(1),,differs,drawing: MH-25.1.2
 SWN-GR08-MH-25.6.3(1),Sea Water,Chamber,MH-25.6.3(1),,differs,drawing: MH-25.1.3
 SWN-GR08-MH-25.6.4(1),Sea Water,Chamber,MH-25.6.4(1),,differs,drawing: MH-25.1.4
 SWN-GR08-MH-25.6.5(1),Sea Water,Chamber,MH-25.6.5(1),,differs,drawing: MH-25.1.5
-SWN-GR08-P-MH-25.6.1(1)-MH-25.6.2(1),Sea Water,Pipe,P MH-25.6.1(1) to MH-25.6.2(1),MH-25.1.2 - MH-25.1.1,renamed,drawing: MH-25.1.2 - MH-25.1.1
+SWN-GR08-P-MH-25.6.1(1)-MH-25.6.2(1),Sea Water,Pipe,P MH-25.6.1(1) to MH-25.6.2(1),MH-25.1.2 - MH-25.1.1,ok,
 SWN-GR08-P-MH-25.6.2(1)-BALLCOLLECTORA/BDRAIN(1),Sea Water,Pipe,P MH-25.6.2(1) to BALL COLLECTOR A/B DRAIN (1),,not on drawing,nearest pipe MH-25.1.2 - MH-25.1.1 6.3 m
-SWN-GR08-P-MH-25.6.2(1)-MH-25.6.3(1),Sea Water,Pipe,P MH-25.6.2(1) to MH-25.6.3(1),MH-25.1.3 - MH-25.1.2,renamed,drawing: MH-25.1.3 - MH-25.1.2
-SWN-GR08-P-MH-25.6.3(1)-MH-25.6.4(1),Sea Water,Pipe,P MH-25.6.3(1) to MH-25.6.4(1),MH-25.1.4 - MH-25.1.3,renamed,drawing: MH-25.1.4 - MH-25.1.3
-SWN-GR08-P-MH-25.6.4(1)-MH-25.6.5(1),Sea Water,Pipe,P MH-25.6.4(1) to MH-25.6.5(1),MH-25.1.5 - MH-25.1.4,renamed,drawing: MH-25.1.5 - MH-25.1.4
+SWN-GR08-P-MH-25.6.2(1)-MH-25.6.3(1),Sea Water,Pipe,P MH-25.6.2(1) to MH-25.6.3(1),MH-25.1.3 - MH-25.1.2,ok,
+SWN-GR08-P-MH-25.6.3(1)-MH-25.6.4(1),Sea Water,Pipe,P MH-25.6.3(1) to MH-25.6.4(1),MH-25.1.4 - MH-25.1.3,ok,
+SWN-GR08-P-MH-25.6.4(1)-MH-25.6.5(1),Sea Water,Pipe,P MH-25.6.4(1) to MH-25.6.5(1),MH-25.1.5 - MH-25.1.4,ok,
 SWN-GR08-P-MH-25.6.5(1)-CIRCULATINGWATERDEBRISFILTERA/BFLUSHING(1),Sea Water,Pipe,P MH-25.6.5(1) to CIRCULATING WATER DEBRIS FILTER A/B FLUSHING (1),,not on drawing,nearest pipe MH-25.1.5 - MH-25.1.4 29.2 m
 SWN-GR08-P-SEA-DP-11.1-CIRCULATINGWATERDEBRISFILTERA/BFLUSHING(1),Sea Water,Pipe,P SEA-DP-11.1 to CIRCULATING WATER DEBRIS FILTER A/B FLUSHING (1),,not on drawing,nearest pipe MH-25.1.5 - MH-25.1.4 31.6 m
-SWN-GR08-P-SEA-DP-7.1-MH-25.6.4(1),Sea Water,Pipe,P SEA-DP-7.1 to MH-25.6.4(1),SEA-DP-7.1 - MH-25.1.4,renamed,drawing: SEA-DP-7.1 - MH-25.1.4
-SWN-GR08-P-SEA-DP-7.1-SEA-DP-10.1,Sea Water,Pipe,P SEA-DP-7.1 to SEA-DP-10.1,SEA-DP-10.1 - SEA-DP-7.1,renamed,drawing: SEA-DP-10.1 - SEA-DP-7.1
-SWN-GR08-P-SEA-DP-8.1-MH-25.6.4(1),Sea Water,Pipe,P SEA-DP-8.1 to MH-25.6.4(1),SEA-DP-8.1 - MH-25.1.4,renamed,drawing: SEA-DP-8.1 - MH-25.1.4
-SWN-GR08-P-SEA-DP-8.1-SEA-DP-9.1,Sea Water,Pipe,P SEA-DP-8.1 to SEA-DP-9.1,SEA-DP-9.1 - SEA-DP-8.1,renamed,drawing: SEA-DP-9.1 - SEA-DP-8.1
+SWN-GR08-P-SEA-DP-7.1-MH-25.6.4(1),Sea Water,Pipe,P SEA-DP-7.1 to MH-25.6.4(1),SEA-DP-7.1 - MH-25.1.4,ok,
+SWN-GR08-P-SEA-DP-7.1-SEA-DP-10.1,Sea Water,Pipe,P SEA-DP-7.1 to SEA-DP-10.1,SEA-DP-10.1 - SEA-DP-7.1,ok,
+SWN-GR08-P-SEA-DP-8.1-MH-25.6.4(1),Sea Water,Pipe,P SEA-DP-8.1 to MH-25.6.4(1),SEA-DP-8.1 - MH-25.1.4,ok,
+SWN-GR08-P-SEA-DP-8.1-SEA-DP-9.1,Sea Water,Pipe,P SEA-DP-8.1 to SEA-DP-9.1,SEA-DP-9.1 - SEA-DP-8.1,ok,
 SWN-GR08-P01,Sea Water,Pipe,P01 GRP D800 34.1m,,not on drawing,nearest pipe SEA-DP-7.1 - MH-25.1.4 1.3 m
 SWN-GR08-SEA-DP-10.1,Sea Water,Chamber,SEA-DP-10.1,,ok,
 SWN-GR08-SEA-DP-11.1,Sea Water,Chamber,SEA-DP-11.1,,ok,
@@ -851,8 +915,8 @@ SWN-GR08-SEA-DP-9.1,Sea Water,Chamber,SEA-DP-9.1,,ok,
 SWN-GR10-MH-26,Sea Water,Chamber,MH-26,,ok,
 SWN-GR10-MH-27,Sea Water,Chamber,MH-27,,ok,
 SWN-GR10-MH-28,Sea Water,Chamber,MH-28,,ok,
-SWN-GR10-P-MH-26-MH-27,Sea Water,Pipe,P MH-26 to MH-27,MH-26 - MH-27,renamed,drawing: MH-26 - MH-27
-SWN-GR10-P-MH-27-MH-28,Sea Water,Pipe,P MH-27 to MH-28,MH-27 - MH-28,renamed,drawing: MH-27 - MH-28
+SWN-GR10-P-MH-26-MH-27,Sea Water,Pipe,P MH-26 to MH-27,MH-26 - MH-27,ok,
+SWN-GR10-P-MH-27-MH-28,Sea Water,Pipe,P MH-27 to MH-28,MH-27 - MH-28,ok,
 SWN-GR10-P01,Sea Water,Pipe,P01 GRP D1400 51.7m,,not on drawing,nearest pipe MH-27.1 - MH-27 14.1 m
 SWN-GR11-MH-27,Sea Water,Chamber,MH-27,,ok,
 SWN-GR11-MH-29,Sea Water,Chamber,MH-29,,ok,
@@ -864,3 +928,53 @@ SWN-GR11-P-STRUCTURE-(4951)-STRUCTURE-(4952),Sea Water,Pipe,P STRUCTURE - (4951)
 SWN-GR11-P01,Sea Water,Pipe,P01 GRP D1400 49.9m,,not on drawing,nearest pipe MH-29 - MH-30 14.0 m
 SWN-GR11-P02,Sea Water,Pipe,P02 UPVC D150 13.0m,,not on drawing,nearest pipe MH-29 - MH-30 14.0 m
 SWN-GR11-SWN-GR-11-dp-60-60-ASW closed,Sea Water,Chamber,SWN-GR-11-dp-60-60-ASW closed,,not on drawing,nearest chamber MH-29 21.9 m
+HRSG-13-CHEM-G11-CH-DP-176.3,Chemical Network - HRSG-13,Chamber,CH-DP-176.3,,ok,
+HRSG-13-CHEM-G11-P-95.3,Chemical Network - HRSG-13,Pipe,P-95.3 (CH-DP-176.3 -> CH-DP-177.3),,ok,
+HRSG-13-CHEM-G11-CH-DP-177.3,Chemical Network - HRSG-13,Chamber,CH-DP-177.3,,ok,
+HRSG-13-CHEM-G12-P-2.3,Chemical Network - HRSG-13,Pipe,P-2.3 (CH-DP-179.3 -> CH-DP-180.3),,moved,3.1 m away
+HRSG-13-CHEM-G12-P-96.3,Chemical Network - HRSG-13,Pipe,P-96.3 (CH-DP-177.3 -> MH-1.3),,ok,
+HRSG-13-CHEM-G12-MH-1.3,Chemical Network - HRSG-13,Chamber,MH-1.3,,ok,
+HRSG-13-CHEM-G12-CH-DP-179.3,Chemical Network - HRSG-13,Chamber,CH-DP-179.3,,ok,
+HRSG-13-CHEM-G13-MH-6.1,Chemical Network - HRSG-13,Chamber,MH-6.1,,moved,4.6 m away
+HRSG-13-CHEM-G13-P-116.3,Chemical Network - HRSG-13,Pipe,P-116.3 (MH-6.1 -> MH-5.3),,ok,
+HRSG-13-CHEM-G13-CH-DP-180.3,Chemical Network - HRSG-13,Chamber,CH-DP-180.3,,ok,
+HRSG-13-CHEM-G13-P-99.3,Chemical Network - HRSG-13,Pipe,P-99.3 (CH-DP-180.3 -> CH-DP-5.3),,ok,
+HRSG-13-CHEM-G13-P-100.3,Chemical Network - HRSG-13,Pipe,P-100.3 (CH-DP-180.3 -> CH-DP-5.3),,ok,
+HRSG-13-CHEM-G13-P-3.3,Chemical Network - HRSG-13,Pipe,P-3.3 (CH-DP-179.3 -> CH-DP-180.3),,differs,drawing: P-2.3
+HRSG-13-CHEM-G13-P-97.3,Chemical Network - HRSG-13,Pipe,P-97.3 (MH-1.3 -> MH-5.3),,ok,
+HRSG-13-CHEM-G13-MH-5.3,Chemical Network - HRSG-13,Chamber,MH-5.3,,ok,
+HRSG-13-CHEM-G13-CH-DP-5.3,Chemical Network - HRSG-13,Chamber,CH-DP-5.3,,ok,
+HRSG-13-CHEM-G14-P-144.3,Chemical Network - HRSG-13,Pipe,P-144.3 (CH-DP-189.3 -> CH-DP-190.3),,ok,
+HRSG-13-CHEM-G14-P-145.3,Chemical Network - HRSG-13,Pipe,P-145.3 (CH-DP-190.3 -> CH-DP-5.3),,ok,
+HRSG-13-CHEM-G14-CH-DP-190.3,Chemical Network - HRSG-13,Chamber,CH-DP-190.3,,ok,
+HRSG-13-CHEM-G14-CH-DP-189.3,Chemical Network - HRSG-13,Chamber,CH-DP-189.3,,ok,
+HRSG-13-CHEM-G15-P-143.3,Chemical Network - HRSG-13,Pipe,P-143.3 (CH-DP-188.3 -> CH-DP-189.3),,ok,
+HRSG-13-CHEM-G15-CH-DP-188.3,Chemical Network - HRSG-13,Chamber,CH-DP-188.3,,ok,
+HRSG-13-CHEM-G15-P-9.3,Chemical Network - HRSG-13,Pipe,P-9.3 (CH-DP-55.3 -> CH-DP-188.3),,ok,
+HRSG-13-CHEM-G15-CH-DP-55.3,Chemical Network - HRSG-13,Chamber,CH-DP-55.3,,ok,
+HRSG-13-CHEM-G15-P-5.3,Chemical Network - HRSG-13,Pipe,P-5.3 (CH-DP-51.3 -> CH-DP-55.3),,ok,
+HRSG-13-CHEM-G15-P-4.3,Chemical Network - HRSG-13,Pipe,P-4.3 (CH-DP-50.3 -> CH-DP-51.3),,ok,
+HRSG-13-CHEM-G15-CH-DP-51.3,Chemical Network - HRSG-13,Chamber,CH-DP-51.3,,ok,
+HRSG-13-CHEM-G15-CH-DP-50.3,Chemical Network - HRSG-13,Chamber,CH-DP-50.3,,ok,
+Steam-CHEM-PB-CH-DP-83.1,Chemical Network - Steam,Chamber,CH-DP-83.1,,not on drawing,nearest chamber CH-DP-51.5 90.1 m
+Steam-CHEM-PB-CH-DP-84.1,Chemical Network - Steam,Chamber,CH-DP-84.1,,not on drawing,nearest chamber CH-DP-51.5 91.1 m
+Steam-CHEM-PB-P-56.1,Chemical Network - Steam,Pipe,P-56.1 (CH-DP-83.1 -> CH-DP-84.1),,not on drawing,nearest pipe P-153.1 70.7 m
+Steam-CHEM-PB-P-57.1,Chemical Network - Steam,Pipe,P-57.1 (CH-DP-84.1 -> open end),,not on drawing,nearest pipe P-153.1 67.3 m
+Steam-CHEM-PB-P-160.1,Chemical Network - Steam,Pipe,P-160.1 (CH-DP-204.1 -> open end),,not on drawing,nearest pipe P-4.5 46.4 m
+Steam-CHEM-PB-P-159.1,Chemical Network - Steam,Pipe,P-159.1 (CH-DP-203.1 -> CH-DP-204.1),,not on drawing,nearest pipe P-155.1 39.2 m
+Steam-CHEM-PB-P-161.1,Chemical Network - Steam,Pipe,P-161.1 (CH-DP-205.1 -> CH-DP-203.1),,not on drawing,nearest pipe P-155.1 35.5 m
+Steam-CHEM-PB-P-158.1,Chemical Network - Steam,Pipe,P-158.1 (CH-DP-202.1 -> CH-DP-203.1),,not on drawing,nearest pipe P-155.1 32.3 m
+Steam-CHEM-PB-CH-DP-204.1,Chemical Network - Steam,Chamber,CH-DP-204.1,,not on drawing,nearest chamber CH-DP-50.5 46.0 m
+Steam-CHEM-PB-CH-DP-205.1,Chemical Network - Steam,Chamber,CH-DP-205.1,,not on drawing,nearest chamber CH-DP-50.5 35.2 m
+Steam-CHEM-PB-CH-DP-203.1,Chemical Network - Steam,Chamber,CH-DP-203.1,,not on drawing,nearest chamber CH-DP-50.5 49.0 m
+Steam-CHEM-PB-CH-DP-202.1,Chemical Network - Steam,Chamber,CH-DP-202.1,,not on drawing,nearest chamber CH-DP-50.5 52.7 m
+Steam-CHEM-PB-P-157.1,Chemical Network - Steam,Pipe,P-157.1 (CH-DP-201.1 -> CH-DP-202.1),,not on drawing,nearest pipe P-155.1 23.7 m
+Steam-CHEM-CD-P-153.1,Chemical Network - Steam,Pipe,P-153.1 (CH-DP-197.1 -> CH-DP-198.1),,ok,
+Steam-CHEM-CD-P-154.1,Chemical Network - Steam,Pipe,P-154.1 (CH-DP-198.1 -> CH-DP-199.1),,ok,
+Steam-CHEM-CD-P-155.1,Chemical Network - Steam,Pipe,P-155.1 (CH-DP-199.1 -> CH-DP-200.1),,"far from drawing, left",1000000000.0 m away
+Steam-CHEM-CD-CH-DP-200.1,Chemical Network - Steam,Chamber,CH-DP-200.1,,not on drawing,nearest chamber MH-2.5 39.5 m
+Steam-CHEM-CD-P-156.1,Chemical Network - Steam,Pipe,P-156.1 (CH-DP-200.1 -> CH-DP-201.1),,not on drawing,nearest pipe P-155.1 17.2 m
+Steam-CHEM-CD-CH-DP-201.1,Chemical Network - Steam,Chamber,CH-DP-201.1,,not on drawing,nearest chamber MH-2.5 53.0 m
+Steam-CHEM-CD-CH-DP-199.1,Chemical Network - Steam,Chamber,CH-DP-199.1,,not on drawing,nearest chamber MH-2.5 32.8 m
+Steam-CHEM-CD-CH-DP-198.1,Chemical Network - Steam,Chamber,CH-DP-198.1,,not on drawing,nearest chamber MH-2.5 61.2 m
+Steam-CHEM-CD-CH-DP-197.1,Chemical Network - Steam,Chamber,CH-DP-197.1,,not on drawing,nearest chamber MH-2.5 60.6 m

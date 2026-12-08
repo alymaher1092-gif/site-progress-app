@@ -195,6 +195,27 @@ for e in [e for e in todo if e['net'] == 'Sewage' and e['t'].startswith('Pipe') 
     if len(opts) >= 1 and all(abs(length(o) - length(opts[0])) < 0.1 for o in opts):
         place(e, l=opts[0], how=f'matched pipe outline {length(opts[0]) / 2:.1f} m')
 
+# Chemical networks of the HRSG and Steam areas (tracked per element since infra tracking sheet 11):
+# each chamber / manhole at its label (on the drawn structure next to it), each pipe P-n on the drawn pipe nearest its label.
+chem_ch = [c for c in chains(polys('chem')) if length(c) > 0.3]
+chem_ins = [g[3] for g in G if g[0].startswith(BLK['chem'][0]) and g[2].startswith('INSERT:')]
+segd = lambda q, c: min(math.dist(q, [(c[a][0] + c[a + 1][0]) / 2, (c[a][1] + c[a + 1][1]) / 2]) if False else
+                        min(math.dist(q, c[a]), math.dist(q, c[a + 1]), math.dist(q, [(c[a][0] + c[a + 1][0]) / 2, (c[a][1] + c[a + 1][1]) / 2])) for a in range(len(c) - 1))
+for e in [e for e in todo if e['net'].startswith('Chemical Network - ') and not e.get('z') and not (e.get('p') or e.get('l'))]:
+    n = e['n'].split(' (')[0].strip()
+    t = [t for t in T if t[0].startswith(BLK['chem'][0]) and t[2].strip().split('\n')[0].strip() == n]
+    if not t:
+        continue
+    q = t[0][3:5]
+    if n.startswith('P-'):
+        if chem_ch:
+            best = min(chem_ch, key=lambda c: segd(q, c))
+            if segd(q, best) < 6:
+                place(e, l=best, how='label ' + n + ' on the drawn pipe')
+    else:
+        ins = min(chem_ins, key=lambda p: math.dist(p, q), default=None)
+        place(e, ins if ins and math.dist(ins, q) < 4 else q, how='label ' + n)
+
 # Oily Wastewater groups: no labels, matched by pipe length and structure type
 STRUCT = {'Manhole MH1.5': ['MH1.5'], 'Manhole MH1.2': ['MH1.2'],
           'Inspection / drain chamber CHAMBER': ['CHAMBER', 'CHAMBER 1.8-1'],
@@ -306,7 +327,7 @@ for (k, unit, z), geo in zone_geo.items():
 for e in E:
     m = re.match(r'(Chemical|Oily|Storm) .*HRSG-(1[123])$', e['net'])
     z = re.search(r'Zone (G1[1-5])', e['g'])
-    if not (m and z):
+    if not (m and z) or e['n'].split()[-1] not in ('EW', 'LINES', 'MH-CH'):  # zone-level items only
         continue
     geo = zone_geo.get((ZNET[m.group(1)], m.group(2), z.group(1)))
     part = e['n'].split()[-1]

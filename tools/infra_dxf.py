@@ -286,7 +286,7 @@ def zone_of(x, y, dx):
     return 'G15' if x < 5106.5 else ('G11' if y >= 9941 else 'G12')  # under the HRSG: nearest side
 
 
-zone_geo = collections.defaultdict(lambda: {'ls': [], 'ps': [], 'labels': []})
+zone_geo = collections.defaultdict(lambda: {'ls': [], 'ps': [], 'labels': [], 'ln': [], 'pn': []})
 # Only the items Aly's "HRSG Area.pdf" shows for the HRSG networks (tools/hrsg_area_labels.txt), found by their
 # label on the DXF; items that are elements of another tracked network (site Storm Water etc.) are left out.
 HL = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'hrsg_area_labels.txt')) if l.strip() and not l.startswith('#')]
@@ -310,20 +310,20 @@ for lab in HL:
         best = min(net_chains[k], key=lambda c: min(math.dist(q, c[a]) if a == len(c) - 1 else math.dist(q, c[a]) for a in range(len(c))) if False else min(min(math.dist(q, c[a]), math.dist(q, c[a + 1]), math.dist(q, [(c[a][0] + c[a + 1][0]) / 2, (c[a][1] + c[a + 1][1]) / 2])) for a in range(len(c) - 1)))
         m = mid(best); z = zone13.get(re.sub(r'\.[345](?=(\.B)?$)', '', lab)) or zone_of(m[0], m[1], dx)
         zone13.setdefault(re.sub(r'\.[345](?=(\.B)?$)', '', lab), z)
-        if z: zone_geo[(k, unit, z)]['ls'].append([r2(p) for p in best]); zone_geo[(k, unit, z)]['labels'].append(lab)
+        if z: zone_geo[(k, unit, z)]['ls'].append([r2(p) for p in best]); zone_geo[(k, unit, z)]['ln'].append(lab); zone_geo[(k, unit, z)]['labels'].append(lab)
     else:
         ins = min(net_ins[k], key=lambda p: math.dist(p, q), default=None)
         pos = ins if ins and math.dist(ins, q) < 4 else q
         z = zone13.get(re.sub(r'\.[345](?=(\.B)?$)', '', lab)) or zone_of(pos[0], pos[1], dx)
         zone13.setdefault(re.sub(r'\.[345](?=(\.B)?$)', '', lab), z)
-        if z: zone_geo[(k, unit, z)]['ps'].append(r2(pos)); zone_geo[(k, unit, z)]['labels'].append(lab)
+        if z: zone_geo[(k, unit, z)]['ps'].append(r2(pos)); zone_geo[(k, unit, z)]['pn'].append(lab); zone_geo[(k, unit, z)]['labels'].append(lab)
 site_pts = [q for e in E if not e.get('z') and e['net'] == 'Storm Water' for q in ([e['p']] if e.get('p') else []) + (e.get('l') or [])]
 for (k, unit, z), geo in zone_geo.items():
     if k != 'storm':
         continue
     for c in net_chains['storm']:
         if any(min(math.dist(c[0], p), math.dist(c[-1], p)) < 1.5 for p in geo['ps']) and length(c) < 40:
-            geo['ls'].append([r2(p) for p in c])
+            geo['ls'].append([r2(p) for p in c]); geo['ln'].append(None)
 for e in E:
     m = re.match(r'(Chemical|Oily|Storm) .*HRSG-(1[123])$', e['net'])
     z = re.search(r'Zone (G1[1-5])', e['g'])
@@ -333,14 +333,14 @@ for e in E:
     part = e['n'].split()[-1]
     if not geo or not (geo['ls'] or geo['ps']):
         continue
-    for k in ('p', 'l', 'ls', 'ps', 'ax', 'm', 'hide'):
+    for k in ('p', 'l', 'ls', 'ps', 'ln', 'pn', 'ax', 'm', 'hide'):
         e.pop(k, None)
     allp = [q for l in geo['ls'] for q in l] + geo['ps']
     e['p'] = r2(mid(allp)); e['z'] = 1
     if part == 'MH-CH' and geo['ps']:
-        e['ps'] = geo['ps']
+        e['ps'] = geo['ps']; e['pn'] = geo['pn']  # pn / ln: drawing label of each chamber / pipe of the zone
     elif part == 'LINES' and geo['ls']:
-        e['ls'] = geo['ls']
+        e['ls'] = geo['ls']; e['ln'] = geo['ln']
     else:
         e['hide'] = 1  # earthworks share the pipe routes; opened from the zone's pipes
     if True:

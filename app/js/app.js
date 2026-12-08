@@ -884,12 +884,31 @@ function openActivityElements(a) {
   bindElCards(sheet);
   showSheet();
 }
-function openNetElement(el) {
+// The pipe or chamber of a whole-zone item (HRSG Oily / Storm zones, tracked per zone) under the tap, with its drawing name.
+function zonePiece(el, at) {
+  const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const line = (p, l) => l.slice(1).reduce((d, q, i) => Math.min(d, seg(p, l[i], q)), Infinity);
+  let best = null;
+  (el.ps || []).forEach((q, i) => { const d = Math.hypot(at[0] - q[0], at[1] - q[1]); if (!best || d < best.d) best = { d, kind: 'Chamber', q, n: el.pn?.[i] }; });
+  (el.ls || []).forEach((l, i) => { const d = line(at, l); if (!best || d < best.d) best = { d, kind: 'Pipe', l, n: el.ln?.[i] }; });
+  if (!best) return null;
+  if (!best.n && state.dnames) { // fall back to the nearest name on the annotated drawing
+    const c = best.q ? (state.dnames.c || []).map(d => [Math.hypot(d[0] - best.q[0], d[1] - best.q[1]), d[2]])
+      : (state.dnames.p || []).map(d => [line([d[0], d[1]], best.l), d[3]]);
+    const m = c.filter(x => x[0] < 2.5).sort((a, b) => a[0] - b[0])[0];
+    if (m) best.n = m[1];
+  }
+  return best;
+}
+function openNetElement(el, at = null) {
   const sheet = $('#sheet');
+  const piece = el.z && at ? zonePiece(el, at) : null;
   const all = el.a.map(x => state.byId.get(x[0])).filter(Boolean);
   const acts = all.filter(a => elState(el, a.id).status !== 'C');
-  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(el.n)}</h2>
-      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div></div>
+  const zname = `${el.g} (${el.net.split(' - ').pop()})`;
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${piece ? esc(piece.n || piece.kind) : esc(el.n)}</h2>
+      ${piece ? `<div class="hint"><b>${piece.kind} in ${esc(zname)}.</b> The tracking sheet tracks this zone's ${piece.kind === 'Pipe' ? 'pipes' : 'manholes and chambers'} as one item, so the progress below is for all of them together.</div>` : ''}
+      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z && !piece ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body"><div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
@@ -991,7 +1010,7 @@ async function renderMap() {
     buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape, dnames: state.dnames,
     start: state.mapView0 || (area ? area.bounds : L.bounds),
     network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
-    onTapNet: el => openNetElement(el),
+    onTapNet: (el, x, y) => openNetElement(el, x == null ? null : [x, y]),
     onTapShape: (b, s) => { state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s)); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
     onTapEmpty: () => { const sh = $('#sheet'); if (sh.open && sh.classList.contains('peek')) { sh.close(); state.mapView?.highlight(null); } },

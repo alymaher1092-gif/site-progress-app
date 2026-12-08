@@ -392,7 +392,7 @@ HRSG-11-CHEM-G11-CH-DP-178.5,Chemical Network - HRSG-11,Chamber,CH-DP-178.5,,ok,
 HRSG-11-CHEM-G11-P-98.5,Chemical Network - HRSG-11,Pipe,P-98.5 (CH-DP-178.5 -> CH-DP-177.5),,ok,
 HRSG-11-CHEM-G11-CH-DP-177.5,Chemical Network - HRSG-11,Chamber,CH-DP-177.5,,ok,
 HRSG-11-CHEM-G12-P-2.5,Chemical Network - HRSG-11,Pipe,P-2.5 (open end -> CH-DP-179.5),,ok,
-HRSG-11-CHEM-G12-CH-DP-179.5,Chemical Network - HRSG-11,Chamber,CH-DP-179.5,,moved,3.9 m away
+HRSG-11-CHEM-G12-CH-DP-179.5,Chemical Network - HRSG-11,Chamber,CH-DP-179.5,,ok,
 HRSG-11-CHEM-G12-P-3.5,Chemical Network - HRSG-11,Pipe,P-3.5 (CH-DP-179.5 -> CH-DP-180.5),,ok,
 HRSG-11-CHEM-G12-P-96.5,Chemical Network - HRSG-11,Pipe,P-96.5 (CH-DP-177.5 -> MH-1.5),,ok,
 HRSG-11-CHEM-G12-MH-1.5,Chemical Network - HRSG-11,Chamber,MH-1.5,,ok,
@@ -532,8 +532,8 @@ OWW-GR05-P06,Oily Wastewater,Pipe,P06 GRP D160 (oil) 8.9m,,not on drawing,neares
 OWW-GR05-P07,Oily Wastewater,Pipe,P07 GRP D160 (oil) 8.9m,,not on drawing,nearest pipe P-214.5 20.5 m
 OWW-GR05-P08,Oily Wastewater,Pipe,P08 GRP D160 (oil) 8.0m,,not on drawing,nearest pipe P-212.5 19.7 m
 OWW-GR05-P09,Oily Wastewater,Pipe,P09 GRP D160 (oil) 8.0m,,not on drawing,nearest pipe P-212.5 19.9 m
-OWW-GR05-P10,Oily Wastewater,Pipe,P10 GRP D160 (oil) 2.0m,,"no position, name not on drawing",
-OWW-GR05-P11,Oily Wastewater,Pipe,P11 GRP D160 (oil) 2.0m,,"no position, name not on drawing",
+OWW-GR05-P10,Oily Wastewater,Pipe,P10 GRP D160 (oil) 2.0m,,not on drawing,nearest pipe P-214.5 23.3 m
+OWW-GR05-P11,Oily Wastewater,Pipe,P11 GRP D160 (oil) 2.0m,,not on drawing,nearest pipe P-214.5 23.2 m
 OWW-GR05-P12,Oily Wastewater,Pipe,P12 GRP D160 (oil) 0.2m,,not on drawing,nearest pipe P-3.5 1.2 m
 OWW-GR05-P13,Oily Wastewater,Pipe,P13 GRP D160 (oil) 2.2m,,not on drawing,nearest pipe P-214.5 23.2 m
 OWW-GR05-P14,Oily Wastewater,Pipe,P14 GRP D160 (oil) 2.2m,,not on drawing,nearest pipe P-214.5 23.3 m
@@ -931,11 +931,11 @@ SWN-GR11-SWN-GR-11-dp-60-60-ASW closed,Sea Water,Chamber,SWN-GR-11-dp-60-60-ASW 
 HRSG-13-CHEM-G11-CH-DP-176.3,Chemical Network - HRSG-13,Chamber,CH-DP-176.3,,ok,
 HRSG-13-CHEM-G11-P-95.3,Chemical Network - HRSG-13,Pipe,P-95.3 (CH-DP-176.3 -> CH-DP-177.3),,ok,
 HRSG-13-CHEM-G11-CH-DP-177.3,Chemical Network - HRSG-13,Chamber,CH-DP-177.3,,ok,
-HRSG-13-CHEM-G12-P-2.3,Chemical Network - HRSG-13,Pipe,P-2.3 (CH-DP-179.3 -> CH-DP-180.3),,moved,3.1 m away
+HRSG-13-CHEM-G12-P-2.3,Chemical Network - HRSG-13,Pipe,P-2.3 (CH-DP-179.3 -> CH-DP-180.3),,ok,
 HRSG-13-CHEM-G12-P-96.3,Chemical Network - HRSG-13,Pipe,P-96.3 (CH-DP-177.3 -> MH-1.3),,ok,
 HRSG-13-CHEM-G12-MH-1.3,Chemical Network - HRSG-13,Chamber,MH-1.3,,ok,
 HRSG-13-CHEM-G12-CH-DP-179.3,Chemical Network - HRSG-13,Chamber,CH-DP-179.3,,ok,
-HRSG-13-CHEM-G13-MH-6.1,Chemical Network - HRSG-13,Chamber,MH-6.1,,moved,4.6 m away
+HRSG-13-CHEM-G13-MH-6.1,Chemical Network - HRSG-13,Chamber,MH-6.1,,ok,
 HRSG-13-CHEM-G13-P-116.3,Chemical Network - HRSG-13,Pipe,P-116.3 (MH-6.1 -> MH-5.3),,ok,
 HRSG-13-CHEM-G13-CH-DP-180.3,Chemical Network - HRSG-13,Chamber,CH-DP-180.3,,ok,
 HRSG-13-CHEM-G13-P-99.3,Chemical Network - HRSG-13,Pipe,P-99.3 (CH-DP-180.3 -> CH-DP-5.3),,ok,

@@ -229,14 +229,18 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     if (!moved && pts.size === 0) {
       const [x, y] = toDrawing(e.clientX, e.clientY);
       if (onTapPoint && onTapPoint(x, y)) return;
-      if (downNet && onTapNet) { hlNet(Number(downNet.dataset.ne)); onTapNet(network[Number(downNet.dataset.ne)]); return; }
+      if (downNet && onTapNet && !network[Number(downNet.dataset.ne)].z) { hlNet(Number(downNet.dataset.ne)); onTapNet(network[Number(downNet.dataset.ne)], x, y); return; }
       // A tap on a network group outline, a drawn pipe route or empty ground next to a tracked pipe / chamber opens
       // that element (as the GT areas do with their linked shapes). Specific shapes (own element or own P6 links) win.
       const sh = downEl ? byId.get(downEl.dataset.b) : null, shs = sh?.shapes[Number(downEl.dataset.s)];
-      if (onTapNet && (!sh || (sh.kind !== 'b' && !shs?.el && !shs?.ids))) {
+      if (onTapNet && (downNet || !sh || (sh.kind !== 'b' && !shs?.el && !shs?.ids))) {
         const r = svg.getBoundingClientRect(), px = vb.w / r.width, show = svg.dataset.show;
-        const near = nearbyNet(network.filter(n => !show || (n.kind || 'i') === show), x, y, Math.min(4, Math.max(1, 16 * px)))[0];
-        if (near) { hlNet(network.indexOf(near.e)); highlightB(null); onTapNet(near.e); return; }
+        const list = nearbyNet(network.filter(n => !show || (n.kind || 'i') === show), x, y, Math.min(4, Math.max(1, 16 * px)));
+        // a single tracked pipe / chamber wins over a whole-zone item drawn on the same spot
+        // and a chamber wins over the pipes that end at it
+        const own = list.filter(n => !n.e.z && n.d <= list[0].d + 0.3);
+        const near = own.find(n => !n.e.l && n.d <= own[0].d + 0.8) || own[0] || list[0];
+        if (near) { hlNet(network.indexOf(near.e)); highlightB(null); onTapNet(near.e, x, y); return; }
       }
       hlNet(null);
       if (downEl) { const b = byId.get(downEl.dataset.b); onTapShape(b, b.shapes[Number(downEl.dataset.s)]); }

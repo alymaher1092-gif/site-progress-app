@@ -889,7 +889,7 @@ function openNetElement(el) {
   const all = el.a.map(x => state.byId.get(x[0])).filter(Boolean);
   const acts = all.filter(a => elState(el, a.id).status !== 'C');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(el.n)}</h2>
-      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities.</div></div>
+      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body"><div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);

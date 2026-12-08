@@ -190,6 +190,8 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     }).join('');
   }
   drawElements(); drawNetwork();
+  const hlNet = i => gNet.querySelectorAll('[data-ne]').forEach(g => g.classList.toggle('hl', g.dataset.ne === String(i)));
+  const highlightB = (id, si) => gEls.querySelectorAll('[data-b]').forEach(g => g.classList.toggle('hl', g.dataset.b === id && (si == null || g.dataset.s === String(si))));
   const byId = new Map(buildings.map(b => [b.id, b]));
 
   const toDrawing = (clientX, clientY) => {
@@ -227,7 +229,16 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     if (!moved && pts.size === 0) {
       const [x, y] = toDrawing(e.clientX, e.clientY);
       if (onTapPoint && onTapPoint(x, y)) return;
-      if (downNet && onTapNet) { onTapNet(network[Number(downNet.dataset.ne)]); return; }
+      if (downNet && onTapNet) { hlNet(Number(downNet.dataset.ne)); onTapNet(network[Number(downNet.dataset.ne)]); return; }
+      // A tap on a network group outline, a drawn pipe route or empty ground next to a tracked pipe / chamber opens
+      // that element (as the GT areas do with their linked shapes). Specific shapes (own element or own P6 links) win.
+      const sh = downEl ? byId.get(downEl.dataset.b) : null, shs = sh?.shapes[Number(downEl.dataset.s)];
+      if (onTapNet && (!sh || (sh.kind !== 'b' && !shs?.el && !shs?.ids))) {
+        const r = svg.getBoundingClientRect(), px = vb.w / r.width, show = svg.dataset.show;
+        const near = nearbyNet(network.filter(n => !show || (n.kind || 'i') === show), x, y, Math.min(4, Math.max(1, 16 * px)))[0];
+        if (near) { hlNet(network.indexOf(near.e)); highlightB(null); onTapNet(near.e); return; }
+      }
+      hlNet(null);
       if (downEl) { const b = byId.get(downEl.dataset.b); onTapShape(b, b.shapes[Number(downEl.dataset.s)]); }
       else onTapEmpty?.();
     }
@@ -258,6 +269,6 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     view() { return [vb.x + X0, Y1 - vb.y - vb.h, vb.x + X0 + vb.w, Y1 - vb.y]; },
     pins(list) { gPins.innerHTML = list.map(p => `<circle cx="${p.x - X0}" cy="${sy(p.y)}" r="${Math.max(vb.w / 70, 0.8)}" class="pin"/><text x="${p.x - X0}" y="${sy(p.y) - vb.w / 40}" text-anchor="middle" class="pin-label" font-size="${vb.w / 30}">${p.label}</text>`).join(''); },
     show(kind) { if (kind) svg.dataset.show = kind; else delete svg.dataset.show; },
-    highlight(id, si) { gEls.querySelectorAll('[data-b]').forEach(g => g.classList.toggle('hl', g.dataset.b === id && (si == null || g.dataset.s === String(si)))); },
+    highlight(id, si) { highlightB(id, si); if (id == null) hlNet(null); },
   };
 }

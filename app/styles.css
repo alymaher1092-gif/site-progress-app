@@ -312,3 +312,6 @@ details.dsec > summary h3 { font-size: 15px; }
 .sdl { display: grid; gap: 4px; }
 .sdi { font-size: 13px; line-height: 1.35; }
 .sdi .tag { margin-right: 4px; }
+/* batch 16: tapped pipe / chamber */
+[data-ne].hl .net-line, [data-ne].net-pt.hl, [data-ne].hl .net-pt { stroke: #d81b60 !important; }
+[data-ne].hl .net-line { stroke-width: 6; }

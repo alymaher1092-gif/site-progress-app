@@ -2,22 +2,55 @@
 // Uses the browser's speech recognition (Chrome on Android, Safari on iPhone). On most phones the
 // speech is turned into text by Google / Apple servers, so it needs a signal; everything else works offline.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-export const voiceSupported = Boolean(SR);
+// The mic button is always shown: where the phone's speech service cannot be used from the app (iPhone apps
+// added to the home screen often refuse it), a text box opens instead and the keyboard's own dictation mic works there.
+export const voiceSupported = true;
 
-// Listen once; resolves with the best few transcripts (lower case).
+// Fallback: a small box to type or dictate (keyboard mic) the sentence. Resolves with [text] or null.
+const VT_CSS = `.sheet.vtype { margin: 10vh auto auto; border-radius: 16px; width: calc(100% - 24px); max-width: 520px; }
+.sheet.vtype h2 { font-size: 17px; margin: 0; }
+.sheet.vtype textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }`;
+function typeInstead(lang, reason) {
+  const ar = lang.startsWith('ar');
+  if (!document.getElementById('vtCss')) document.head.insertAdjacentHTML('beforeend', `<style id="vtCss">${VT_CSS}</style>`);
+  return new Promise(resolve => {
+    const d = document.createElement('dialog');
+    d.className = 'sheet vtype';
+    d.innerHTML = `<form method="dialog" class="body" ${ar ? 'dir="rtl"' : ''}>
+      <h2>${ar ? 'اكتب أو أملِ التقدم' : 'Say or type the progress'}</h2>
+      <div class="hint">${reason ? reason + ' ' : ''}${ar ? 'اضغط على الميكروفون في لوحة المفاتيح وتكلم، ثم اضغط متابعة.' : 'Tap the microphone on the keyboard and speak, then tap Continue.'}</div>
+      <textarea id="vtText" rows="3" ${ar ? 'lang="ar"' : ''} placeholder="${ar ? 'مثال: الحفر خلص امبارح والنظافة ٥٠٪' : 'e.g. excavation finished yesterday, PC 50 percent'}"></textarea>
+      <div class="two"><button class="btn" value="cancel" type="submit">${ar ? 'إلغاء' : 'Cancel'}</button><button class="btn primary" value="ok" type="submit">${ar ? 'متابعة' : 'Continue'}</button></div>
+    </form>`;
+    document.body.appendChild(d);
+    const ta = d.querySelector('#vtText');
+    d.addEventListener('close', () => { const t = ta.value.trim(); d.remove(); resolve(d.returnValue === 'ok' && t ? [t.toLowerCase()] : null); });
+    d.showModal(); setTimeout(() => ta.focus(), 50);
+  });
+}
+
+// Listen once; resolves with the best few transcripts (lower case), or the typed text from the fallback box.
 export function listen({ onState, lang = 'en-US' } = {}) {
+  if (!SR) return typeInstead(lang, '');
   return new Promise((resolve, reject) => {
-    if (!SR) return reject(new Error('Voice input is not available in this browser.'));
     if (!navigator.onLine) return reject(new Error('Voice input needs a signal on most phones. Type it in, or try again when online.'));
     const r = new SR();
     r.lang = lang; r.interimResults = false; r.maxAlternatives = 3; r.continuous = false;
-    let got = null;
-    r.onresult = e => { got = [...e.results[0]].map(x => x.transcript.toLowerCase().trim()); };
-    r.onerror = e => reject(new Error(e.error === 'not-allowed' ? 'Allow the microphone for this app in the phone settings.' :
-      e.error === 'no-speech' ? 'Nothing heard. Tap the mic and speak.' : e.error === 'network' ? 'Voice input needs a signal.' : 'Voice input failed: ' + e.error));
-    r.onend = () => { onState?.('idle'); got ? resolve(got) : reject(new Error('Nothing heard. Tap the mic and speak.')); };
+    let got = null, done = false, heardAudio = false;
+    const finish = f => { if (done) return; done = true; clearTimeout(tmr); onState?.('idle'); f(); };
+    const fallback = why => finish(() => { try { r.abort(); } catch { /* already stopped */ } typeInstead(lang, why).then(resolve); });
+    // Some phones never start the speech service from an installed app: no sound event within 5 s means it is not coming.
+    const tmr = setTimeout(() => { if (!heardAudio && !got) fallback('The phone did not start listening.'); }, 5000);
+    r.onaudiostart = r.onstart = () => { heardAudio = true; };
+    r.onresult = e => { got = [...e.results[0]].map(x => x.transcript.toLowerCase().trim()).filter(Boolean); };
+    r.onerror = e => {
+      if (e.error === 'service-not-allowed' || e.error === 'language-not-supported' || e.error === 'audio-capture') return fallback('The phone\'s speech service is not available to the app.');
+      if (e.error === 'not-allowed') return fallback('The microphone is not allowed for this app (phone Settings).');
+      finish(() => reject(new Error(e.error === 'no-speech' ? 'Nothing heard. Tap the mic and speak.' : e.error === 'network' ? 'Voice input needs a signal.' : e.error === 'aborted' ? 'Voice input stopped.' : 'Voice input failed: ' + e.error)));
+    };
+    r.onend = () => finish(() => got?.length ? resolve(got) : reject(new Error('Nothing heard. Tap the mic and speak.')));
     onState?.('listening');
-    try { r.start(); } catch (e) { reject(e); }
+    try { r.start(); } catch { fallback('The phone did not start listening.'); }
   });
 }
 

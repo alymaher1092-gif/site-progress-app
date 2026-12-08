@@ -171,6 +171,11 @@ def net_elements(doc, acts):
 # "SC Area - Duct Banks and Manholes": manhole activities (excavation, PC, RC footing / walls, slab & cover,
 # insulation, backfill) to every manhole, "Duct - ..." activities to every duct bank. P6 % = plain average.
 RW_BLDG = 'SC Area - Duct Banks and Manholes'
+RW_INSIDE = ('Synchronous Condenser Building', 'Main Electrical Building', 'Compressed Air Building', 'Fire Fighting Pump Room', 'Emergency Diesel Generator (EDG)')
+# trench network split between the P6 trench buildings (box = x0, y0, x1, y1 on the plant grid; None = the rest)
+TRENCH_BOXES = [('SC Area - Trenches Works Under GCB Area', (5017, 9990, 5027, 10022)),
+                ('Cable Trenches - Compressed Air & Fire Pump Room', (5025, 10023, 5045, 10045)),
+                ('SC Area - Trenches Works For the Remaining Area', None)]
 
 
 def raceway_elements(doc, acts):
@@ -246,8 +251,53 @@ def raceway_elements(doc, acts):
         k = f'Y-RW-DB-{key(na)}-{key(nb)}'
         els.append({'k': k, 'n': f'Duct bank {na} → {nb}', 'net': 'Raceways SC Area', 'g': 'Duct banks and manholes', 't': 'Duct bank',
                     'l': [[round(a[0], 2), round(a[1], 2)], [round(b[0], 2), round(b[1], 2)]], 'a': adb})
-    print('raceways:', len(mh), 'manholes,', len(runs), 'duct banks;', len(amh), 'manhole activities,', len(adb), 'duct activities')
-    return els, shapes
+    # Real-width outlines (Aly, 8-Dec: ducts drawn too thin). Footprint = every raceway / duct / trench line of the
+    # block, thickened and closed so the parallel conduit lines and trench walls fill in (needs shapely). Embedded
+    # conduits inside buildings are left out. Pieces: manhole-to-manhole duct banks -> their element; the large
+    # connected trench network -> the P6 trench buildings (GCB box / compressed-air box / rest); every other piece
+    # next to a manhole -> a duct bank element "Duct bank at MH-xx".
+    from shapely.geometry import LineString as SL, Polygon as SP, Point as SPt, box as sbox
+    from shapely.ops import unary_union
+    skip = [SP(s_['pts']).buffer(-0.5) for b in BUILDINGS if b[0] in RW_INSIDE for s_ in [{'pts': x} for x in b[2]]]
+    lines = []
+    for lay, src, pts in geom:
+        if lay in ('Raceway', 'PSP-PD-ELEC-DBCC') or (lay == '0' and src.startswith('Plant')):
+            g = SL(pts)
+            for B in skip: g = g.difference(B)
+            if not g.is_empty: lines.append(g)
+    fp = unary_union([l.buffer(0.08, quad_segs=2) for l in lines]).buffer(0.7, quad_segs=2).buffer(-0.7, quad_segs=2).simplify(0.05)
+    used = unary_union([SPt(m[1]).buffer(1.2, cap_style=3) for m in mh])
+    def polys(g):
+        out = []
+        for q in (g.geoms if hasattr(g, 'geoms') else [g]):
+            if q.geom_type == 'Polygon' and q.area > 0.3: out.append([[round(x, 2), round(y, 2)] for x, y in list(q.exterior.coords)[:-1]])
+        return out
+    for el in [e for e in els if e['t'] == 'Duct bank']:
+        g = fp.intersection(SL(el['l']).buffer(1.6, cap_style=2)).difference(used); used = used.union(g)
+        shapes += [{'pts': q, 'el': el['k']} for q in polys(g)]
+    rest = fp.difference(used).buffer(-0.05).buffer(0.05)
+    trench = {}
+    n_at = {}
+    for g in sorted((rest.geoms if hasattr(rest, 'geoms') else [rest]), key=lambda g: -g.area):
+        if g.area < 1.0: continue
+        near = sorted((m for m in mh if g.distance(SPt(m[1])) < 2.0), key=lambda m: g.distance(SPt(m[1])))
+        if g.area > 150 or not near and g.area > 10:      # trench network / stand-alone trench
+            for bname, bx in TRENCH_BOXES:
+                part = g.intersection(sbox(*bx)) if bx else g
+                if not part.is_empty: trench.setdefault(bname, []).extend(polys(part))
+                g = g.difference(sbox(*bx)) if bx else g
+            continue
+        if not near: near = [min(mh, key=lambda m: g.distance(SPt(m[1])))]
+        nm = near[0][0]; n_at[nm] = n_at.get(nm, 0) + 1
+        k = f'Y-RW-DBX-{key(nm)}-{n_at[nm]}'
+        c = g.representative_point()
+        els.append({'k': k, 'n': f'Duct bank at {nm}' + (f' ({n_at[nm]})' if n_at[nm] > 1 else ''), 'net': 'Raceways SC Area', 'g': 'Duct banks and manholes',
+                    't': 'Duct bank', 'p': [round(c.x, 2), round(c.y, 2)], 'a': adb})
+        shapes += [{'pts': q, 'el': k} for q in polys(g)]
+    shapes.sort(key=lambda s_: 1 if any(e['k'] == s_['el'] and e['t'] == 'Manhole' for e in els) else 0)
+    print('raceways:', len(mh), 'manholes,', len(runs), 'manhole-to-manhole duct banks,', sum(1 for e in els if e['k'].startswith('Y-RW-DBX')), 'other duct banks;',
+          {b: len(v) for b, v in trench.items()}, 'trench shapes;', len(amh), 'manhole activities,', len(adb), 'duct activities')
+    return els, shapes, trench
 
 
 def main():
@@ -283,8 +333,9 @@ def main():
         if b['name'] in nshapes:
             sh = nshapes[b['name']]; xs = [p[0] for x in sh for p in x['pts']]; ys = [p[1] for x in sh for p in x['pts']]
             b['shapes'] = sh; b['bb'] = [min(xs), min(ys), max(xs), max(ys)]
-    rw_els, rw_shapes = raceway_elements(doc, acts)
+    rw_els, rw_shapes, trench = raceway_elements(doc, acts)
     elements += rw_els
+    for bname, sh in trench.items(): add(bname, 'Synchronous Condenser', sh)
     if rw_shapes: add(RW_BLDG, 'Synchronous Condenser', [x['pts'] for x in rw_shapes]); buildings[-1]['shapes'] = rw_shapes
     json.dump({'elements': elements}, open(os.path.join(OUT, 'network.json'), 'w'), separators=(',', ':'))
     # Excel export tab: every element x activity, with the activity % as the plain average of its elements (Aly, 8-Dec)
@@ -317,7 +368,7 @@ def main():
                 lay.setdefault(e.dxf.layer, []).append([[round(x, 2), round(y, 2)] for x, y in e.get_points('xy')])
         for b in buildings:
             k = 'APP-' + re.sub(r'[^A-Za-z0-9]+', '_', b['name']).strip('_').upper()[:60]
-            if b['name'] in nshapes or b['name'] in ('Septic Tank', RW_BLDG): continue   # per-element networks / tank parts come from the drawing
+            if b['name'] in nshapes or b['name'] in ('Septic Tank', RW_BLDG) or b['name'] in dict(TRENCH_BOXES): continue   # per-element networks / tank parts come from the drawing
             if k in lay and lay[k] != [s['pts'] for s in b['shapes']]:
                 sh = lay[k]; xs = [p[0] for s in sh for p in s]; ys = [p[1] for s in sh for p in s]
                 b['shapes'] = [{'pts': s} for s in sh]; b['bb'] = [min(xs), min(ys), max(xs), max(ys)]

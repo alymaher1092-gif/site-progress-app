@@ -133,7 +133,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('class', 'map-svg');
   svg.innerHTML = `
-    ${areas.map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}
+    ${areas.filter(im => im.href).map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}
     <g id="lines">${lines.map(l => `<polyline data-k="i" points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
     <g id="els"></g><g id="labels"></g><g id="net"></g><g id="dnames">${dnames ? [
       ...(dnames.c || []).map(([x, y, n]) => `<text x="${(x - X0).toFixed(2)}" y="${(Y1 - y + 1.25).toFixed(2)}" font-size=".45" text-anchor="middle" class="map-dname">${n.replace(/[<&>]/g, '')}</text>`),

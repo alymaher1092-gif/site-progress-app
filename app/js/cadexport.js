@@ -5,11 +5,12 @@ import { dataUrl, PROJECT } from './project.js';
 //
 // o = { byId (Map id -> activity), net {byKey}, actPct(a) -> %, elPct(el, actId) -> %, dataDate, today }
 const EXC = a => a.t === 'Excavation' && !/screed/i.test(a.n);
-const PC = a => a.t === 'PC Concrete';
+// Yanbu activities carry the P6 element code (a.e): its RC pours are split into foundations / walls / slabs by element.
+const PC = a => a.t === 'PC Concrete' || a.t === 'Pc -Pouring';
 const SCR = a => /screed/i.test(a.n);
-const RCF = a => a.t === 'RC-Foundation';
-const WALL = a => a.t === 'RC-Wall/Pedestal' || a.t === 'Girder' || a.t === 'Precast';
-const SLAB = a => a.t === 'RC -Slab';
+const RCF = a => a.e != null ? a.t === 'RC -Pouring' && /raft|trench|duct bank/i.test(a.e) : a.t === 'RC-Foundation';
+const WALL = a => a.e != null ? a.t === 'RC -Pouring' && /pedestal|wall|column/i.test(a.e) : a.t === 'RC-Wall/Pedestal' || a.t === 'Girder' || a.t === 'Precast';
+const SLAB = a => a.e != null ? a.t === 'RC -Pouring' && /slab|sog/i.test(a.e) : a.t === 'RC -Slab';
 const done = g => g.length > 0 && g.every(x => x.p >= 99.9);
 const started = g => g.some(x => x.p > 0);
 
@@ -52,16 +53,17 @@ export async function exportCad(o) {
   const counts = {};
   const layerFor = meta.items.map(([theme, kind, ref]) => {
     let list = [], st;
-    if (kind === 'b') {
+    if (kind === 'b' || kind === 'nl' || kind === 'ns') {
       list = ref.map(id => o.byId.get(id)).filter(Boolean).map(a => ({ a, p: o.actPct(a) }));
-      st = theme === 'BSUB' ? subStatus(list, false) : supStatus(list);
+      // nl / ns: a network kept as plain activities (Yanbu): its pipes / chambers take the network's status
+      st = kind === 'nl' ? lineStatus(list) : kind === 'ns' ? (subStatus(list, true) || lineStatus(list)) : theme === 'BSUB' ? subStatus(list, false) : supStatus(list);
     } else {
       const el = o.net.byKey.get(ref);
       list = el ? el.a.map(x => o.byId.get(x[0])).filter(Boolean).map(a => ({ a, p: o.elPct(el, a.id) })) : [];
       st = kind === 'l' ? lineStatus(list) : subStatus(list, true);
     }
     if (!st) return 'NOT-APPLICABLE';
-    const k = `${theme}:${kind === 'l' ? 'L' : 'S'}:${st}`;
+    const k = `${theme}:${kind === 'l' || kind === 'nl' ? 'L' : 'S'}:${st}`;
     counts[k] = (counts[k] || 0) + 1;
     return `${theme}-${st}`;
   });

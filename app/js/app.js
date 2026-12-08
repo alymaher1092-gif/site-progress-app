@@ -394,7 +394,7 @@ async function renderSettings() {
       <button class="btn primary" id="exGo" type="button">Download Excel</button>
       <div class="hint" id="exInfo"></div>
       <h3 style="margin-top:8px">AutoCAD status drawing</h3>
-      <div class="hint">One DXF file with 7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks, coloured by status. Uses the progress shown on this phone.</div>
+      <div class="hint">One DXF file with ${PID === 'yanbu' ? '5 layouts: buildings substructure and superstructure, oily, storm and sewage networks' : '7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks'}, coloured by status. Uses the progress shown on this phone.</div>
       <button class="btn" id="cadGo" type="button">Download AutoCAD (DXF)</button>
       <div class="hint" id="cadInfo"></div>
     </div>
@@ -945,7 +945,7 @@ async function loadMapData() {
     state.dnames = await fetch(dataUrl('dxf-names.json')).then(r => r.ok ? r.json() : null).catch(() => null);
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
-    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)/i.test(b.name) ? 'r' : /(network|sump|Valve chamber)/i.test(b.name) ? 'i' : 'b';
+    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic)/i.test(b.name) ? 'i' : 'b';
     for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
   }
   return state.layout;
@@ -958,8 +958,8 @@ async function renderMap() {
   const area = L.areas.find(x => x.name === state.mapArea);
   $('#view').innerHTML = `<div class="map-wrap ${isLA() ? 'la' : ''}" id="mapWrap">
     <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')]].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
-    <div class="map-areas map-kinds" id="mapKinds">${[['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']].map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.filter(x => !x.plan).map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
+    <div class="map-areas map-kinds" id="mapKinds">${[['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']].filter(([k]) => !k || L.buildings.some(b => b.kind === k) || state.net.elements.some(e => e.kind === k)).map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
     <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
@@ -1019,7 +1019,7 @@ function openBuilding(b) {
   const vAct = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0) * Math.min(100, cur.get(a.id).pct) / 100, 0) : 0;
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2>
-      <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + ' foundations on the layout' : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
+      <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + (b.kind === 'i' ? ' chambers / pits on the layout' : ' foundations on the layout') : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
       <dl class="facts">

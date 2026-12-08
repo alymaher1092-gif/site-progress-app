@@ -1,6 +1,8 @@
 """Build app/data/cad-template.dxf + app/data/cad-items.json for the AutoCAD status export.
 
-Usage: python3 tools/cad_template.py      (run again whenever layout.json or network.json is rebuilt)
+Usage: python3 tools/cad_template.py [yanbu]   (run again whenever layout.json or network.json is rebuilt)
+       Without an argument: Mourjan (app/data). "yanbu": Yanbu Substation (app/data/yanbu), whose infra
+       networks are plain activities: a network's pipes and chambers all take the status of its activities.
 
 The drawing is in plant-grid coordinates (same as the site coordination layout). Model space holds every
 shape once per theme. Each shape sits on a placeholder layer "Q<n>"; at export time the app works out the
@@ -8,11 +10,13 @@ status of item n and renames the placeholder to the theme's status layer (e.g. B
 layouts each show one theme: a viewport freezes the other themes' layers, plus a title and a legend whose
 counts / date are filled by the app (text placeholders like #N:BSUB:GREEN#).
 """
-import json, os, re
+import json, os, re, sys
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', 'app', 'data')
+PROJ = sys.argv[1] if len(sys.argv) > 1 else 'mrj'
+ROOT = os.path.join(os.path.dirname(__file__), '..', 'app', 'data', *(['yanbu'] if PROJ == 'yanbu' else []))
+HEAD = 'YANBU SUBSTATION - CIVIL WORKS' if PROJ == 'yanbu' else 'RABIGH 2 IPP EXPANSION - CIVIL WORKS'
 L = json.load(open(os.path.join(ROOT, 'layout.json')))
 N = json.load(open(os.path.join(ROOT, 'network.json')))
 
@@ -26,6 +30,9 @@ THEMES = [  # code, layout name, title, legend (status -> label); linear legend 
     ('STORM', '6-Storm network', 'STORM WATER NETWORK'),
     ('SEA', '7-Sea water network', 'SEA WATER NETWORK'),
 ]
+if PROJ == 'yanbu':
+    THEMES = THEMES[:2] + [('OILY', '3-Oily network', 'OILY WASTEWATER NETWORK'), ('STORM', '4-Storm network', 'STORM WATER NETWORK'),
+                           ('SEWAGE', '5-Sewage network', 'SEWAGE NETWORK')]
 LEG_STRUCT = {
     'BSUB': [('GREY', 'Excavation not complete'), ('RED', 'Excavation complete, PC not started'), ('CYAN', 'PC started, in progress up to screed'),
              ('YELLOW', 'After-screed works in progress'), ('GREEN', 'RC foundations complete')],
@@ -65,8 +72,15 @@ def mark(p, layer, r=0.9):
     h = msp.add_hatch(dxfattribs={'layer': layer}); h.set_solid_fill(color=256)
     h.paths.add_edge_path().add_arc(tuple(p), r, 0, 360)
 
+NET_THEME = {'oily': 'OILY', 'storm': 'STORM', 'sewage': 'SEWAGE'}
+net_ids = {}  # Yanbu: network theme -> activity ids of that network
+for b in L['buildings']:
+    for k, th in NET_THEME.items():
+        if PROJ == 'yanbu' and b['name'].lower().startswith(k) and 'network' in b['name'].lower(): net_ids[th] = b['ids']
 for ln in L['lines']:
-    poly(ln['pts'], 'BACKGROUND')
+    th = NET_THEME.get(ln['net'])
+    if PROJ == 'yanbu' and th in net_ids: poly(ln['pts'], item(th, 'nl', net_ids[th]), width=0.5)
+    else: poly(ln['pts'], 'BACKGROUND')
 
 el_shapes = {}
 for b in L['buildings']:
@@ -76,6 +90,11 @@ for b in L['buildings']:
             continue
         poly(s['pts'], 'OUTLINES', closed=True)
         kind = 'r' if re.match(r'^(Manholes|Duct bank)', b['name'], re.I) else 'i' if re.search(r'(network|sump|Valve chamber)', b['name'], re.I) else 'b'
+        if PROJ == 'yanbu' and kind == 'i':
+            th = next((t for k, t in NET_THEME.items() if b['name'].lower().startswith(k)), None)
+            if th and th != 'SEWAGE':  # sewage shapes are the pipes themselves (drawn from the lines)
+                poly(s['pts'], item(th, 'ns', b['ids']), closed=True, fill=True)
+            continue
         if kind != 'b': continue
         ids = s.get('ids') or b['ids']
         if not ids: continue
@@ -122,10 +141,10 @@ for code, name, title in THEMES:
     vp = lay.add_viewport(center=(PW / 2, 20 + VH / 2 + 130), size=(VW, VH), view_center_point=(cx, cy), view_height=view_h)
     vp.frozen_layers = [l for c, ls in all_theme_layers.items() if c != code for l in ls]
     lay.add_lwpolyline([(10, 10), (PW - 10, 10), (PW - 10, PH - 10), (10, PH - 10)], close=True, dxfattribs={'layer': 'TITLE'})
-    lay.add_text(f'RABIGH 2 IPP EXPANSION - CIVIL WORKS - {title}', height=12, dxfattribs={'layer': 'TITLE'}).set_placement((30, 105))
+    lay.add_text(f'{HEAD} - {title}', height=12, dxfattribs={'layer': 'TITLE'}).set_placement((30, 105))
     lay.add_text('Status as of #DATE#  -  progress from P6 #P6DATE# plus approved site updates  -  scale about 1:#SCALE#', height=7, dxfattribs={'layer': 'TITLE'}).set_placement((30, 85))
     legs = LEG_STRUCT.get(code, LEG_STRUCT['NET'])
-    rows = [('', legs)] if code in ('BSUB', 'BSUP') else [('Manholes / pits / chambers', legs), ('Pipes / duct banks', LEG_LINE)]
+    rows = [('', legs)] if code in ('BSUB', 'BSUP') else [('Pipes', LEG_LINE)] if code == 'SEWAGE' else [('Manholes / pits / chambers', legs), ('Pipes / duct banks', LEG_LINE)]
     lx = 30
     yy = 62
     for head, leg in rows:

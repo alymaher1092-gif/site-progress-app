@@ -1,6 +1,6 @@
 """Yanbu Substation: build the app data from the P6 update and baseline .xer files.
 
-Usage: python3 tools/yanbu_xer.py "<update .xer>" "<baseline .xer>" [YYYY-MM]
+Usage: python3 tools/yanbu_xer.py "<update .xer>" "<baseline .xer>" [YYYY-MM] [--lookahead "<target .xlsm>"]
 
 Writes app/data/yanbu/activities.json, dashboard.json, network.json (empty) and tracking.json (empty).
 - Activities: every construction task (WBS "Construction"). Area = WBS level 2, Building = the structure's
@@ -8,7 +8,11 @@ Writes app/data/yanbu/activities.json, dashboard.json, network.json (empty) and 
   work group = "CC5 - Division". Quantity = the activity's material resource (planned qty and unit).
 - Value of work = budgeted cost of resource "HE-P" (the project's unit-price resource), from the baseline.
 - Manpower = baseline labour hours / planned duration hours, rounded up (same rule as Mourjan).
-- Lookahead (no agreed sheet yet): every activity the current schedule plans in the month.
+- Lookahead from the monthly target workbook (--lookahead, sheet "Convert": P6 layout with Activity ID, Start,
+  Finish, Performance % Complete). It lists the month's activities but no target %, so: start-of-month % =
+  Performance %, target % = 100 if the sheet's finish is in the month, else the share of its remaining
+  duration that falls in the month. Value = HE-P baseline value.
+- Without --lookahead: every activity the current schedule plans in the month.
   Start-of-month % = P6 % at the data date; target % = 100 if it is planned to finish in the month,
   else the share of its remaining duration planned by month end.
 """
@@ -85,7 +89,30 @@ def parse(p):
     return T, path, tc, res
 
 
+def target_rows(xlsx):
+    import openpyxl
+    ws = openpyxl.load_workbook(xlsx, read_only=True, data_only=True).worksheets[0]
+    rows = list(ws.iter_rows(values_only=True))
+    H = {str(v).strip(): j for j, v in enumerate(rows[0]) if v}
+    def d(v):
+        if isinstance(v, dt.datetime): return v.date()
+        if isinstance(v, str):
+            try: return dt.datetime.strptime(v.replace(' A', '').replace('*', '').strip(), '%d-%b-%y').date()
+            except ValueError: return None
+    out = {}
+    for r in rows[1:]:
+        aid = str(r[H['Activity ID']] or '').strip()
+        if not aid.startswith('YA.'): continue
+        out[aid] = (d(r[H['Start']]), d(r[H['Finish']]), float(r[H['Performance % Complete']] or 0) * 100)
+    return out
+
+
 def main():
+    args = sys.argv[1:]
+    la_file = None
+    if '--lookahead' in args:
+        i = args.index('--lookahead'); la_file = args[i + 1]; del args[i:i + 2]
+    sys.argv = [sys.argv[0]] + args
     upd, base = sys.argv[1], sys.argv[2]
     T, path, tc, res = parse(upd)
     proj = T['PROJECT']['r'][0]
@@ -113,7 +140,7 @@ def main():
             0.0 if st == 'N' else max(0.0, min(99.0, round(100 * (1 - float(t['remain_drtn_hr_cnt'] or 0) / max(1.0, float(t['target_drtn_hr_cnt'] or 1))), 1))))
         acts.append({'id': t['task_code'], 'n': t['task_name'].strip(), 'a': area, 'b': b,
                      't': tc[t['task_id']].get('CC5 - Sub.Trade') or tc[t['task_id']].get('CC5 - Division') or 'Other',
-                     'w': tc[t['task_id']].get('CC5 - Division') or '', 's': st, 'p': pct,
+                     'w': tc[t['task_id']].get('CC5 - Division') or '', 'e': tc[t['task_id']].get('CC5 - Element') or '', 's': st, 'p': pct,
                      'ps': day(t['act_start_date'] or t['early_start_date'] or t['target_start_date']),
                      'pf': day(t['act_end_date'] or t['early_end_date'] or t['target_end_date']),
                      'as': day(t['act_start_date']), 'af': day(t['act_end_date']),
@@ -141,7 +168,18 @@ def main():
     m0 = dt.date.fromisoformat(month + '-01')
     m1 = (m0.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
     rows = []
-    for a in acts:
+    TG = target_rows(la_file) if la_file else None
+    for a in (acts if TG else []):
+        if a['id'] not in TG: continue
+        s0, f0, p0 = TG[a['id']]
+        v = values.get(a['id'], [0])[0]
+        if not s0 or not f0: continue
+        es = max(s0, dt.date.fromisoformat(data_date)) if p0 > 0 else s0
+        if f0 <= m1: tgt = 100.0
+        else: tgt = round(p0 + (100 - p0) * max(0.0, ((m1 - es).days + 1) / max(1, (f0 - es).days + 1)), 1)
+        if tgt <= p0: continue
+        rows.append([a['id'], v, round(p0, 1), tgt, max(s0, m0).isoformat(), min(f0, m1).isoformat(), a['a'], a['b'], a['t']])
+    for a in ([] if TG else acts):
         v = values.get(a['id'], [0])[0]
         if a['s'] == 'C' or not v or not a['_es'] or not a['_ef']: continue
         es = max(dt.date.fromisoformat(a['_es']), dt.date.fromisoformat(data_date))
@@ -162,8 +200,9 @@ def main():
     json.dump({'baseline': {'data_date': data_date, 'update_name': proj['proj_short_name'], 'update_file': os.path.basename(upd),
                             'baseline_name': B['PROJECT']['r'][0]['proj_short_name'], 'baseline_file': os.path.basename(base)},
                'values': values, 'mp': mp,
-               'lookahead': {'name': m0.strftime('%b') + ' - Schedule lookahead', 'month': month, 'target_date': m1.isoformat(),
-                             'source': 'the P6 update of ' + data_date + ' (activities planned this month)',
+               'lookahead': {'name': m0.strftime('%b') + (' - Target' if TG else ' - Schedule lookahead'), 'month': month, 'target_date': m1.isoformat(),
+                             'source': (f'the {os.path.basename(la_file)} sheet ({len(TG)} activities; target = finish by month end, else the share of the duration in the month)'
+                                        if TG else 'the P6 update of ' + data_date + ' (activities planned this month)'),
                              'eng_label': 'By building', 'rows': rows},
                # Quantities section: concrete trades merged into one line; Formwork / curing carry the
                # concrete volume again, so they are left out of m3.

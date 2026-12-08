@@ -1,4 +1,5 @@
 import { store } from './store.js';
+import { PID, PROJECT, PROJECTS, dataUrl, lsKey, switchProject } from './project.js';
 import { compressPhoto } from './photos.js';
 import { renderDash, sar, baselineOf } from './dashboard.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
@@ -31,10 +32,10 @@ const state = {
 
 function loadFilters() {
   const base = { area: '', building: '', trade: '', net: '', grp: '', el: '', q: '', chip: 'due' };
-  try { return { ...base, ...JSON.parse(localStorage.getItem('filters') || '{}') }; }
+  try { return { ...base, ...JSON.parse(localStorage.getItem(lsKey('filters')) || '{}') }; }
   catch { return base; }
 }
-function saveFilters() { try { localStorage.setItem('filters', JSON.stringify(state.f)); } catch { /* private mode */ } }
+function saveFilters() { try { localStorage.setItem(lsKey('filters'), JSON.stringify(state.f)); } catch { /* private mode */ } }
 
 // Opens the bottom sheet. On the map, building / element details open as a "peek" panel
 // over the lower part of the map: tapping the map elsewhere closes it, tapping another shape replaces it.
@@ -368,6 +369,10 @@ async function renderSettings() {
   const last = await lastSyncAt();
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   $('#view').innerHTML = `<div class="settings">
+    <div class="section"><h3>Project</h3>
+      <div class="chips">${Object.entries(PROJECTS).map(([k, p]) => `<button type="button" data-proj="${k}" class="${k === PID ? 'on' : ''}">${esc(p.name)}</button>`).join('')}</div>
+      <div class="hint">Each project keeps its own activities, updates, photos and concerns. Updates not yet synced stay on this phone and sync next time you open that project.</div>
+    </div>
     <div class="section"><h3>Account</h3>
       <div>${isConfigured ? (state.user ? `Signed in as <b>${esc(state.user.email)}</b>` : 'Not signed in') : 'Demo mode. Updates stay on this phone until the server is set up.'}</div>
       ${isConfigured && state.user ? '<button class="btn" id="signOut" type="button">Sign out</button>' : ''}
@@ -389,7 +394,7 @@ async function renderSettings() {
       <button class="btn primary" id="exGo" type="button">Download Excel</button>
       <div class="hint" id="exInfo"></div>
       <h3 style="margin-top:8px">AutoCAD status drawing</h3>
-      <div class="hint">One DXF file with 7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks, coloured by status. Uses the progress shown on this phone.</div>
+      <div class="hint">One DXF file with ${PID === 'yanbu' ? '5 layouts: buildings substructure and superstructure, oily, storm and sewage networks' : '7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks'}, coloured by status. Uses the progress shown on this phone.</div>
       <button class="btn" id="cadGo" type="button">Download AutoCAD (DXF)</button>
       <div class="hint" id="cadInfo"></div>
     </div>
@@ -400,6 +405,7 @@ async function renderSettings() {
       <div class="hint"><b>iPhone (Safari):</b> tap the Share button, then "Add to Home Screen".<br>
       <b>Android (Chrome):</b> tap the ⋮ menu, then "Install app" or "Add to Home screen".</div></div>`}
   </div>`;
+  $('#view').querySelectorAll('[data-proj]').forEach(b => b.onclick = () => switchProject(b.dataset.proj));
   $('#syncHere').onclick = () => runSync();
   $('#calBtn').onclick = startCalibration;
   myRole().then(r => { if (r === 'admin' && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; } });
@@ -439,7 +445,7 @@ async function exportFromPhone() {
     info.textContent = 'Downloading updates…';
     const entries = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supa.from('progress_entries').select('*').order('recorded_at', { ascending: false }).range(from, from + 999);
+      const { data, error } = await supa.from('progress_entries').select('*').eq('project', PID).order('recorded_at', { ascending: false }).range(from, from + 999);
       if (error) throw error;
       entries.push(...data);
       if (data.length < 1000) break;
@@ -448,7 +454,7 @@ async function exportFromPhone() {
     if (!window.XLSX) await loadScript('vendor/xlsx.full.min.js');
     const { makeExporter } = await import('./p6export.js');
     info.textContent = 'Loading the tracking sheets…';
-    const tracking = await fetch('data/tracking.json').then(r => r.json()).catch(() => []);
+    const tracking = await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []);
     const n = makeExporter({ entries, actList: state.activities, acts: state.byId, net: state.net, tracking,
       names: new Map((profs || []).map(p => [p.id, p.full_name || p.id.slice(0, 8)])) })
       .exportExcel({ upTo: $('#exCut').value, includePending: $('#exPend').checked, onlyChanged: $('#exChanged').checked });
@@ -492,7 +498,7 @@ function render() {
 
 // ---------- Dashboard (shared with the office page: js/dashboard.js) ----------
 async function loadDashData() {
-  if (!state.dash) state.dash = await (await fetch('data/dashboard.json')).json();
+  if (!state.dash) state.dash = await (await fetch(dataUrl('dashboard.json'))).json();
   return state.dash;
 }
 async function renderDashboard() {
@@ -528,9 +534,9 @@ async function refreshConcernBadge() {
 // Reminder once a day when the app opens or after a sync.
 async function concernReminder() {
   const n = await refreshConcernBadge();
-  let last = ''; try { last = localStorage.getItem('concernRemind') || ''; } catch { /* private mode */ }
+  let last = ''; try { last = localStorage.getItem(lsKey('concernRemind')) || ''; } catch { /* private mode */ }
   if (!n || last === todayISO()) return;
-  try { localStorage.setItem('concernRemind', todayISO()); } catch { /* private mode */ }
+  try { localStorage.setItem(lsKey('concernRemind'), todayISO()); } catch { /* private mode */ }
   toast(`Reminder: ${n} concern${n > 1 ? 's' : ''} assigned to you ${n > 1 ? 'are' : 'is'} overdue. See the Concerns tab.`);
 }
 const scopeText = c => c.general ? 'General (all buildings)' : [...(c.areas || []), ...(c.buildings || []).map(b => b.split('|')[1] || b)].join(' · ');
@@ -933,11 +939,13 @@ const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return e
 async function loadMapData() {
   await loadDashData().catch(() => {});
   if (!state.layout) {
-    state.layout = await (await fetch('data/layout.json')).json();
-    state.dnames = await fetch('data/dxf-names.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    const lr = await fetch(dataUrl('layout.json'));
+    if (!lr.ok) return null; // project without a map yet
+    state.layout = await lr.json();
+    state.dnames = await fetch(dataUrl('dxf-names.json')).then(r => r.ok ? r.json() : null).catch(() => null);
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
-    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)/i.test(b.name) ? 'r' : /(network|sump|Valve chamber)/i.test(b.name) ? 'i' : 'b';
+    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic)/i.test(b.name) ? 'i' : 'b';
     for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
   }
   return state.layout;
@@ -946,11 +954,12 @@ async function loadMapData() {
 async function renderMap() {
   const L = await loadMapData();
   if (state.tab !== 'map') return;
+  if (!L) { $('#view').innerHTML = `<div class="empty">The ${esc(PROJECT.name)} site map is not added yet. It will appear here once the coordination drawing is linked to the schedule. Use the Activities tab meanwhile.</div>`; return; }
   const area = L.areas.find(x => x.name === state.mapArea);
   $('#view').innerHTML = `<div class="map-wrap ${isLA() ? 'la' : ''}" id="mapWrap">
     <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')]].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
-    <div class="map-areas map-kinds" id="mapKinds">${[['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']].map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.filter(x => !x.plan).map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
+    <div class="map-areas map-kinds" id="mapKinds">${[['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']].filter(([k]) => !k || L.buildings.some(b => b.kind === k) || state.net.elements.some(e => e.kind === k)).map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
     <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
@@ -1010,7 +1019,7 @@ function openBuilding(b) {
   const vAct = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0) * Math.min(100, cur.get(a.id).pct) / 100, 0) : 0;
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2>
-      <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + ' foundations on the layout' : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
+      <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + (b.kind === 'i' ? ' chambers / pits on the layout' : ' foundations on the layout') : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
       <dl class="facts">
@@ -1229,7 +1238,7 @@ async function saveCalibration() {
   const cal = { ...c.result, points: c.points, savedAt: new Date().toISOString() };
   await setCalibration(cal);
   if (isConfigured && navigator.onLine) {
-    const { error } = await supa.from('map_calibration').insert({ points: c.points });
+    const { error } = await supa.from('map_calibration').insert({ points: c.points, project: PID });
     if (error) toast('Saved on this phone only. Only reviewers can save it for everyone: ' + error.message);
     else toast('Calibration saved for everyone');
   } else toast('Calibration saved on this phone');
@@ -1237,7 +1246,20 @@ async function saveCalibration() {
 }
 
 // ---------- Boot ----------
+function openProjectPicker() {
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Choose project</h2></div><button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body"><div class="list">${Object.entries(PROJECTS).map(([k, p]) => `<button class="card" type="button" data-proj="${k}"><div class="name">${esc(p.full)}</div>${k === PID ? '<div class="meta"><span class="tag C">Open now</span></div>' : ''}</button>`).join('')}</div>
+    <div class="hint" style="margin-top:8px">Each project keeps its own activities, updates, photos and concerns.</div></div>`;
+  sheet.querySelector('.close').onclick = () => sheet.close();
+  sheet.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => { sheet.close(); switchProject(b.dataset.proj); });
+  showSheet();
+}
+
 async function boot() {
+  $('#projName').textContent = PROJECT.name;
+  $('#projBtn').onclick = openProjectPicker;
+  document.title = `Site Progress · ${PROJECT.name}`;
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
   document.addEventListener('click', async e => {
     const el = e.target.closest('[data-open]');
@@ -1249,11 +1271,11 @@ async function boot() {
   if (!isConfigured) { const b = $('#banner'); b.hidden = false; b.textContent = 'Demo mode: not connected to the server yet. Updates are kept on this phone.'; }
 
   $('#view').innerHTML = '<div class="empty">Loading activities…</div>';
-  const res = await fetch('data/activities.json');
+  const res = await fetch(dataUrl('activities.json'));
   const data = await res.json();
   state.activities = data.activities; state.dataDate = data.dataDate;
   state.byId = new Map(state.activities.map(a => [a.id, a]));
-  const net = await (await fetch('data/network.json')).json();
+  const net = await (await fetch(dataUrl('network.json'))).json();
   const byAct = new Map();
   for (const el of net.elements) for (const x of el.a) { if (!byAct.has(x[0])) byAct.set(x[0], []); byAct.get(x[0]).push(el); }
   state.net = { ...net, byAct, byKey: new Map(net.elements.map(e => [e.k, e])) };

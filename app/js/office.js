@@ -1,3 +1,4 @@
+import { PID, PROJECT, PROJECTS, dataUrl, switchProject } from './project.js';
 import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
@@ -22,10 +23,10 @@ const S = {
 };
 
 async function loadActivities() {
-  const d = await (await fetch('data/activities.json')).json();
+  const d = await (await fetch(dataUrl('activities.json'))).json();
   S.actList = d.activities; S.dataDate = d.dataDate; S.project = d.project || '';
   S.acts = new Map(d.activities.map(a => [a.id, a]));
-  const net = await (await fetch('data/network.json')).json();
+  const net = await (await fetch(dataUrl('network.json'))).json();
   const byAct = new Map();
   for (const el of net.elements) for (const x of el.a) { if (!byAct.has(x[0])) byAct.set(x[0], []); byAct.get(x[0]).push(el); }
   S.net = { ...net, byAct, byKey: new Map(net.elements.map(e => [e.k, e])) };
@@ -35,7 +36,7 @@ const elName = e => e.element_id ? (S.net.byKey.get(e.element_id)?.n || e.elemen
 async function loadEntries() {
   const all = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supa.from('progress_entries').select('*').order('recorded_at', { ascending: false }).range(from, from + 999);
+    const { data, error } = await supa.from('progress_entries').select('*').eq('project', PID).order('recorded_at', { ascending: false }).range(from, from + 999);
     if (error) throw error;
     all.push(...data);
     if (data.length < 1000) break;
@@ -217,7 +218,7 @@ function renderSummary() {
 
 // ---------- Dashboard (same as the phone app, actual = P6 + approved site updates) ----------
 async function renderDashboard() {
-  if (!S.dash) { $('#view').innerHTML = '<div class="empty">Loading dashboard…</div>'; S.dash = await (await fetch('data/dashboard.json')).json(); }
+  if (!S.dash) { $('#view').innerHTML = '<div class="empty">Loading dashboard…</div>'; S.dash = await (await fetch(dataUrl('dashboard.json'))).json(); }
   if (S.tab !== 'dashboard') return;
   const latest = latestByActivity({ includePending: false });
   const X1 = X(), memo = new Map();
@@ -242,7 +243,7 @@ function renderExport() {
     </div>
     <div class="section">
       <h3>AutoCAD status drawing</h3>
-      <div class="hint">One DXF file (opens in AutoCAD) with 7 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 chemical, 6 storm and 7 sea water networks. Plant-grid coordinates, with a legend and counts on each layout.</div>
+      <div class="hint">One DXF file (opens in AutoCAD) with ${PID === 'yanbu' ? '5 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 oily, 4 storm and 5 sewage networks' : '7 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 chemical, 6 storm and 7 sea water networks'}. Plant-grid coordinates, with a legend and counts on each layout.</div>
       <div class="hint">Buildings, manholes, pits and chambers: grey excavation not complete, red excavation complete and PC not started, cyan PC started up to screed, yellow after-screed works in progress, green complete. Pipes and duct banks: grey not started, red excavation, yellow in progress, green completed.</div>
       <label class="check"><input type="checkbox" id="cadP"> Also include updates still waiting for review</label>
       <button class="btn primary" id="cadGo" type="button">Download AutoCAD (DXF)</button>
@@ -263,7 +264,7 @@ function renderExport() {
   $('#cadGo').onclick = exportCadOffice;
   $('#go').onclick = async () => {
     $('#exInfo').textContent = 'Loading the tracking sheets…';
-    if (!S.tracking) S.tracking = await fetch('data/tracking.json').then(r => r.json()).catch(() => []);
+    if (!S.tracking) S.tracking = await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []);
     const n = exportExcel({ upTo: $('#cut').value, includePending: $('#incP').checked, onlyChanged: $('#onlyChanged').checked });
     $('#exInfo').textContent = `${n} activit${n === 1 ? 'y' : 'ies'} exported.`;
   };
@@ -308,7 +309,7 @@ function renderLogin(msg = '') {
 // ---------- Areas of concern ----------
 S.cf = { area: '', status: 'open' };
 async function loadConcerns() {
-  const { data, error } = await supa.from('concerns').select('*').order('created_at', { ascending: false });
+  const { data, error } = await supa.from('concerns').select('*').eq('project', PID).order('created_at', { ascending: false });
   if (error) throw error;
   S.concerns = data;
 }
@@ -371,7 +372,7 @@ async function renderConcerns() {
       Owner: ownerOf(c), 'Start date': c.start_date || '', 'Due date': c.due_date || '', Overdue: isOverdue(c) ? `${overDays(c)} days` : '',
       Status: c.status, Closed: c.closed_at ? fmtTime(c.closed_at) : '', 'Closing note': c.close_note || '', Photos: (c.photo_paths || []).length }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Concerns');
-    XLSX.writeFile(wb, `Areas of concern ${isoDay(new Date())}.xlsx`);
+    XLSX.writeFile(wb, `${PROJECT.name} areas of concern ${isoDay(new Date())}.xlsx`);
   };
   $('#view').querySelectorAll('[data-cph]').forEach(b => b.onclick = () => { const c = S.concerns.find(x => x.id === b.dataset.cph); showPhotos({ activity_id: c.title, recorded_at: c.created_at, photo_paths: c.photo_paths }); });
   $('#view').querySelectorAll('[data-ctog]').forEach(b => b.onclick = async () => {
@@ -403,6 +404,10 @@ async function start(user) {
 }
 
 async function boot() {
+  const ps = $('#projSel');
+  ps.innerHTML = Object.entries(PROJECTS).map(([k, p]) => `<option value="${k}" ${k === PID ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  ps.onchange = () => switchProject(ps.value);
+  document.title = `Progress Review · ${PROJECT.name}`;
   document.querySelectorAll('#otabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
   await loadActivities();
   if (!configured) {

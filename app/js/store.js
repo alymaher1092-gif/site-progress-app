@@ -1,6 +1,7 @@
 // Small IndexedDB wrapper. Everything the user records is kept here first,
 // so the app works with no signal and nothing is lost before sync.
-const DB_NAME = 'site-progress';
+import { PID } from './project.js';
+const DB_NAME = PID === 'mrj' ? 'site-progress' : `site-progress-${PID}`;
 const DB_VERSION = 3;
 let dbPromise;
 

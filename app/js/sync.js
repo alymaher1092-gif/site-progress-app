@@ -1,4 +1,5 @@
 import { store } from './store.js';
+import { PID } from './project.js';
 
 const cfg = window.APP_CONFIG || {};
 export const isConfigured = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -65,6 +66,7 @@ export function syncNow(onProgress = () => {}) {
         lng: entry.lng ?? null,
         gps_accuracy_m: entry.gps_accuracy_m ?? null,
         recorded_at: entry.recorded_at,
+        project: PID,
       };
       const { error } = await supa.from('progress_entries').upsert(row, { onConflict: 'id', ignoreDuplicates: true });
       if (error) throw new Error(`Saving failed: ${error.message}`);
@@ -92,7 +94,7 @@ export function syncNow(onProgress = () => {}) {
         }
         const { error } = await supa.from('concerns').upsert({
           id: c.id, title: c.title, details: c.details || null, general: !!c.general, areas: c.areas || [], buildings: c.buildings || [],
-          photo_paths: paths, lat: c.lat ?? null, lng: c.lng ?? null, user_id: uid, created_at: c.created_at,
+          photo_paths: paths, project: PID, lat: c.lat ?? null, lng: c.lng ?? null, user_id: uid, created_at: c.created_at,
           owner_name: c.owner_name || null, owner_id: c.owner_id || null, due_date: c.due_date || null, start_date: c.start_date || null,
         }, { onConflict: 'id', ignoreDuplicates: true });
         if (error) throw new Error(`Saving concern failed: ${error.message}`);
@@ -109,7 +111,7 @@ export function syncNow(onProgress = () => {}) {
       }
       await store.put('concerns', { ...c, dirty: false, isNew: false, statusChanged: false, assignChanged: false });
     }
-    const { data: team, error: cErr } = await supa.from('concerns').select('*').order('created_at', { ascending: false }).limit(2000);
+    const { data: team, error: cErr } = await supa.from('concerns').select('*').eq('project', PID).order('created_at', { ascending: false }).limit(2000);
     if (cErr) throw new Error(`Download failed: ${cErr.message}`);
     const stillDirty = new Set((await store.all('concerns')).filter(c => c.dirty).map(c => c.id));
     await store.putMany('concerns', team.filter(c => !stillDirty.has(c.id)).map(c => ({ ...c, dirty: false })));
@@ -120,12 +122,12 @@ export function syncNow(onProgress = () => {}) {
     onProgress('Downloading team progress');
     const latest = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supa.from('latest_progress').select('*').range(from, from + 999);
+      const { data, error } = await supa.from('latest_progress').select('*').eq('project', PID).range(from, from + 999);
       if (error) throw new Error(`Download failed: ${error.message}`);
       latest.push(...data);
       if (data.length < 1000) break;
     }
-    const { data: cal } = await supa.from('map_calibration').select('points, created_at').order('created_at', { ascending: false }).limit(1);
+    const { data: cal } = await supa.from('map_calibration').select('points, created_at').eq('project', PID).order('created_at', { ascending: false }).limit(1);
     if (cal && cal.length) {
       const { solveCalibration } = await import('./map.js');
       const local = await store.get('meta', 'calibration');

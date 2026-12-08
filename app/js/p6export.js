@@ -1,3 +1,4 @@
+import { PROJECT } from './project.js';
 // P6 export: the Excel file for the P6 update, shared by the office page and the phone app (admin).
 // ctx = { entries (newest first), actList, acts (Map id -> activity), net {byAct, byKey}, names (Map user id -> name) }
 const isoDay = d => new Date(new Date(d).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -109,7 +110,7 @@ function exportExcel({ upTo, includePending, onlyChanged }) {
   for (const t of trackTabs) XLSX.utils.book_append_sheet(wb, t.ws, t.name);
   add(progress, 'Progress', [22, 50, 18, 26, 18, 12, 12, 10, 10, 12, 12, 10, 6, 18, 16, 12, 40]);
   add(allRows, 'All updates', [16, 18, 22, 22, 50, 18, 26, 18, 12, 12, 10, 8, 11, 11, 8, 40, 12, 30]);
-  XLSX.writeFile(wb, `P6 progress update ${upTo || isoDay(new Date())}.xlsx`, { cellDates: true });
+  XLSX.writeFile(wb, `${PROJECT.name} P6 progress update ${upTo || isoDay(new Date())}.xlsx`, { cellDates: true });
   return rows.length;
 }
 

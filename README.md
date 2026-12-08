@@ -108,3 +108,11 @@ Open `<your app address>/office.html` on a computer. Only users whose role is `r
   line in m² (horizontal + vertical); concrete removed from m² and metres; Ladder/Girder (m³), Finishes (m², m), Metal
   Works and Fence (m) removed; no Numbers section (`qtyLine` in js/dashboard.js).
 - Concerns: `start_date` column (applied 7-Dec), editable on the phone and office page, in the Excel export.
+
+## Projects (8-Dec-2026): Mourjan and Yanbu Substation
+
+- Tap the project name at the top of the phone app (or Settings > Project) to switch. The office page has a project list next to its title. A link can open a project directly: `?project=yanbu`.
+- Each project has its own data folder (`app/data/` for Mourjan, `app/data/yanbu/` for Yanbu), its own phone database (updates, photos, concerns and map calibration are kept apart) and its own rows on the server (column `project` = `mrj` or `yanbu` in `progress_entries`, `concerns`, `map_calibration`).
+- **Yanbu data**: `python3 tools/yanbu_xer.py "<update .xer>" "<baseline .xer>" [YYYY-MM]` writes `app/data/yanbu/activities.json` and `dashboard.json`. Construction activities only (776 in the 02-Dec-2026 update). Area = WBS level 2, building = the structure's WBS node, trade = code "CC5 - Sub.Trade". Value of work = resource "HE-P" from the baseline (Rev.02, 43.5M SAR). The lookahead is worked out from the schedule (activities planned in the month) until there is an agreed lookahead sheet. Infra is kept as plain activities (no per-element network tracking).
+- **Yanbu lookahead** (8-Dec): add `--lookahead "<Dec-26 Target .xlsm>"` to `tools/yanbu_xer.py`. The target sheet lists the month's activities but holds no target %, so target = 100% when the sheet's finish is in the month, else the share of the remaining duration that falls in the month.
+- **Yanbu map**: `python3 tools/yanbu_layout.py "<02-YANBU Co-ordination Drawings ....dxf>"` then `python3 tools/cad_template.py yanbu`. Outlines are read off the drawing at its KKS labels (list in the tool); oily, storm and sewage networks come from their IFC blocks. Not on the drawing: cable trenches, duct banks, sleepers, service / potable water tank and pumps, chemical / potable / service / irrigation networks, roads, parking shed.

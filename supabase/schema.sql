@@ -172,3 +172,20 @@ drop policy if exists "owner or reviewer updates concerns" on public.concerns;
 create policy "owner or reviewer updates concerns" on public.concerns for update to authenticated
   using (user_id = auth.uid() or owner_id = auth.uid() or public.is_reviewer())
   with check (user_id = auth.uid() or owner_id = auth.uid() or public.is_reviewer());
+
+-- 8. Several projects (8-Dec-2026: Mourjan = 'mrj', Yanbu Substation = 'yanbu') ----------
+-- Every row belongs to one project; the apps read and write only the open project's rows.
+alter table public.progress_entries add column if not exists project text not null default 'mrj';
+alter table public.concerns add column if not exists project text not null default 'mrj';
+alter table public.map_calibration add column if not exists project text not null default 'mrj';
+create index if not exists progress_entries_project_idx on public.progress_entries (project, recorded_at desc);
+create index if not exists concerns_project_idx on public.concerns (project, created_at desc);
+create or replace view public.latest_progress with (security_invoker = true) as
+  select distinct on (activity_id, coalesce(element_id, ''))
+    e.activity_id, e.element_id, e.actual_start, e.actual_finish, e.pct_complete, e.recorded_at,
+    e.review_status, p.full_name as recorded_by, e.project
+  from public.progress_entries e
+  left join public.profiles p on p.id = e.user_id
+  where e.review_status <> 'rejected'
+  order by activity_id, coalesce(element_id, ''), recorded_at desc;
+grant select on public.latest_progress to authenticated;

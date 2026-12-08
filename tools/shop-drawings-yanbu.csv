@@ -1,0 +1,69 @@
+Building in log,Drawing,Status,Linked to app building,Part,Activities
+Air Compressors Area,Foundation Plan And Sections,R,Compressed Air Building,fdn,15
+Current Limiting Reactor,Foundation Plan And Section,B,Current Limiting Reactor (CLR) Foundation,fdn,12
+Electrical Building,Columns Details,B,Main Electrical Building,wall,116
+Electrical Building,Stair Details,R,Main Electrical Building,stair,116
+Electrical Building,Ground Floors Slab,R,Main Electrical Building,slab,116
+Electrical Building,First Floors Slab,B,Main Electrical Building,slab,116
+Electrical Building,Second Floors Slab,B,Main Electrical Building,slab,116
+Electrical Building,Lower Roof Floors Slab,N,Main Electrical Building,slab,116
+Electrical Building,Upper Roof Floors Slab,N,Main Electrical Building,slab,116
+Electrical Building,Foundation Plan And Sections,B,Main Electrical Building,fdn,116
+Fire Fighting Pump Room,Foundation Plan And Sections,B,Fire Fighting Pump Room,fdn,39
+Fire Fighting Pump Room,Columns Details,N,Fire Fighting Pump Room,wall,39
+Fire Fighting Pump Room,Ground Slab Concrete Dimensions,N,Fire Fighting Pump Room,slab,39
+Fire Fighting Pump Room,Roof Slab Concrete Dimensions,N,Fire Fighting Pump Room,slab,39
+Fire Fighting Tank,Foundation Plan And Sections,B,Fire Fighting Water Tank,fdn,21
+Gate House,Columns Details,N,Guard Room,wall,42
+Gate House,Floors Slab,N,Guard Room,slab,42
+Gate House,Foundation Plan And Sections,N,Guard Room,fdn,42
+Hv - Duct Banks,Foundation Plan And Sections,N,Cable Trenches - HV Cable Duct,fdn,16
+Isolated Phase Bus,Foundation Plan And Sections,B,Isolated Phase Busduct (IBP) - Unit 11 + Isolated Phase Busduct (IBP) - Unit 12,fdn,30
+Lighting Mast,Foundation Plan And Sections,N,not linked (no matching structure in the app),fdn,0
+Oil Holding Pit,Foundation Plan And Sections,N,Oily and Chemical Pit Pump,fdn,10
+SECURITY BUILDING,Columns Details,N,Security Building,wall,46
+SECURITY BUILDING,Floors Slab,N,Security Building,slab,46
+SECURITY BUILDING,Foundation Plan And Sections,N,Security Building,fdn,46
+Septic Tank,Foundation Plan And Sections,B,Septic Tank,fdn,9
+STRUCTURE FOR AUX TRANSFORMER,Foundation Plan And Sections,B,LV Transformer Foundation,fdn,32
+Structure for Diesel Generator,Foundation Plan And Sections,B,Emergency Diesel Generator (EDG),fdn,30
+Structure for Diesel Generator Tank,Foundation Plan And Sections,R,Emergency Diesel Generator (EDG),fdn,30
+STRUCTURE FOR FIN FAN COOLERS,Foundation Plan And Sections,B,Fin Fan Coolers - Unit 11 + Fin Fan Coolers - Unit 12,fdn,30
+STRUCTURE FOR Generator CIRCUIT BREAKER,Foundation Plan And Sections,B,GCB Foundation - Unit 11 + GCB Foundation - Unit 12,fdn,30
+Synchronous Condesner Building,Foundation Plan And Sections,B,Synchronous Condenser Building,fdn,42
+Synchronous Condesner Building,Slab on Grade,N,Synchronous Condenser Building,slab,42
+Synchronous Condesner Unit,Foundation Plan And Sections,B,Synchronous Condenser Foundation - Unit 11 + Synchronous Condenser Foundation - Unit 12,fdn,46
+Syncon Step-Up Transformer,Foundation Plan And Sections,B,Generator Step-up Transformer (GSUT),fdn,32
+Trenches/Duct Banks,Foundation Plan And Sections,B,SC Area - Duct Banks and Manholes + SC Area - Trenches Works For the Remaining Area + SC Area - Trenches Works Under GCB Area + Cable Trenches - Compressed Air & Fire Pump Room,fdn,65
+Electrical Building,Aluminum Doors And Windows Details,N,Main Electrical Building,all,116
+Electrical Building,Aluminum Handrails Details,N,Main Electrical Building,all,116
+Electrical Building,Blockwork Plan And Details,N,Main Electrical Building,all,116
+Electrical Building,Ceiling Plan And Details,N,Main Electrical Building,all,116
+Electrical Building,Flooring Plan And Details,N,Main Electrical Building,slab,116
+Electrical Building,Stairs Plans And Sections,N,Main Electrical Building,stair,116
+Electrical Building,Steel Doors Details,N,Main Electrical Building,all,116
+Electrical Building,Steel Handrail Details,N,Main Electrical Building,all,116
+Electrical Building,Steel Ladder Details,N,Main Electrical Building,all,116
+Electrical Building,Wall Finishing Plan And Details,N,Main Electrical Building,wall,116
+External Fence,Plan And Details,N,not linked (no matching structure in the app),all,0
+Fire Fighting Pump Room,Aluminum Windows Details,N,Fire Fighting Pump Room,all,39
+Fire Fighting Pump Room,Blockwork Plan And Details,N,Fire Fighting Pump Room,all,39
+Fire Fighting Pump Room,Flooring Plan And Details,N,Fire Fighting Pump Room,slab,39
+Fire Fighting Pump Room,Steel Doors Details,N,Fire Fighting Pump Room,all,39
+Fire Fighting Pump Room,Wall Finishing Plan And Details,N,Fire Fighting Pump Room,wall,39
+Layout,Enlargement Plan And Details,N,not linked (no matching structure in the app),all,0
+Parking Shades,Plan And Details,N,Parking Shed,all,1
+SECURITY BUILDING,Aluminum Doors And Windows Details,N,Security Building,all,46
+SECURITY BUILDING,Blockwork Plan And Details,N,Security Building,all,46
+SECURITY BUILDING,Ceiling Plan And Details,N,Security Building,all,46
+SECURITY BUILDING,Flooring Plan And Details,N,Security Building,slab,46
+SECURITY BUILDING,Steel Doors Details,N,Security Building,all,46
+SECURITY BUILDING,Wall Finishing Plan And Details,N,Security Building,wall,46
+Synchronous Condesner Building,Aluminum Windows Details,N,Synchronous Condenser Building,all,42
+Synchronous Condesner Building,Blockwork Plan And Details,N,Synchronous Condenser Building,all,42
+Synchronous Condesner Building,Flooring Plan And Details,N,Synchronous Condenser Building,slab,42
+Synchronous Condesner Building,Roller Shutter Doors Details,N,Synchronous Condenser Building,all,42
+Synchronous Condesner Building,Steel Doors Details,N,Synchronous Condenser Building,all,42
+Synchronous Condesner Building,Steel Handrail Details,N,Synchronous Condenser Building,all,42
+Synchronous Condesner Building,Steel Ladder Details,N,Synchronous Condenser Building,all,42
+Synchronous Condesner Building,Wall Finishing Plan And Details,N,Synchronous Condenser Building,wall,42

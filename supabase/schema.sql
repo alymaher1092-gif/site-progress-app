@@ -180,10 +180,12 @@ alter table public.concerns add column if not exists project text not null defau
 alter table public.map_calibration add column if not exists project text not null default 'mrj';
 create index if not exists progress_entries_project_idx on public.progress_entries (project, recorded_at desc);
 create index if not exists concerns_project_idx on public.concerns (project, created_at desc);
+-- batch 14: optional remaining duration (working days) entered on site
+alter table public.progress_entries add column if not exists remaining_days numeric(6,1) check (remaining_days is null or remaining_days between 0 and 2000);
 create or replace view public.latest_progress with (security_invoker = true) as
   select distinct on (activity_id, coalesce(element_id, ''))
     e.activity_id, e.element_id, e.actual_start, e.actual_finish, e.pct_complete, e.recorded_at,
-    e.review_status, p.full_name as recorded_by, e.project
+    e.review_status, p.full_name as recorded_by, e.project, e.remaining_days
   from public.progress_entries e
   left join public.profiles p on p.id = e.user_id
   where e.review_status <> 'rejected'

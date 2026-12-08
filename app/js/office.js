@@ -121,7 +121,7 @@ function renderReview() {
           <td><b>${esc(e.activity_id)}</b>${e.element_id ? `<div><b>Element: ${esc(elName(e))}</b></div>` : ''}<div class="sub">${esc(a.n)}</div></td>
           <td>${esc(a.a)}<div class="sub">${esc(a.b)} · ${esc(a.t)}</div></td>
           <td>${fmtDate(e.actual_start)}</td><td>${fmtDate(e.actual_finish)}</td>
-          <td class="num"><b>${e.pct_complete}%</b></td>
+          <td class="num"><b>${e.pct_complete}%</b>${e.remaining_days != null ? `<div class="sub">${e.remaining_days} d left</div>` : ''}</td>
           <td class="sub">${a.p ?? ''}%${a.as ? '<br>S ' + fmtDate(a.as) : ''}</td>
           <td>${e.photo_paths?.length ? `<button class="linkbtn" data-photos="${e.id}" type="button">${e.photo_paths.length} 📷</button>` : ''}
               ${e.lat ? `<div class="sub"><a href="https://maps.google.com/?q=${e.lat},${e.lng}" target="_blank" rel="noopener">GPS ±${Math.round(e.gps_accuracy_m || 0)} m</a></div>` : ''}</td>
@@ -252,7 +252,7 @@ function renderExport() {
     <div class="section">
       <h3>What's in the file</h3>
       <ul>
-        <li><b>TASK</b> sheet in P6's Excel import layout: row 1 holds the P6 field names, row 2 the column titles. Activity ID, status, actual start, actual finish, Activity % Complete. Import it in P6 with File, Import, Spreadsheet (XLS/XLSX).</li>
+        <li><b>TASK</b> sheet in P6's Excel import layout: row 1 holds the P6 field names, row 2 the column titles. Activity ID, status, actual start, actual finish, Activity % Complete and Remaining Duration (days; the site's value where one was entered, 0 when finished, otherwise P6's own value so it does not change). Import it in P6 with File, Import, Spreadsheet (XLS/XLSX).</li>
         <li><b>Infra - Element Activities</b>, <b>Infra - Sumps &amp; Valve Ch</b> and <b>Raceways - Activity Tracker</b>: the tracking sheets in their own layout, with Actual Start, Actual Finish and % filled from the site updates (other rows keep the tracking-sheet values). Status, Earned and the other formula columns recalculate.</li>
         <li><b>Progress</b> sheet: the same rows with activity name, area, building, trade, who recorded it and when, and the P6 values before the update, for checking.</li>
         <li>Network activities (manholes, duct banks, pipes, chambers) are worked out from all their elements, ${PID === 'yanbu' ? 'as the average of the elements (each manhole, chamber and pipe counts the same)' : 'weighted by amount'}. Elements without a site update keep their ${PID === 'yanbu' ? 'P6' : 'tracking-sheet'} progress.</li>

@@ -51,29 +51,31 @@ const day = d => d ? new Date(d + 'T00:00:00') : null; // tracking sheets hold p
 function exportExcel({ upTo, includePending, onlyChanged }) {
   const latest = latestByActivity({ includePending, upTo });
   let rows = S.actList.map(a => ({ a, st: stateFor(a, latest) })).filter(r => r.st.upd)
-    .map(({ a, st }) => ({ a, st, e: { activity_id: a.id, pct_complete: st.p, actual_start: st.s, actual_finish: st.f, user_id: st.last?.user_id, recorded_at: st.last?.recorded_at, review_status: st.last?.review_status, note: st.elements ? `Rolled up from ${st.elements} elements` : (st.last?.note || '') } }));
+    .map(({ a, st }) => ({ a, st, e: { activity_id: a.id, pct_complete: st.p, actual_start: st.s, actual_finish: st.f, user_id: st.last?.user_id, recorded_at: st.last?.recorded_at, review_status: st.last?.review_status, remaining_days: st.elements ? null : st.last?.remaining_days ?? null, note: st.elements ? `Rolled up from ${st.elements} elements` : (st.last?.note || '') } }));
   if (onlyChanged) rows = rows.filter(({ e, a }) => Number(e.pct_complete) !== Number(a.p) || (e.actual_start || null) !== (a.as || null) || (e.actual_finish || null) !== (a.af || null));
   rows.sort((x, y) => x.e.activity_id.localeCompare(y.e.activity_id));
 
   // P6 spreadsheet import layout: sheet TASK, row 1 = P6 field names, row 2 = captions, one row per activity.
   // Only the fields being updated are included (Activity ID identifies the row; no WBS, so nothing moves).
+  // Remaining duration (days): the value entered on site; 0 when finished; otherwise P6's own value from the update XER (unchanged).
+  const remOf = (e, a) => e.actual_finish ? 0 : e.remaining_days ?? a.rd ?? null;
   const task = [
-    ['task_code', 'status_code', 'act_start_date', 'act_end_date', 'complete_pct'],
-    ['Activity ID', 'Activity Status', 'Actual Start', 'Actual Finish', 'Activity % Complete'],
-    ...rows.map(({ e, a }) => [e.activity_id, p6Status(e), xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete)]),
+    ['task_code', 'status_code', 'act_start_date', 'act_end_date', 'complete_pct', 'remain_drtn_hr_cnt'],
+    ['Activity ID', 'Activity Status', 'Actual Start', 'Actual Finish', 'Activity % Complete', 'Remaining Duration'],
+    ...rows.map(({ e, a }) => [e.activity_id, p6Status(e), xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete), remOf(e, a)]),
   ];
   const progress = [
-    ['Activity ID', 'Activity Name', 'Area', 'Building', 'Trade', 'Actual Start', 'Actual Finish', '% Complete',
+    ['Activity ID', 'Activity Name', 'Area', 'Building', 'Trade', 'Actual Start', 'Actual Finish', '% Complete', 'Remaining Duration (d, from site)',
       'P6 % (before)', 'P6 Actual Start (before)', 'P6 Actual Finish (before)', 'Planned Qty', 'Unit', 'Recorded By', 'Recorded At', 'Review Status', 'Note'],
-    ...rows.map(({ e, a }) => [e.activity_id, a.n, a.a, a.b, a.t, xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete),
+    ...rows.map(({ e, a }) => [e.activity_id, a.n, a.a, a.b, a.t, xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete), e.remaining_days ?? null,
       a.p ?? null, xdate(a.as), xdate(a.af), a.q ?? null, a.u || '', S.names.get(e.user_id) || '', e.recorded_at ? new Date(e.recorded_at) : null, e.review_status || '', e.note || '']),
   ];
   const inPeriod = S.entries.filter(e => !upTo || isoDay(e.recorded_at) <= upTo);
   const allRows = [
-    ['Recorded At', 'Recorded By', 'Activity ID', 'Element', 'Activity Name', 'Area', 'Building', 'Trade', 'Actual Start', 'Actual Finish', '% Complete',
+    ['Recorded At', 'Recorded By', 'Activity ID', 'Element', 'Activity Name', 'Area', 'Building', 'Trade', 'Actual Start', 'Actual Finish', '% Complete', 'Remaining Duration (d)',
       'Photos', 'Latitude', 'Longitude', 'GPS accuracy (m)', 'Note', 'Review Status', 'Review Note'],
     ...inPeriod.map(e => { const a = act(e); return [new Date(e.recorded_at), S.names.get(e.user_id) || '', e.activity_id, elName(e), a.n, a.a, a.b, a.t,
-      xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete), e.photo_paths?.length || 0, e.lat, e.lng, e.gps_accuracy_m, e.note || '', e.review_status, e.review_note || '']; }),
+      xdate(e.actual_start), xdate(e.actual_finish), Number(e.pct_complete), e.remaining_days ?? null, e.photo_paths?.length || 0, e.lat, e.lng, e.gps_accuracy_m, e.note || '', e.review_status, e.review_note || '']; }),
   ];
 
   const wb = XLSX.utils.book_new();
@@ -106,10 +108,10 @@ function exportExcel({ upTo, includePending, onlyChanged }) {
     ws['!cols'] = widths.map(w => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
-  add(task, 'TASK', [22, 14, 14, 14, 12]);
+  add(task, 'TASK', [22, 14, 14, 14, 12, 12]);
   for (const t of trackTabs) XLSX.utils.book_append_sheet(wb, t.ws, t.name);
-  add(progress, 'Progress', [22, 50, 18, 26, 18, 12, 12, 10, 10, 12, 12, 10, 6, 18, 16, 12, 40]);
-  add(allRows, 'All updates', [16, 18, 22, 22, 50, 18, 26, 18, 12, 12, 10, 8, 11, 11, 8, 40, 12, 30]);
+  add(progress, 'Progress', [22, 50, 18, 26, 18, 12, 12, 10, 12, 10, 12, 12, 10, 6, 18, 16, 12, 40]);
+  add(allRows, 'All updates', [16, 18, 22, 22, 50, 18, 26, 18, 12, 12, 10, 10, 8, 11, 11, 8, 40, 12, 30]);
   XLSX.writeFile(wb, `${PROJECT.name} P6 progress update ${upTo || isoDay(new Date())}.xlsx`, { cellDates: true });
   return rows.length;
 }

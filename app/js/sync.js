@@ -60,6 +60,7 @@ export function syncNow(onProgress = () => {}) {
         actual_start: entry.actual_start || null,
         actual_finish: entry.actual_finish || null,
         pct_complete: entry.pct_complete,
+        remaining_days: entry.remaining_days ?? null,
         note: entry.note || null,
         photo_paths: paths,
         lat: entry.lat ?? null,

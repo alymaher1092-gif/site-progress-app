@@ -57,9 +57,9 @@ function elState(el, actId) {
   const base = el.a.find(x => x[0] === actId);
   let cur = { pct: base ? base[2] : 0, start: base?.[3] || null, finish: base?.[4] || null, at: null, source: 'tracking sheet', w: base ? base[1] : 0 };
   const r = state.remote.get(elKey(actId, el.k));
-  if (r) cur = { ...cur, pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team' };
+  if (r) cur = { ...cur, pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team', rem: r.remaining_days ?? null };
   const l = state.localEl.get(elKey(actId, el.k));
-  if (l && (!cur.at || l.recorded_at > cur.at)) cur = { ...cur, pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced };
+  if (l && (!cur.at || l.recorded_at > cur.at)) cur = { ...cur, pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced, rem: l.remaining_days ?? null };
   cur.status = cur.finish || cur.pct >= 100 ? 'C' : (cur.start || cur.pct > 0 ? 'A' : 'N');
   return cur;
 }
@@ -84,9 +84,9 @@ function current(a) {
   if (state.net?.byAct.has(a.id)) return rollup(a);
   let cur = { pct: a.p, start: a.as, finish: a.af, at: null, source: 'P6' };
   const r = state.remote.get(a.id);
-  if (r) cur = { pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team' };
+  if (r) cur = { pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team', rem: r.remaining_days ?? null };
   const l = state.local.get(a.id);
-  if (l && !l._el && (!cur.at || l.recorded_at > cur.at)) cur = { pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced };
+  if (l && !l._el && (!cur.at || l.recorded_at > cur.at)) cur = { pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced, rem: l.remaining_days ?? null };
   cur.status = cur.finish || cur.pct >= 100 ? 'C' : (cur.start || cur.pct > 0 ? 'A' : 'N');
   return cur;
 }
@@ -724,16 +724,17 @@ function openActivity(id, elId = null) {
         <dt>Area</dt><dd>${esc(a.a)}</dd>
         <dt>Building</dt><dd>${esc(a.b)}</dd>
         <dt>Trade</dt><dd>${esc(a.t)}</dd>
-        <dt>WBS</dt><dd>${esc(a.w)}</dd>
-        <dt>Planned</dt><dd>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</dd>
+        <dt>WBS</dt><dd>${esc(state.wbsPath?.[a.wc] || a.w)}</dd>
+        <dt>Expected</dt><dd>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</dd>
         ${a.q ? `<dt>Quantity</dt><dd>${a.q.toLocaleString()} ${esc(a.u || '')}</dd>` : ''}
         ${(() => { const bl = blOf(a, c.pct); if (!bl) return '';
-          return `<dt>Baseline</dt><dd>${fmtDate(bl.bs)} → ${fmtDate(bl.bf)}${bl.slip > 0 ? ` <span class="tag slip">finish +${bl.slip} d</span>` : bl.slip < 0 ? ` <span class="tag C">${-bl.slip} d early</span>` : ''}</dd>
-          <dt>Planned today</dt><dd>${Math.round(bl.pl)}% in the baseline${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
+          return `<dt>Planned</dt><dd>${fmtDate(bl.bs)} → ${fmtDate(bl.bf)}${bl.slip > 0 ? ` <span class="tag slip">finish +${bl.slip} d</span>` : bl.slip < 0 ? ` <span class="tag C">${-bl.slip} d early</span>` : ''}</dd>
+          <dt>Planned today</dt><dd>${Math.round(bl.pl)}% planned by today${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
           ${bl.mp ? `<dt>Manpower</dt><dd>${bl.mp} ${bl.mp === 1 ? 'person' : 'people'} per day on average <span class="hint">(baseline labour hours ÷ duration)</span></dd>` : ''}`; })()}
         <dt>Now</dt><dd><span class="tag ${c.status}">${STATUS[c.status]} · ${Math.round(c.pct)}%</span>
           <span class="hint">${c.source === 'P6' ? 'from P6 ' + fmtDate(state.dataDate) : c.source === 'tracking sheet' ? 'from tracking sheet ' + fmtDate(state.net.dataDate) : 'updated ' + fmtTime(c.at) + ' by ' + esc(c.source)}</span></dd>
         ${el ? `<dt>Network</dt><dd>${esc(el.net)} · ${esc(el.g)}</dd>` : ''}
+        ${shopDrawingsHtml(a)}
       </dl>
       <div class="two">
         <label class="field">Actual start<input type="date" id="aStart" value="${esc(c.start || '')}" max="${todayISO()}"></label>
@@ -745,6 +746,8 @@ function openActivity(id, elId = null) {
         <input type="number" id="pct" min="0" max="100" step="0.5" inputmode="decimal" value="${c.pct}"></div>
         <div class="quick">${[0, 25, 50, 75, 100].map(v => `<button type="button" data-pct="${v}">${v}%</button>`).join('')}</div>
       </label>
+      ${el ? '' : `<label class="field" id="remField">Remaining duration <span class="hint">optional, working days${a.rd != null ? ` · now ${a.rd} d in P6` : ''}</span>
+        <input type="number" id="remDays" min="0" max="2000" step="1" inputmode="numeric" placeholder="days left to finish" value="${c.rem ?? ''}"></label>`}
       <div class="field" style="display:grid;gap:6px"><b style="font-size:14px">Photos</b>
         <div class="thumbs" id="thumbs"></div>
         <div class="photo-add">
@@ -758,7 +761,8 @@ function openActivity(id, elId = null) {
     </form>`;
 
   const pct = $('#pct', sheet), range = $('#pctRange', sheet), start = $('#aStart', sheet), finish = $('#aFinish', sheet);
-  const setPct = v => { pct.value = v; range.value = v; if (Number(v) > 0 && !start.value) start.value = todayISO(); if (Number(v) >= 100 && !finish.value) finish.value = todayISO(); };
+  const rem = $('#remDays', sheet);
+  const setPct = v => { pct.value = v; range.value = v; if (Number(v) > 0 && !start.value) start.value = todayISO(); if (Number(v) >= 100 && !finish.value) finish.value = todayISO(); if (Number(v) >= 100 && rem) rem.value = ''; };
   range.oninput = () => setPct(range.value);
   pct.oninput = () => { range.value = pct.value; };
   sheet.querySelectorAll('[data-pct]').forEach(b => b.onclick = () => setPct(b.dataset.pct));
@@ -793,8 +797,10 @@ function openActivity(id, elId = null) {
     const err = $('#formErr', sheet);
     const p = Number(pct.value);
     const today = todayISO();
+    const rd = !rem || rem.value.trim() === '' || p >= 100 ? null : Number(rem.value);
     const problem =
       Number.isNaN(p) || p < 0 || p > 100 ? '% complete must be between 0 and 100.' :
+      rd !== null && (Number.isNaN(rd) || rd < 0 || rd > 2000) ? 'Remaining duration must be a number of days from 0 to 2000.' :
       finish.value && !start.value ? 'Enter the actual start before the actual finish.' :
       finish.value && finish.value < start.value ? 'Actual finish cannot be before actual start.' :
       (start.value > today || finish.value > today) ? 'Dates cannot be in the future.' :
@@ -809,7 +815,7 @@ function openActivity(id, elId = null) {
     const entry = {
       id: uuid(), activity_id: a.id, element_id: elId || null,
       actual_start: start.value || null, actual_finish: finish.value || null, pct_complete: p,
-      note: $('#note', sheet).value.trim(), photo_count: photos.length,
+      remaining_days: rd, note: $('#note', sheet).value.trim(), photo_count: photos.length,
       lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null,
       recorded_at: new Date().toISOString(), synced: false, user_email: state.user?.email || null,
     };
@@ -823,11 +829,22 @@ function openActivity(id, elId = null) {
   showSheet();
 }
 
+// Shop drawing status from the engineering (E1) log, tools/shop_drawings.py
+const SD_STATUS = { A: ['Approved', 'C'], B: ['Approved with comments', 'C'], C: ['Revise & resubmit', 'over'], D: ['Rejected', 'over'], R: ['Submitted, awaiting reply', 'A'], N: ['Not submitted', 'N'] };
+function shopDrawingsHtml(a) {
+  const sd = state.sd, ix = sd?.a?.[a.id];
+  if (!ix?.length) return sd ? `<dt>Shop drawings</dt><dd><span class="hint">none linked in the engineering log of ${fmtDate(sd.date)}</span></dd>` : '';
+  return `<dt>Shop drawings</dt><dd><div class="sdl">${ix.map(i => sd.d[i]).map(d => { const [lab, cls] = SD_STATUS[d[2]] || [d[2], 'N'];
+    return `<div class="sdi"><span class="tag ${cls}">${d[2] === 'N' || d[2] === 'R' ? '' : esc(d[2]) + ' · '}${lab}</span> ${esc(d[1])}<span class="hint">${
+      d[5] ? ' · reply ' + fmtDate(d[5]) : d[4] ? ' · submitted ' + fmtDate(d[4]) : d[3] ? ' · due ' + fmtDate(d[3]) : ''}</span></div>`; }).join('')}
+    <div class="hint">Engineering log of ${fmtDate(sd.date)}</div></div></dd>`;
+}
+
 function historyHtml(id, elId = null) {
   const mine = [...(state._entries || [])].filter(e => e.activity_id === id && (e.element_id || null) === elId);
   if (!mine.length) return '';
   return `<div class="field" style="display:grid;gap:6px"><b style="font-size:14px">My earlier updates</b><div class="history">${
-    mine.map(e => `<div class="item">${fmtTime(e.recorded_at)} · ${e.pct_complete}% · ${e.synced ? 'synced' : 'not synced'}${e.note ? ' · ' + esc(e.note) : ''}</div>`).join('')}</div></div>`;
+    mine.map(e => `<div class="item">${fmtTime(e.recorded_at)} · ${e.pct_complete}%${e.remaining_days != null ? ` · ${e.remaining_days} d left` : ''} · ${e.synced ? 'synced' : 'not synced'}${e.note ? ' · ' + esc(e.note) : ''}</div>`).join('')}</div></div>`;
 }
 
 function getPosition() {
@@ -860,7 +877,7 @@ function openActivityElements(a) {
   sheet.innerHTML = `<div class="head"><div style="flex:1"><div class="id" style="font-size:12px;color:var(--muted)">${esc(a.id)}</div><h2>${esc(a.n)}</h2>
       <div class="hint">Tracked per element. Tap an element to update it. ${STATUS[c.status]} · ${c.pct}% overall, ${c.parts.every(x => !x.s.w) ? 'the average of its ' + c.parts.length + ' elements' : 'weighted by amount'}.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body"><dl class="facts"><dt>Planned</dt><dd>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</dd>
+    <div class="body"><dl class="facts"><dt>Expected</dt><dd>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</dd>
       <dt>Actual</dt><dd>${fmtDate(c.start)} → ${fmtDate(c.finish)}</dd></dl>
       <div class="list">${c.parts.map(p => elCard(p.el, a.id)).join('')}</div></div>`;
   $('.close', sheet).onclick = () => sheet.close();
@@ -1028,7 +1045,7 @@ function openBuilding(b) {
         <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> ${b.range ? `(${b.part_note || `${b.range[0]}–${b.range[1]}% of the activities' average`})` : `average of ${acts.length} activities`}
           <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div></dd>
         <dt>Status</dt><dd><span class="tag C">${n('C')} completed</span> <span class="tag A">${n('A')} in progress</span> <span class="tag N">${n('N')} not started</span>${late ? ` <span class="tag local">${late} past planned finish</span>` : ''}</dd>
-        <dt>Planned</dt><dd>${fmtDate(ps[0])} → ${fmtDate(pf[pf.length - 1])}</dd>
+        <dt>Expected</dt><dd>${fmtDate(ps[0])} → ${fmtDate(pf[pf.length - 1])}</dd>
         <dt>Actual start</dt><dd>${fmtDate(starts[0])}</dd>
         ${vTot ? `<dt>Value</dt><dd>${sar(vAct)} earned of ${sar(vTot)}</dd>` : ''}
         ${trades.length ? `<dt>Trades left</dt><dd>${esc(trades.join(', '))}</dd>` : ''}
@@ -1275,7 +1292,8 @@ async function boot() {
   $('#view').innerHTML = '<div class="empty">Loading activities…</div>';
   const res = await fetch(dataUrl('activities.json'));
   const data = await res.json();
-  state.activities = data.activities; state.dataDate = data.dataDate;
+  state.activities = data.activities; state.dataDate = data.dataDate; state.wbsPath = data.wbsPath || {};
+  fetch(dataUrl('shopdrawings.json')).then(r => r.ok ? r.json() : null).then(d => { state.sd = d; }).catch(() => {});
   state.byId = new Map(state.activities.map(a => [a.id, a]));
   const net = await (await fetch(dataUrl('network.json'))).json();
   const byAct = new Map();

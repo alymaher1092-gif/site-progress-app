@@ -147,6 +147,26 @@ export function renderDash(el, o) {
       t.total += a.q; t.plan += a.q * shareElapsed(bs, bf, todayEnd); t.act += a.q * p / 100; qty.set(k, t);
     }
   }
+  // Yanbu (Aly, 8-Dec): quantities from the QS master sheet, progress from the matching P6 activities
+  let boqAmt = null;
+  if (D.boq) {
+    qty.clear(); boqAmt = { total: 0, plan: 0, act: 0 };
+    const setShare = D.boq.sets.map(ids => {
+      let w = 0, pl = 0, ac = 0;
+      for (const id of ids) {
+        const a = byId.get(id), r = D.values[id]; if (!a || !r) continue;
+        const wt = r[0] || 1; w += wt;
+        pl += wt * shareElapsed(r[1], r[2], todayEnd); ac += wt * Math.min(100, pctOf(a)) / 100;
+      }
+      return w ? [pl / w, ac / w] : [0, 0];
+    });
+    for (const [name, u, q, amt, si] of D.boq.rows) {
+      const [sp, sa] = setShare[si] || [0, 0], k = name + '|' + u;
+      const t = qty.get(k) || { trade: name, u, total: 0, plan: 0, act: 0 };
+      t.total += q; t.plan += q * sp; t.act += q * sa; qty.set(k, t);
+      boqAmt.total += amt; boqAmt.plan += amt * sp; boqAmt.act += amt * sa;
+    }
+  }
   const late30 = slips.filter(r => r.d > 30).length;
   const topSlip = slips.filter(r => r.d > 0).sort((x, y) => (y.d - x.d) || (y.v - x.v)).slice(0, 15);
   const UNITS = ['m3', 'm2', 'm', 'Ton'];
@@ -174,7 +194,7 @@ export function renderDash(el, o) {
       <div class="hint">Baseline ${esc(bl.baseline_name || '')}${bl.fallback_count ? ` (${bl.fallback_count} re-coded activities still from ${esc(bl.fallback_name || 'the previous baseline')})` : ''}.</div>
       ${sCurve(D, byId, pctOf, today)}`)}
     ${sec('qty', 'Quantities: planned to date and done', `
-      <div class="hint">Trades with work planned or done to date. Planned spreads each activity's quantity over its baseline dates; done = quantity × current %.</div>
+      <div class="hint">${boqAmt ? `Quantities from the QS master sheet${D.boq.source ? ' (' + esc(D.boq.source) + ')' : ''}; progress from the matching P6 activities (baseline dates for planned, current % for done). BOQ value earned ${sar(boqAmt.act)} of ${sar(boqAmt.total)}, ${sar(boqAmt.plan)} planned to date.` : `Trades with work planned or done to date. Planned spreads each activity's quantity over its baseline dates; done = quantity × current %.`}</div>
       ${qrows.map((t, i) => { const head = i === 0 || qrows[i - 1].u !== t.u ? `<div class="qhead">${esc(t.u === 'm3' ? 'Cubic metres (m³)' : t.u === 'm2' ? 'Square metres (m²)' : t.u === 'm' ? 'Metres' : t.u === 'Ton' ? 'Tonnes' : t.u === 'No.' ? 'Numbers' : t.u)}</div>` : ''; const pP = t.plan / t.total * 100, aP = t.act / t.total * 100, behind = aP + 0.05 < pP;
         return `${head}<div class="drow ${behind ? 'behind' : ''}"><div class="top"><b>${esc(t.trade)}</b><span><em>${n1(t.act)}</em> of ${n1(t.plan)} planned · total ${n1(t.total)}</span></div>
           <div class="dbar"><i style="width:${Math.min(100, aP)}%;${behind ? 'background:var(--warn)' : ''}"></i><s style="left:${Math.min(99.5, pP)}%"></s></div></div>`; }).join('') || '<div class="empty">No quantities.</div>'}`)}

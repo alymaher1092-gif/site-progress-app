@@ -1,6 +1,6 @@
 """Yanbu Substation: build the app data from the P6 update and baseline .xer files.
 
-Usage: python3 tools/yanbu_xer.py "<update .xer>" "<baseline .xer>" [YYYY-MM] [--lookahead "<target .xlsm>"]
+Usage: python3 tools/yanbu_xer.py "<update .xer>" "<baseline .xer>" [YYYY-MM] [--lookahead "<target .xlsm>"] [--qs "<Master Sheet QS .xlsx>"]
 
 Writes app/data/yanbu/activities.json, dashboard.json, network.json (empty) and tracking.json (empty).
 - Activities: every construction task (WBS "Construction"). Area = WBS level 2, Building = the structure's
@@ -8,10 +8,12 @@ Writes app/data/yanbu/activities.json, dashboard.json, network.json (empty) and 
   work group = "CC5 - Division". Quantity = the activity's material resource (planned qty and unit).
 - Value of work = budgeted cost of resource "HE-P" (the project's unit-price resource), from the baseline.
 - Manpower = baseline labour hours / planned duration hours, rounded up (same rule as Mourjan).
-- Lookahead from the monthly target workbook (--lookahead, sheet "Convert": P6 layout with Activity ID, Start,
-  Finish, Performance % Complete). It lists the month's activities but no target %, so: start-of-month % =
-  Performance %, target % = 100 if the sheet's finish is in the month, else the share of its remaining
-  duration that falls in the month. Value = HE-P baseline value.
+- Lookahead from the monthly target workbook (--lookahead, first sheet: P6 layout with Activity ID, Start,
+  Finish, Schedule % Complete, Performance % Complete). Aly (8-Dec): Schedule % Complete is the target % at
+  month end; start-of-month % = Performance %. Value = HE-P baseline value.
+- Quantities (--qs, tab "Master sheet QS"): Aly (8-Dec) wants the QS quantities (more accurate) with progress
+  from P6. Each BOQ line x QS building is linked to the P6 activities of the matching building and trade
+  (QS_BLD / item rules below); the app works out done / planned quantity from their progress.
 - Without --lookahead: every activity the current schedule plans in the month.
   Start-of-month % = P6 % at the data date; target % = 100 if it is planned to finish in the month,
   else the share of its remaining duration planned by month end.
@@ -89,6 +91,82 @@ def parse(p):
     return T, path, tc, res
 
 
+# QS building -> P6 buildings (activities.json "b")
+QS_BLD = {
+    'Access Road (900m)': ['Main Roads'], 'Roads': ['Main Roads'], 'Air compressor sunshade': ['Compressed Air Building'],
+    'Car Park': ['Parking Shed'], 'Chemical Holding Pit': ['Oily and Chemical Pit Pump'], 'Oil Holding Pit': ['Oily and Chemical Pit Pump'],
+    'CIRCUIT BREAKER': ['GCB Foundation - Unit 11', 'GCB Foundation - Unit 12'],
+    'CURRENT LIMITING REACTOR': ['Current Limiting Reactor (CLR) Foundation'], 'DIESEL GENERATOR': ['Emergency Diesel Generator (EDG)'],
+    'ELECTRICAL BUILDING': ['Main Electrical Building'], 'FIN FAN COOLERS': ['Fin Fan Coolers - Unit 11', 'Fin Fan Coolers - Unit 12'],
+    'Fire Fighting Pump Room': ['Fire Fighting Pump Room'], 'Fire Fighting Tank': ['Fire Fighting Water Tank'], 'Gate House': ['Guard Room'],
+    'x-ray building': ['Security Building'], 'GSUT': ['Generator Step-up Transformer (GSUT)'],
+    'HV Cables Direct buired & Ducts': ['Cable Trenches - HV Cable Duct'],
+    'IPB Supports': ['Isolated Phase Busduct (IBP) - Unit 11', 'Isolated Phase Busduct (IBP) - Unit 12'],
+    'Isolated Phase Bus': ['Isolated Phase Busduct (IBP) - Unit 11', 'Isolated Phase Busduct (IBP) - Unit 12'],
+    'Miscellaneous': ['Other concrete works'], 'Pipe Way': ['Sleepers', 'Sleepers (Synchronous Area)'],
+    'POTABLE WATER PUMPS': ['Service / Potable Water Pumps'], 'SERVICE WATER PUMPS': ['Service / Potable Water Pumps'],
+    'SERVICE POTABLE WATER TANK': ['Service / Potable Water Tank'], 'Septic Tank': ['Septic Tank'], 'Service Transformer': ['LV Transformer Foundation'],
+    'Synchronous Condenser Building': ['Synchronous Condenser Building'],
+    'SYNCON UNIT': ['Synchronous Condenser Foundation - Unit 11', 'Synchronous Condenser Foundation - Unit 12'],
+    'Trenches & Ducts': ['Cable Trenches - Compressed Air & Fire Pump Room', 'SC Area - Trenches Works For the Remaining Area',
+                         'SC Area - Trenches Works Under GCB Area', 'SC Area - Duct Banks and Manholes'],
+    'Networks': ['Chemical Networks', 'Oily Networks', 'Sewage Networks', 'Storm Networks', 'Irrigation Networks', 'Potable water Networks', 'Service Networks'],
+}
+QS_UNIT = {'CBM': 'm3', 'SQM': 'm2', 'MTR': 'm', 'TON': 'Ton', 'ECH': 'No.'}
+
+
+def qs_line(item, desc, unit):
+    """(dashboard line name, test on a P6 activity) for one BOQ line."""
+    d = (desc or '').lower(); t = lambda *ts: (lambda a: a['t'] in ts)
+    if item == 'Concrete':
+        if unit == 'CBM': return ('Concrete', t('Pc -Pouring') if 'plain' in d else t('RC -Pouring'))
+        if 'screed' in d: return ('Screed', t('Screed'))
+        if 'lightweight' in d: return ('Lightweight concrete', lambda a: 'light' in a['n'].lower() or a['w'] == 'lightweight concrete')
+        return ('Waterstops & joints', t('RC -Pouring'))
+    if item in ('Excavation', 'Disp'): return ('Excavation' if item == 'Excavation' else 'Disposal', t('Excavation'))
+    if item and item.endswith('Network'): return (item, lambda a: a['b'].lower().startswith(item.split()[0].lower()))
+    R = {'RFT.': ('Reinforcement', t('RFT')), 'Embedded': ('Embedded items', t('Empded')), 'Misc. Embedded': ('Embedded items', t('Empded')),
+         'Backfilling': ('Backfilling', t('Back Filling', 'compaction')), 'Insulation': ('Insulation', t('Insulation')),
+         'Roof System': ('Roof system', t('Insulation')), 'Epoxy': ('Epoxy', t('EPOXY PAINT')), 'Int.Plaster': ('Plaster', t('Plaster')),
+         'EXt.Plaster': ('Plaster', t('Plaster')), 'BLockWorks': ('Blockworks', t('Masonary')),
+         'Flooring': ('Flooring', t('Ceramic', 'Cement Tiles', 'Granite', 'Finishing')), 'Wall Finishing': ('Wall finishing', t('Ceramic', 'Paint')),
+         'Raised Floor': ('Raised floor', t('RAISED FLOOR')), 'False Ceiling': ('False ceiling', t('gypsum board panels')),
+         'Doors': ('Doors', t('Openings')), 'Windows': ('Windows', t('Openings')), 'Misc. Metal': ('Misc. metal', t('Metals')),
+         'Conduit': ('Conduits & earthing', t('MEP', 'Electrical', 'Empded')), 'Plumbing': ('Plumbing', t('MEP')),
+         'Roads': ('Roads', lambda a: True), 'Fence': ('Fence', lambda a: True)}
+    return R.get(item, (item or 'Other', lambda a: True))
+
+
+def read_qs(xlsx, acts):
+    import openpyxl
+    ws = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)['Master sheet QS']
+    R = list(ws.iter_rows(values_only=True))
+    hdr = next(i for i, r in enumerate(R) if r[1] == 'Item Code')
+    H = R[hdr]
+    cols = {j: str(H[j]).strip() for j in range(6, len(H)) if H[j] and str(H[j]).strip() in QS_BLD}
+    item_col = next(j for j, v in enumerate(H) if v and str(v).strip() == 'Items') if 'Items' in [str(v).strip() for v in H if v] else 52
+    byb = collections.defaultdict(list)
+    for a in acts: byb[a['b']].append(a)
+    sets, key_of, rows, skipped = [], {}, collections.defaultdict(lambda: [0.0, 0.0]), collections.Counter()
+    for r in R[hdr + 1:]:
+        if not r[2] or not isinstance(r[5], (int, float)): continue
+        unit = QS_UNIT.get(str(r[3]).strip().upper())
+        if not unit or unit == 'No.': continue
+        name, test = qs_line(r[item_col], r[2], str(r[3]).strip().upper())
+        for j, bld in cols.items():
+            q = r[j]
+            if not isinstance(q, (int, float)) or q <= 0: continue
+            pool = [a for b in QS_BLD[bld] for a in byb.get(b, [])]
+            if not pool: skipped[bld] += q * r[5]; continue
+            ids = sorted(a['id'] for a in pool if test(a)) or sorted(a['id'] for a in pool)
+            k = tuple(ids)
+            if k not in key_of: key_of[k] = len(sets); sets.append(list(k))
+            x = rows[(name, unit, key_of[k])]; x[0] += q; x[1] += q * r[5]
+    out = [[n, u, round(q, 3), round(v, 2), k] for (n, u, k), (q, v) in rows.items()]
+    print('QS lines', len(out), 'id sets', len(sets), 'BOQ amount', round(sum(x[3] for x in out)), 'not in P6 (SAR)', {k: round(v) for k, v in skipped.items()})
+    return {'source': os.path.basename(xlsx), 'rows': out, 'sets': sets}
+
+
 def target_rows(xlsx):
     import openpyxl
     ws = openpyxl.load_workbook(xlsx, read_only=True, data_only=True).worksheets[0]
@@ -103,13 +181,16 @@ def target_rows(xlsx):
     for r in rows[1:]:
         aid = str(r[H['Activity ID']] or '').strip()
         if not aid.startswith('YA.'): continue
-        out[aid] = (d(r[H['Start']]), d(r[H['Finish']]), float(r[H['Performance % Complete']] or 0) * 100)
+        out[aid] = (d(r[H['Start']]), d(r[H['Finish']]), float(r[H['Performance % Complete']] or 0) * 100,
+                    float(r[H['Schedule % Complete']] or 0) * 100)
     return out
 
 
 def main():
     args = sys.argv[1:]
-    la_file = None
+    la_file = qs_file = None
+    if '--qs' in args:
+        i = args.index('--qs'); qs_file = args[i + 1]; del args[i:i + 2]
     if '--lookahead' in args:
         i = args.index('--lookahead'); la_file = args[i + 1]; del args[i:i + 2]
     sys.argv = [sys.argv[0]] + args
@@ -171,13 +252,10 @@ def main():
     TG = target_rows(la_file) if la_file else None
     for a in (acts if TG else []):
         if a['id'] not in TG: continue
-        s0, f0, p0 = TG[a['id']]
+        s0, f0, p0, tgt = TG[a['id']]
         v = values.get(a['id'], [0])[0]
-        if not s0 or not f0: continue
-        es = max(s0, dt.date.fromisoformat(data_date)) if p0 > 0 else s0
-        if f0 <= m1: tgt = 100.0
-        else: tgt = round(p0 + (100 - p0) * max(0.0, ((m1 - es).days + 1) / max(1, (f0 - es).days + 1)), 1)
-        if tgt <= p0: continue
+        if not s0 or not f0 or tgt <= p0: continue
+        tgt = round(tgt, 1)
         rows.append([a['id'], v, round(p0, 1), tgt, max(s0, m0).isoformat(), min(f0, m1).isoformat(), a['a'], a['b'], a['t']])
     for a in ([] if TG else acts):
         v = values.get(a['id'], [0])[0]
@@ -201,11 +279,12 @@ def main():
                             'baseline_name': B['PROJECT']['r'][0]['proj_short_name'], 'baseline_file': os.path.basename(base)},
                'values': values, 'mp': mp,
                'lookahead': {'name': m0.strftime('%b') + (' - Target' if TG else ' - Schedule lookahead'), 'month': month, 'target_date': m1.isoformat(),
-                             'source': (f'the {os.path.basename(la_file)} sheet (target = 100% if it finishes this month, else the share of its duration in the month)'
+                             'source': (f'the {os.path.basename(la_file)} sheet (target = Schedule % Complete at month end, from Performance %)'
                                         if TG else 'the P6 update of ' + data_date + ' (activities planned this month)'),
                              'eng_label': 'By building', 'rows': rows},
                # Quantities section: concrete trades merged into one line; Formwork / curing carry the
                # concrete volume again, so they are left out of m3.
+               **({'boq': read_qs(qs_file, acts)} if qs_file else {}),
                'qty': {'concrete': ['Pc -Pouring', 'RC -Pouring'], 'drop': {'m3': ['Formwork', 'Curring', 'Civil', 'Other'], 'Ton': ['Formwork', 'Other'], 'm2': ['Other', 'RC -Pouring']},
                        'insulation': True}},
               open(os.path.join(OUT, 'dashboard.json'), 'w'), separators=(',', ':'))

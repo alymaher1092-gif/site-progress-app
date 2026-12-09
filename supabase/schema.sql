@@ -191,3 +191,39 @@ create or replace view public.latest_progress with (security_invoker = true) as
   where e.review_status <> 'rejected'
   order by activity_id, coalesce(element_id, ''), recorded_at desc;
 grant select on public.latest_progress to authenticated;
+
+-- 9. Per-user project access (9-Dec-2026) -------------------------------------
+-- profiles.projects: the projects a user may open, e.g. '{yanbu}'. Null = every project (all existing users).
+-- Rows of other projects are hidden from that user and cannot be written.
+alter table public.profiles add column if not exists projects text[];
+
+create or replace function public.can_see(p text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select projects is null or p = any(projects) from public.profiles where id = auth.uid()), true);
+$$;
+
+drop policy if exists "team reads progress" on public.progress_entries;
+create policy "team reads progress" on public.progress_entries for select to authenticated using (public.can_see(project));
+drop policy if exists "users add own progress" on public.progress_entries;
+create policy "users add own progress" on public.progress_entries for insert to authenticated
+  with check (user_id = auth.uid() and review_status = 'pending' and public.can_see(project));
+drop policy if exists "reviewers review progress" on public.progress_entries;
+create policy "reviewers review progress" on public.progress_entries for update to authenticated
+  using (public.is_reviewer() and public.can_see(project)) with check (public.is_reviewer() and public.can_see(project));
+
+drop policy if exists "team reads concerns" on public.concerns;
+create policy "team reads concerns" on public.concerns for select to authenticated using (public.can_see(project));
+drop policy if exists "users add own concerns" on public.concerns;
+create policy "users add own concerns" on public.concerns for insert to authenticated
+  with check (user_id = auth.uid() and status = 'open' and public.can_see(project));
+drop policy if exists "owner or reviewer updates concerns" on public.concerns;
+create policy "owner or reviewer updates concerns" on public.concerns for update to authenticated
+  using ((user_id = auth.uid() or public.is_reviewer()) and public.can_see(project))
+  with check ((user_id = auth.uid() or public.is_reviewer()) and public.can_see(project));
+
+drop policy if exists "team reads calibration" on public.map_calibration;
+create policy "team reads calibration" on public.map_calibration for select to authenticated using (public.can_see(project));
+drop policy if exists "reviewers calibrate map" on public.map_calibration;
+create policy "reviewers calibrate map" on public.map_calibration for insert to authenticated
+  with check (public.is_reviewer() and created_by = auth.uid() and public.can_see(project));
+-- Give a user Yanbu only:  update public.profiles set projects = '{yanbu}' where id = (select id from auth.users where email = '<email>');

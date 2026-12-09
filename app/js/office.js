@@ -1,4 +1,4 @@
-import { PID, PROJECT, PROJECTS, dataUrl, switchProject } from './project.js';
+import { PID, PROJECT, PROJECTS, dataUrl, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
 import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
@@ -394,8 +394,10 @@ async function start(user) {
     await supa.auth.signOut();
     return renderLogin('This account is not a reviewer. Ask the admin to set your role to reviewer in the profiles table.');
   }
+  await loadMyProjects(supa, user.id);
+  $('#projSel').innerHTML = visibleProjects().map(([k, p]) => `<option value="${k}" ${k === PID ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   $('#who').innerHTML = `${esc(prof.full_name || user.email)} <button id="so" type="button">Sign out</button>`;
-  $('#so').onclick = async () => { await supa.auth.signOut(); renderLogin(); };
+  $('#so').onclick = async () => { await supa.auth.signOut(); forgetMyProjects(); renderLogin(); };
   $('#otabs').hidden = false;
   $('#view').innerHTML = '<div class="empty">Loading updates…</div>';
   await loadEntries();
@@ -405,7 +407,7 @@ async function start(user) {
 
 async function boot() {
   const ps = $('#projSel');
-  ps.innerHTML = Object.entries(PROJECTS).map(([k, p]) => `<option value="${k}" ${k === PID ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  ps.innerHTML = visibleProjects().map(([k, p]) => `<option value="${k}" ${k === PID ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   ps.onchange = () => switchProject(ps.value);
   document.title = `Progress Review · ${PROJECT.name}`;
   document.querySelectorAll('#otabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });

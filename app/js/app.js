@@ -1,5 +1,5 @@
 import { store } from './store.js';
-import { PID, PROJECT, PROJECTS, dataUrl, lsKey, switchProject } from './project.js';
+import { PID, PROJECT, PROJECTS, dataUrl, lsKey, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
 import { compressPhoto } from './photos.js';
 import { renderDash, sar, baselineOf } from './dashboard.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
@@ -370,7 +370,7 @@ async function renderSettings() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   $('#view').innerHTML = `<div class="settings">
     <div class="section"><h3>Project</h3>
-      <div class="chips">${Object.entries(PROJECTS).map(([k, p]) => `<button type="button" data-proj="${k}" class="${k === PID ? 'on' : ''}">${esc(p.name)}</button>`).join('')}</div>
+      <div class="chips">${visibleProjects().map(([k, p]) => `<button type="button" data-proj="${k}" class="${k === PID ? 'on' : ''}">${esc(p.name)}</button>`).join('')}</div>
       <div class="hint">Each project keeps its own activities, updates, photos and concerns. Updates not yet synced stay on this phone and sync next time you open that project.</div>
     </div>
     <div class="section"><h3>Account</h3>
@@ -386,7 +386,7 @@ async function renderSettings() {
       <div id="calInfo" class="hint">Checking calibration…</div>
       <button class="btn" id="calBtn" type="button">Calibrate map</button>
     </div>
-    <div class="section" id="exportSec" hidden><h3>Export for P6 (admin)</h3>
+    <div class="section" id="exportSec" hidden><h3>Export for P6 (reviewers)</h3>
       <div class="hint">Same Excel as the office page: newest approved update per activity up to the cut-off, laid out for the P6 import. Needs internet.</div>
       <label class="field">Cut-off (data date)<input type="date" id="exCut" value="${todayISO()}"></label>
       <label class="check"><input type="checkbox" id="exPend"> Also include updates still waiting for review</label>
@@ -408,11 +408,11 @@ async function renderSettings() {
   $('#view').querySelectorAll('[data-proj]').forEach(b => b.onclick = () => switchProject(b.dataset.proj));
   $('#syncHere').onclick = () => runSync();
   $('#calBtn').onclick = startCalibration;
-  myRole().then(r => { if (r === 'admin' && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; } });
+  myRole().then(r => { if (['admin', 'reviewer'].includes(r) && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; } });
   getCalibration().then(c => { const el = $('#calInfo'); if (el) el.textContent = c ? `Calibrated ${fmtTime(c.savedAt)} from ${c.points?.length || 2} points${c.points?.length > 2 && c.rms != null ? ` (average error ${c.rms.toFixed(1)} m)` : ` (${c.gridDist.toFixed(0)} m apart)`}. Recalibrate only if "Near me" looks wrong.` : 'Not calibrated yet. Stand at two or more known points on site to line up GPS with the drawing.'; });
   $('#signOut')?.addEventListener('click', async () => {
     if (await pendingCount() && !confirm('Some updates are not synced yet. They stay on this phone. Sign out anyway?')) return;
-    await supa.auth.signOut(); state.user = null; render();
+    await supa.auth.signOut(); state.user = null; forgetMyProjects(); render();
   });
 }
 
@@ -478,7 +478,7 @@ function renderLogin() {
     $('#loginErr').textContent = '';
     const { data, error } = await supa.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
     if (error) { $('#loginErr').textContent = navigator.onLine ? error.message : 'No internet. Signing in needs a connection the first time.'; return; }
-    state.user = data.user; render(); maybeAutoSync();
+    state.user = data.user; await loadMyProjects(supa, data.user.id); render(); maybeAutoSync();
   };
 }
 
@@ -1292,7 +1292,7 @@ async function saveCalibration() {
 function openProjectPicker() {
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Choose project</h2></div><button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body"><div class="list">${Object.entries(PROJECTS).map(([k, p]) => `<button class="card" type="button" data-proj="${k}"><div class="name">${esc(p.full)}</div>${k === PID ? '<div class="meta"><span class="tag C">Open now</span></div>' : ''}</button>`).join('')}</div>
+    <div class="body"><div class="list">${visibleProjects().map(([k, p]) => `<button class="card" type="button" data-proj="${k}"><div class="name">${esc(p.full)}</div>${k === PID ? '<div class="meta"><span class="tag C">Open now</span></div>' : ''}</button>`).join('')}</div>
     <div class="hint" style="margin-top:8px">Each project keeps its own activities, updates, photos and concerns.</div></div>`;
   sheet.querySelector('.close').onclick = () => sheet.close();
   sheet.querySelectorAll('[data-proj]').forEach(b => b.onclick = () => { sheet.close(); switchProject(b.dataset.proj); });
@@ -1330,6 +1330,7 @@ async function boot() {
     const { data: { session } } = await supa.auth.getSession();
     state.user = session?.user || null;
     supa.auth.onAuthStateChange((_ev, s) => { state.user = s?.user || null; });
+    if (state.user) loadMyProjects(supa, state.user.id);
   }
   render();
   refreshSyncButton();

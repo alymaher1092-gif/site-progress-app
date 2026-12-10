@@ -1,6 +1,7 @@
 """Rebuild the Mourjan infra network elements (app/data/network.json) from the infra tracking sheet.
 
-Usage: python3 tools/infra_tracking.py "<NN-MRJ_Infra_Tracking_Sheet.xlsx>"
+Usage: python3 tools/infra_tracking.py "<NN-MRJ_Infra_Tracking_Sheet.xlsx>" [--data-date YYYY-MM-DD]
+(--data-date: cut-off of the progress in the sheet when its "Data date" cell was not updated, e.g. sheet 15 = 03-Dec-26)
 Then run: tools/infra_dxf.py "<19- Mech ... .dxf>" → tools/dxf_names.py "<annotation-report.xlsx>" →
 tools/cad_template.py, and tools/tracking_template.py "<infra sheet>" "<raceways sheet>" for the export tabs.
 
@@ -62,7 +63,7 @@ for k, rs in rows.items():
     log.append(['added', k, ne['net'], ne['g'], ne['n'], len(ne['a'])])
 
 N['elements'] = out
-N['dataDate'] = day(dd) or N.get('dataDate')
+N['dataDate'] = sys.argv[sys.argv.index('--data-date') + 1] if '--data-date' in sys.argv else day(dd) or N.get('dataDate')
 json.dump(N, open(NF, 'w'), separators=(',', ':'))
 with open(os.path.join(os.path.dirname(__file__), 'infra-tracking-changes.csv'), 'w', newline='') as fh:
     w = csv.writer(fh); w.writerow(['Change', 'Element ID', 'Network', 'Group', 'Element', 'Activities']); w.writerows(log)

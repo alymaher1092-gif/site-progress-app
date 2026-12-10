@@ -116,3 +116,17 @@ Open `<your app address>/office.html` on a computer. Only users whose role is `r
 - **Yanbu data**: `python3 tools/yanbu_xer.py "<update .xer>" "<baseline .xer>" [YYYY-MM]` writes `app/data/yanbu/activities.json` and `dashboard.json`. Construction activities only (776 in the 02-Dec-2026 update). Area = WBS level 2, building = the structure's WBS node, trade = code "CC5 - Sub.Trade". Value of work = resource "HE-P" from the baseline (Rev.02, 43.5M SAR). The lookahead is worked out from the schedule (activities planned in the month) until there is an agreed lookahead sheet. Infra is kept as plain activities (no per-element network tracking).
 - **Yanbu lookahead** (8-Dec): add `--lookahead "<Dec-26 Target .xlsm>"` to `tools/yanbu_xer.py`. The target sheet lists the month's activities but holds no target %, so target = 100% when the sheet's finish is in the month, else the share of the remaining duration that falls in the month.
 - **Yanbu map**: `python3 tools/yanbu_layout.py "<02-YANBU Co-ordination Drawings ....dxf>" --boundaries "<edited boundaries dxf>" --raceway-pdf "<Raceways & Trenches PDF plot>"` (the PDF gives the real-width duct banks and trenches; needs pdfplumber + shapely) then `python3 tools/cad_template.py yanbu`. Outlines are read off the drawing at its KKS labels (list in the tool); oily, storm and sewage networks come from their IFC blocks. Not on the drawing: cable trenches, duct banks, sleepers, service / potable water tank and pumps, chemical / potable / service / irrigation networks, roads, parking shed.
+
+## Mourjan status of 03-Dec-2026 (10-Dec-2026)
+Starting status for recording progress in the app from 10-Dec. Sources (project files `progress-app/source/`):
+- **Infra**: `15-MRJ_Infra_Tracking_Sheet.xlsx` (same elements as sheet 11, progress to 03-Dec; its "Data date" cell still
+  reads 19-Nov). The HRSG Oily / Storm zone split was applied again: `tools/split_hrsg_zones.py` needs the network.json
+  from before the split (commit 22fb9c0), so run it in a worktree of that commit → `15-... (HRSG split).xlsx`. Then
+  `python3 tools/infra_tracking.py "<15 split>" --data-date 2026-12-03`. Only the element progress changed (431 rows),
+  so the map placement steps (infra_dxf / dxf_names / cad_template) were not needed.
+- **Raceways**: `python3 tools/raceways_tracking.py "<Raceways Update - Activity Tracker.xlsx>"` refreshes amount, %,
+  actual start / finish of each manhole / duct bank activity (rows sharing an element activity are combined).
+- **Lookahead and week-1 actuals**: `python3 tools/lookahead_mrj.py "<16-Mrj Civil Lookahead target ....xlsx>" "Dec -Lookahead" --actuals 2026-12-03`
+  refreshes the month's lookahead and raises the % of the non-network activities whose "Actual % Complete To date" is
+  higher (actual dates estimated from the lookahead dates, capped at 03-Dec). Report: `tools/lookahead-actuals.csv`.
+- Then `python3 tools/tracking_template.py "<15 split>" "<raceways tracker>"` for the export tabs.

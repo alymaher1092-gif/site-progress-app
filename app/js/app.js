@@ -397,6 +397,10 @@ async function renderSettings() {
       <div class="hint">One DXF file with ${PID === 'yanbu' ? '6 layouts: buildings substructure and superstructure, raceways, oily, storm and sewage networks' : '7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks'}, coloured by status. Uses the progress shown on this phone.</div>
       <button class="btn" id="cadGo" type="button">Download AutoCAD (DXF)</button>
       <div class="hint" id="cadInfo"></div>
+      <h3 style="margin-top:8px">Import progress from Excel</h3>
+      <div class="hint">Load progress from an Excel file (the export above after editing, a P6 export, the tracking sheets or the import template). Shows what will change before saving. Needs internet.</div>
+      <button class="btn" id="impGo" type="button">Import from Excel…</button>
+      <div class="hint" id="impInfo"></div>
     </div>
     <div class="section"><h3>Schedule data</h3>
       <div>${state.activities.length.toLocaleString()} site activities from the P6 update of <b>${fmtDate(state.dataDate)}</b>.</div>
@@ -408,7 +412,7 @@ async function renderSettings() {
   $('#view').querySelectorAll('[data-proj]').forEach(b => b.onclick = () => switchProject(b.dataset.proj));
   $('#syncHere').onclick = () => runSync();
   $('#calBtn').onclick = startCalibration;
-  myRole().then(r => { if (['admin', 'reviewer'].includes(r) && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; } });
+  myRole().then(r => { if (['admin', 'reviewer'].includes(r) && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; $('#impGo').onclick = importFromPhone; } });
   getCalibration().then(c => { const el = $('#calInfo'); if (el) el.textContent = c ? `Calibrated ${fmtTime(c.savedAt)} from ${c.points?.length || 2} points${c.points?.length > 2 && c.rms != null ? ` (average error ${c.rms.toFixed(1)} m)` : ` (${c.gridDist.toFixed(0)} m apart)`}. Recalibrate only if "Near me" looks wrong.` : 'Not calibrated yet. Stand at two or more known points on site to line up GPS with the drawing.'; });
   $('#signOut')?.addEventListener('click', async () => {
     if (await pendingCount() && !confirm('Some updates are not synced yet. They stay on this phone. Sign out anyway?')) return;
@@ -437,19 +441,36 @@ async function cadFromPhone() {
     info.textContent = `Drawing downloaded (${Object.values(c).reduce((t, n) => t + n, 0).toLocaleString()} items coloured).`;
   } catch (e) { info.textContent = 'Export failed: ' + e.message; }
 }
+async function allEntries() {
+  const entries = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supa.from('progress_entries').select('*').eq('project', PID).order('recorded_at', { ascending: false }).range(from, from + 999);
+    if (error) throw error;
+    entries.push(...data);
+    if (data.length < 1000) break;
+  }
+  return entries;
+}
+async function importFromPhone() {
+  const info = $('#impInfo');
+  if (!navigator.onLine) { info.textContent = 'No internet. The import saves straight to the server.'; return; }
+  try {
+    info.textContent = '';
+    if (!window.XLSX) await loadScript('vendor/xlsx.full.min.js');
+    const { openImport } = await import('./p6import.js');
+    openImport({ supa, userId: state.user.id, canApprove: true,
+      getCtx: async () => ({ actList: state.activities, acts: state.byId, net: state.net, entries: await allEntries(),
+        tracking: await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []) }),
+      onDone: () => runSync() });
+  } catch (e) { info.textContent = 'Import failed: ' + e.message; }
+}
 async function exportFromPhone() {
   const info = $('#exInfo'), btn = $('#exGo');
   if (!navigator.onLine) { info.textContent = 'No internet. The export reads everyone\'s updates from the server.'; return; }
   btn.disabled = true;
   try {
     info.textContent = 'Downloading updates…';
-    const entries = [];
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await supa.from('progress_entries').select('*').eq('project', PID).order('recorded_at', { ascending: false }).range(from, from + 999);
-      if (error) throw error;
-      entries.push(...data);
-      if (data.length < 1000) break;
-    }
+    const entries = await allEntries();
     const { data: profs } = await supa.from('profiles').select('id, full_name');
     if (!window.XLSX) await loadScript('vendor/xlsx.full.min.js');
     const { makeExporter } = await import('./p6export.js');

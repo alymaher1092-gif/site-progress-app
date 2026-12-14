@@ -242,6 +242,11 @@ function renderExport() {
       <div id="exInfo" class="hint"></div>
     </div>
     <div class="section">
+      <h3>Import progress from Excel</h3>
+      <div class="hint">Load progress from an Excel file: this page's export (TASK sheet and the Infra / Raceways tabs) after editing it, a P6 activity export, the Infra / Raceways tracking sheets, or the import template. You see what will change and any errors before anything is saved. Only changed rows are saved, as updates in Review updates.</div>
+      <button class="btn primary" id="impGo" type="button">Import from Excel…</button>
+    </div>
+    <div class="section">
       <h3>AutoCAD status drawing</h3>
       <div class="hint">One DXF file (opens in AutoCAD) with ${PID === 'yanbu' ? '6 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 storm and 6 sewage networks' : '7 layouts: 1 buildings substructure (up to RC foundations), 2 buildings superstructure, 3 raceways, 4 oily, 5 chemical, 6 storm and 7 sea water networks'}. Plant-grid coordinates, with a legend and counts on each layout.</div>
       <div class="hint">Buildings, manholes, pits and chambers: grey excavation not complete, red excavation complete and PC not started, cyan PC started up to screed, yellow after-screed works in progress, green complete. Pipes and duct banks: grey not started, red excavation, yellow in progress, green completed.</div>
@@ -262,6 +267,16 @@ function renderExport() {
     </div>
   </div>`;
   $('#cadGo').onclick = exportCadOffice;
+  $('#impGo').onclick = async () => {
+    const { openImport } = await import('./p6import.js');
+    openImport({ supa, userId: S.user.id, canApprove: true,
+      getCtx: async () => {
+        if (!S.tracking) S.tracking = await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []);
+        await loadEntries(); // newest progress, so only real changes are imported
+        return S;
+      },
+      onDone: async () => { await loadEntries(); render(); } });
+  };
   $('#go').onclick = async () => {
     $('#exInfo').textContent = 'Loading the tracking sheets…';
     if (!S.tracking) S.tracking = await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []);

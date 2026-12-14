@@ -315,3 +315,15 @@ details.dsec > summary h3 { font-size: 15px; }
 /* batch 16: tapped pipe / chamber */
 [data-ne].hl .net-line, [data-ne].net-pt.hl, [data-ne].hl .net-pt { stroke: #d81b60 !important; }
 [data-ne].hl .net-line { stroke-width: 6; }
+/* Excel import (office + phone) */
+.imp h3 { margin: 4px 0 0; font-size: 15px; }
+.impk { display: flex; flex-wrap: wrap; gap: 8px; }
+.impk span { background: var(--chip); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+.impk .bad, .imp .bad { color: var(--bad); }
+.impbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.impwrap { overflow: auto; max-height: 45vh; border: 1px solid var(--line); border-radius: 10px; }
+.imptab { border-collapse: collapse; width: 100%; font-size: 13px; }
+.imptab th, .imptab td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.imptab th { position: sticky; top: 0; background: var(--card); }
+.imptab .sub { color: var(--muted); font-size: 12px; }
+.imptab tr.low td { background: color-mix(in srgb, var(--warn) 12%, transparent); }

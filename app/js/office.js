@@ -100,13 +100,32 @@ function bindFilters() {
 }
 
 // ---------- Review ----------
+// What each update changes: the % before it (the update before it that was not rejected, otherwise P6 or the
+// tracking sheet), and flags for updates that need a second look.
+function reviewInfo() {
+  const info = new Map(), last = new Map();
+  for (const e of [...S.entries].sort((x, y) => x.recorded_at.localeCompare(y.recorded_at))) {
+    const k = e.activity_id + '|' + (e.element_id || ''), el = e.element_id ? S.net.byKey.get(e.element_id) : null;
+    const base = last.get(k) || { pct: Number((e.element_id ? el?.a.find(x => x[0] === e.activity_id)?.[2] : S.acts.get(e.activity_id)?.p) ?? 0), src: e.element_id ? 'tracking sheet' : 'P6' };
+    const known = last.has(k) || isoDay(e.recorded_at) > ((e.element_id ? S.net.dataDate : S.dataDate) || ''); // the P6 % is newer than this update: it does not say what was there before
+    const now = Number(e.pct_complete), flags = [];
+    if (known && now < base.pct - 0.05) flags.push('% went down');
+    if (now >= 100 && !(known && base.pct >= 100) && !e.photo_paths?.length) flags.push('Done, no photo');
+    info.set(e.id, { old: known ? base.pct : null, src: base.src, flags });
+    if (e.review_status !== 'rejected') last.set(k, { pct: now, src: fmtTime(e.recorded_at) });
+  }
+  return info;
+}
+const p1 = v => Math.round(v * 10) / 10;
 function renderReview() {
-  const list = filteredEntries();
+  const info = reviewInfo(), odd = e => info.get(e.id)?.flags.length > 0;
+  const all = filteredEntries(), nOdd = all.filter(odd).length, list = S.f.odd ? all.filter(odd) : all;
   const shown = list.slice(0, 500);
   $('#view').innerHTML = `${filtersHtml()}
     <div class="segs">${[['pending', 'Waiting for review'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['', 'All']].map(([k, l]) => `<button type="button" data-seg="${k}" class="${S.f.status === k ? 'on' : ''}">${l}<b>${(k ? S.entries.filter(e => e.review_status === k) : S.entries).length.toLocaleString()}</b></button>`).join('')}</div>
     <div class="bulk">
       <span class="cnt"><b>${list.length.toLocaleString()}</b> update${list.length === 1 ? '' : 's'} shown${list.length > 500 ? ' (newest 500)' : ''}</span>
+      <button class="btn ${S.f.odd ? 'oddon' : ''}" id="oddOnly" type="button" aria-pressed="${!!S.f.odd}" ${nOdd || S.f.odd ? '' : 'disabled'}>⚠ ${S.f.odd ? 'Show all' : 'Only flagged'} (${S.f.odd ? all.length : nOdd})</button>
       <button class="btn" id="selAll" type="button">Select all shown</button>
       <button class="btn primary" id="bulkOk" type="button" ${S.sel.size ? '' : 'disabled'}>Approve selected (${S.sel.size})</button>
       <button class="btn" id="bulkNo" type="button" ${S.sel.size ? '' : 'disabled'}>Reject selected</button>
@@ -115,14 +134,14 @@ function renderReview() {
     <div class="tablewrap"><table>
       <thead><tr><th></th><th>Recorded</th><th>Activity</th><th>Area / building</th><th>Actual start</th><th>Actual finish</th><th class="num">% complete</th><th>P6 now</th><th>Photos</th><th>Note</th><th>Status</th><th></th></tr></thead>
       <tbody>${shown.map(e => {
-        const a = act(e);
+        const a = act(e), i = info.get(e.id);
         return `<tr class="${S.sel.has(e.id) ? 'sel' : ''}">
           <td><input type="checkbox" data-sel="${e.id}" ${S.sel.has(e.id) ? 'checked' : ''} aria-label="Select"></td>
           <td>${fmtTime(e.recorded_at)}<div class="sub">${esc(S.names.get(e.user_id) || '')}</div></td>
           <td><b>${esc(e.activity_id)}</b>${e.element_id ? `<div><b>Element: ${esc(elName(e))}</b></div>` : ''}<div class="sub">${esc(a.n)}</div></td>
           <td>${esc(a.a)}<div class="sub">${esc(a.b)} · ${esc(a.t)}</div></td>
           <td>${fmtDate(e.actual_start)}</td><td>${fmtDate(e.actual_finish)}</td>
-          <td class="num"><b>${e.pct_complete}%</b>${e.remaining_days != null ? `<div class="sub">${e.remaining_days} d left</div>` : ''}</td>
+          <td class="num"><span class="chg">${i.old == null ? '' : `<span title="Before: from ${esc(i.src)}">${p1(i.old)}%</span> → `}<b>${e.pct_complete}%</b></span>${i.flags.map(f => `<div><span class="tag over">⚠ ${f}</span></div>`).join('')}${e.remaining_days != null ? `<div class="sub">${e.remaining_days} d left</div>` : ''}</td>
           <td class="sub">${a.p ?? ''}%${a.as ? '<br>S ' + fmtDate(a.as) : ''}</td>
           <td>${e.photo_paths?.length ? `<button class="linkbtn" data-photos="${e.id}" type="button">${e.photo_paths.length} 📷</button>` : ''}
               ${e.lat ? `<div class="sub"><a href="https://maps.google.com/?q=${e.lat},${e.lng}" target="_blank" rel="noopener">GPS ±${Math.round(e.gps_accuracy_m || 0)} m</a></div>` : ''}</td>
@@ -138,6 +157,7 @@ function renderReview() {
   const v = $('#view');
   v.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { c.checked ? S.sel.add(c.dataset.sel) : S.sel.delete(c.dataset.sel); render(); });
   v.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { S.f.status = b.dataset.seg; S.sel.clear(); render(); });
+  $('#oddOnly').onclick = () => { S.f.odd = !S.f.odd; S.sel.clear(); render(); };
   $('#selAll').onclick = () => { shown.forEach(e => S.sel.add(e.id)); render(); };
   $('#bulkOk').onclick = () => review([...S.sel], 'approved');
   $('#bulkNo').onclick = () => review([...S.sel], 'rejected');
@@ -395,7 +415,7 @@ async function renderConcerns() {
       ${list.map(c => `<tr class="${isOverdue(c) ? 'over' : ''}"><td>${fmtTime(c.created_at)}</td><td>${esc(S.names.get(c.user_id) || '')}</td>
         <td><b>${esc(c.title)}</b>${c.details ? `<div class="hint" style="white-space:pre-wrap">${esc(c.details)}</div>` : ''}</td>
         <td>${esc(cScope(c))}</td>
-        <td><input list="oPeople" data-cown="${c.id}" value="${esc(ownerOf(c))}" placeholder="Set owner" maxlength="120" style="min-width:140px"></td>
+        <td><input type="text" list="oPeople" data-cown="${c.id}" value="${esc(ownerOf(c))}" placeholder="Set owner" maxlength="120" style="min-width:140px"></td>
         <td><input type="date" data-cstart="${c.id}" value="${esc(c.start_date || '')}"></td>
         <td><input type="date" data-cdue="${c.id}" value="${esc(c.due_date || '')}">${isOverdue(c) ? `<div><span class="tag over">Overdue ${overDays(c)} d</span></div>` : ''}</td>
         <td>${c.status === 'open' ? 'Open' : `Closed ${fmtDate(c.closed_at?.slice(0, 10))}${c.close_note ? '<div class="hint">' + esc(c.close_note) + '</div>' : ''}`}</td>

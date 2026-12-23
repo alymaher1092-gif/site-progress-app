@@ -374,3 +374,15 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .bextra { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .bextra .btn { cursor: pointer; } .bextra .btn input { display: none; }
 .sheet .bulk-up { padding-bottom: 0; } .bulk-up .savebar { bottom: 0; margin-bottom: 0; }
+/* My work */
+.mywork { display: grid; gap: 12px; } .mywork h1 { font-size: 21px; margin: 2px 0 0; } .mywork h2 { font-size: 16px; margin: 0; }
+.mwtiles .card { display: grid; gap: 2px; align-content: start; } .mwtiles b { font: 700 26px/1.1 var(--font-head); color: var(--head); } .mwtiles b.bad { color: var(--bad); } .mwtiles span { font-size: 13px; color: var(--muted); }
+.mwhead { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.mwb { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .mwb .name { margin: 0 0 2px; } .mwb .tag { flex: none; }
+.sheet .mwpick { padding-bottom: 0; gap: 8px; } .mwpick .savebar { bottom: 0; margin-bottom: 0; } .mwpick [hidden] { display: none !important; }
+.mwpick details.bpick label { min-height: 44px; } .mwpick details.bpick input { width: 20px; height: 20px; accent-color: var(--accent); }
+@media (max-width: 400px) { .tabs button, .tabs button[data-tab="settings"] { font-size: 9.8px; } .tabs button svg { padding: 2px 9px; } }
+/* concern form: boxes easy to tap */
+.cform .field { font-size: 15px; } .cform input[type=text], .cform input[type=date], .cform textarea { min-height: 50px; font-size: 16px; } .cform textarea { min-height: 96px; }
+.cform .chips.wrap { gap: 8px; } .cform .chips button { min-height: 44px; padding: 8px 16px; } .cform details.bpick label { min-height: 44px; } .cform details.bpick input { width: 20px; height: 20px; }
+.cform { grid-template-columns: minmax(0, 1fr); } .cform .row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cform .field, .cform input { min-width: 0; max-width: 100%; }

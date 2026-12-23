@@ -966,7 +966,7 @@ function openNetElement(el, at = null) {
   const sheet = $('#sheet');
   const piece = el.z && at ? zonePiece(el, at) : null;
   const all = el.a.map(x => state.byId.get(x[0])).filter(Boolean);
-  const acts = all.filter(a => elState(el, a.id).status !== 'C');
+  const acts = byStart(all.filter(a => elState(el, a.id).status !== 'C'), el);
   const zname = `${el.g} (${el.net.split(' - ').pop()})`;
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${piece ? esc(piece.n || piece.kind) : esc(el.n)}</h2>
       ${piece ? `<div class="hint"><b>${piece.kind} in ${esc(zname)}.</b> The tracking sheet tracks this zone's ${piece.kind === 'Pipe' ? 'pipes' : 'manholes and chambers'} as one item, so the progress below is for all of them together.</div>` : ''}
@@ -977,7 +977,7 @@ function openNetElement(el, at = null) {
       const s = elState(el, a.id);
       return `<button class="card" type="button" data-elact="${esc(el.k)}" data-act="${esc(a.id)}">
         <div class="id">${esc(a.id)}</div><div class="name">${esc(a.n.split('#')[0])}</div>
-        <div class="meta"><span class="tag ${s.status}">${STATUS[s.status]} · ${Math.round(s.pct)}%</span>${s.local ? '<span class="tag local">Not synced</span>' : ''}</div>
+        <div class="meta"><span class="tag ${s.status}">${STATUS[s.status]} · ${Math.round(s.pct)}%</span><span>${startText(a, el)}</span>${s.local ? '<span class="tag local">Not synced</span>' : ''}</div>
         <div class="bar"><i style="width:${Math.min(100, s.pct)}%"></i></div></button>`;
     }).join('')}</div></div>`;
   if (!el.z) { // a pipe / chamber of an HRSG zone: its zone earthworks are still one item for the whole zone
@@ -1116,7 +1116,7 @@ async function renderMap() {
 function openBuilding(b) {
   const acts = b.ids.map(id => state.byId.get(id)).filter(Boolean);
   const cur = new Map(acts.map(a => [a.id, current(a)]));
-  const left = acts.filter(a => cur.get(a.id).status !== 'C').sort((x, y) => (x.ps || '').localeCompare(y.ps || ''));
+  const left = byStart(acts.filter(a => cur.get(a.id).status !== 'C'));
   const n = st => acts.filter(a => cur.get(a.id).status === st).length;
   const p = buildingProgress(b);
   const today = todayISO();
@@ -1202,11 +1202,11 @@ async function drawBuildingNotes(b) {
   });
 }
 function laListHtml(acts) {
-  const la = laIndex(), rows = acts.filter(a => la?.has(a.id)).sort((x, y) => (la.get(x.id).fi || '').localeCompare(la.get(y.id).fi || ''));
+  const la = laIndex(), rows = byStart(acts.filter(a => la?.has(a.id)));
   return `<b style="font-size:15px">This month's lookahead (${rows.length})</b>
     <div class="list">${rows.map(a => { const r = la.get(a.id), c = current(a), ach = laAchieved(a.id);
       return `<button class="card" type="button" data-open="${esc(a.id)}"><div class="ctop"><span class="id">${esc(a.id)}</span><span class="tag ${ach >= 99.9 ? 'C' : ach > 0 ? 'A' : 'N'}">${ach >= 99.9 ? 'Target reached' : ach > 0 ? 'Under way' : 'Not started'}</span></div>
-        <div class="name">${esc(a.n)}</div><div class="meta"><span>Target ${Math.round(r.t)}% (from ${Math.round(r.p0)}%)</span><span>by ${fmtDate(r.fi)}</span></div>
+        <div class="name">${esc(a.n)}</div><div class="meta"><span>Target ${Math.round(r.t)}% (from ${Math.round(r.p0)}%)</span><span>${startText(a)}</span><span>by ${fmtDate(r.fi)}</span></div>
         <div class="pbar"><div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><b>${Math.round(c.pct)}%</b></div></button>`; }).join('') || '<div class="empty">Nothing from this building is in this month\'s lookahead.</div>'}</div>`;
 }
 
@@ -1216,10 +1216,14 @@ function laListHtml(acts) {
 // A recorded start stays, and either date can be changed per activity. Changes not saved yet are kept while the
 // app stays open (state.bulk: building id or element key -> { day, rows: activity id -> what the user changed }).
 const progressOf = (a, el) => el ? elState(el, a.id) : current(a);
+// Pop-up lists run by start date, earliest first: the actual start where there is one, otherwise the schedule's.
+const startOf = (a, el = null) => progressOf(a, el).start || a.ps || '';
+const startText = (a, el = null) => `${progressOf(a, el).start ? 'Started' : 'Expected start'} ${fmtDate(startOf(a, el))}`;
+const byStart = (acts, el = null) => acts.map(a => [startOf(a, el) || '9999', a.pf || '9999', a])
+  .sort((x, y) => x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]) || natural(x[2].id, y[2].id)).map(x => x[2]);
 function bulkActs(acts, el = null) {
-  if (el) return acts.filter(a => elState(el, a.id).status !== 'C');
-  return acts.filter(a => !state.net?.byAct.has(a.id) && current(a).status !== 'C' && (!isLA() || laIndex()?.has(a.id)))
-    .sort((x, y) => (x.ps || '').localeCompare(y.ps || ''));
+  if (el) return byStart(acts.filter(a => elState(el, a.id).status !== 'C'), el);
+  return byStart(acts.filter(a => !state.net?.byAct.has(a.id) && current(a).status !== 'C' && (!isLA() || laIndex()?.has(a.id))));
 }
 function bulkValues(a, r = {}, day, el = null) {
   const c = progressOf(a, el), pct = r.pct ?? c.pct;
@@ -1248,7 +1252,7 @@ function openBulk(b, all, el = null) {
     <div class="body bulk-up">
       <label class="bday"><span><b>Work done on</b><span class="hint">Fills the start and finish dates below</span></span><input type="date" id="bDay" value="${esc(D.day)}" max="${todayISO()}"></label>
       <div class="list">${acts.map(a => `<div class="card" data-row="${esc(a.id)}">
-        <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="name">${esc(el ? a.n.split('#')[0] : a.n)}</span></button><div class="bnow"></div>
+        <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="hint">${startText(a, el)}</span><span class="name">${esc(el ? a.n.split('#')[0] : a.n)}</span></button><div class="bnow"></div>
         <div class="bpct">${[0, 25, 50, 75, 100].map(p => `<button type="button" data-p="${p}">${p === 100 ? 'Done' : p + '%'}</button>`).join('')}</div>
         <div class="bopen" hidden><div class="bmore"><label>%<input type="number" data-f="pct" min="0" max="100" step="0.5" inputmode="decimal"></label>
             <label data-w="start">Start<input type="date" data-f="start" max="${todayISO()}"></label><label data-w="finish">Finish<input type="date" data-f="finish" max="${todayISO()}"></label></div>

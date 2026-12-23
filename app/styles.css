@@ -414,3 +414,7 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .outpick summary b, .outpick label span:not(.hint) { flex: 1; min-width: 0; } .outpick label { padding-left: 34px; font-size: 14px; } .outpick .hint { flex: none; }
 .outpick .savebar { display: grid; grid-template-columns: auto 1fr; gap: 8px; bottom: 0; margin-bottom: 0; }
 @media (prefers-color-scheme: dark) { .outpick input[type=checkbox] { accent-color: #6f90c0; } }
+/* photo of a building with its name written on it */
+.pbtn { display: block; text-align: center; cursor: pointer; } .pbtn input { display: none; }
+.plpic canvas { display: block; max-width: 100%; max-height: 38vh; margin: 0 auto; border-radius: 10px; }
+.plabel .body { padding-bottom: 0; } .plabel .savebar { bottom: 0; margin-bottom: 0; }

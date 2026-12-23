@@ -1354,7 +1354,7 @@ async function renderMap() {
     start: state.mapView0 || (area ? area.bounds : L.bounds),
     network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorOf(o => netElProgress(el, o)),
     onTapNet: (el, x, y) => state.multi ? pickStructure({ el }) : openNetElement(el, x == null ? null : [x, y]),
-    onTapShape: (b, s) => { if (state.multi) return pickStructure(s.el && state.net.byKey.has(s.el) ? { el: state.net.byKey.get(s.el) } : { b, s }); state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s)); },
+    onTapShape: (b, s) => { if (state.multi) return pickStructure(s.el && state.net.byKey.has(s.el) ? { el: state.net.byKey.get(s.el) } : { b, s }); state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s), s); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
     onTapEmpty: () => { const sh = $('#sheet'); if (sh.open && sh.classList.contains('peek')) { sh.close(); state.mapView?.highlight(null); } },
   });
@@ -1392,8 +1392,14 @@ async function renderMap() {
   if (state.nearOnOpen) { state.nearOnOpen = false; nearMe(); } // opened with "Where I am" on My work
 }
 
+// The manholes, ducts, pipes and chambers that carry the network activities among acts, those with work left. An outline that
+// stands for a whole group has no progress of its own: its update goes to these items.
+function groupItems(acts) {
+  const els = new Set(acts.flatMap(a => state.net?.byAct.get(a.id) || []));
+  return [...els].filter(el => bulkActs(pickActs({ el }), el).length).sort((x, y) => natural(x.n, y.n));
+}
 // Tapping a building lists the work still to do there (in progress or not started).
-function openBuilding(b) {
+function openBuilding(b, at = null) { // at: the outline that was tapped
   const acts = b.ids.map(id => state.byId.get(id)).filter(Boolean);
   const cur = new Map(acts.map(a => [a.id, current(a)]));
   const left = byStart(acts.filter(a => cur.get(a.id).status !== 'C'));
@@ -1409,12 +1415,16 @@ function openBuilding(b) {
   const val = state.dash?.values;
   const vTot = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0), 0) : 0;
   const vAct = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0) * Math.min(100, cur.get(a.id).pct) / 100, 0) : 0;
+  const items = groupItems(acts), own = bulkActs(acts).length;
+  const piece = items.length && at && !at.ids && !at.el && at.label && !/\(drawing\)/.test(at.label) ? at.label : '';
   const sheet = $('#sheet');
-  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2>
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(piece || b.name)}</h2>
+      ${items.length && at && !at.ids ? `<div class="hint"><b>${piece ? 'This item' : 'This outline'} has no line of its own in the tracking sheet.</b> Below is its whole group: ${esc(b.name)}.</div>` : ''}
       <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + (b.kind === 'i' ? ' chambers / pits on the layout' : ' foundations on the layout') : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
       ${PHOTO_BTN}
+      ${items.length ? `<div><button type="button" class="btn ${own ? '' : 'primary'} block" id="bGroup">✎ Update all activities of its ${items.length} network item${items.length === 1 ? '' : 's'}</button><div class="hint">${state.groups?.get(b.id)?.rows.size ? 'You have changes here that are not saved yet.' : 'One % and date per activity. You choose which items take it.'}</div></div>` : ''}
       <dl class="facts">
         <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> ${b.range ? `(${b.part_note || `${b.range[0]}–${b.range[1]}% of the activities' average`})` : `average of ${acts.length} activities`}
           <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => buildingProgress(b, o)))}</dd>
@@ -1424,7 +1434,7 @@ function openBuilding(b) {
         ${vTot ? `<dt>Value</dt><dd>${sar(vAct)} earned of ${sar(vTot)}</dd>` : ''}
         ${trades.length ? `<dt>Trades left</dt><dd>${esc(trades.join(', '))}</dd>` : ''}
       </dl>
-      ${bulkActs(acts).length ? `<button type="button" class="btn primary block" id="bBulk">✎ Update all activities (${bulkActs(acts).length})</button>${state.bulk?.get(b.id)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}` : ''}
+      ${own ? `<button type="button" class="btn primary block" id="bBulk">✎ Update all activities (${own})</button>${state.bulk?.get(b.id)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}` : ''}
       ${voiceSupported && acts.length ? `<div class="bvoice"><button type="button" class="btn" id="bVoice">🎤 Speak progress for this building</button>
         <div class="langs">${[['en-US', 'EN'], ['ar-SA', 'عربي']].map(([k, l]) => `<button type="button" data-lang="${k}" class="${voiceLang() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="hint" style="grid-column:1/-1">${voiceLang() === 'ar-SA' ? 'مثال: «الحفر خلص امبارح والنظافة خمسين في المية»' : 'e.g. “Excavation finished yesterday, blinding 50 percent, formwork started today”'}. ${voiceLang() === 'ar-SA' ? 'سجّل حتى ٥ دقائق للمبنى كله ثم اضغط تم.' : 'Record up to 5 minutes for the whole building, then tap Done.'} You will see what will change before anything is saved.</div></div>` : ''}
@@ -1435,9 +1445,15 @@ function openBuilding(b) {
   const w = sheet.querySelector('[data-whole]');
   if (w) w.onclick = () => { state.mapView?.highlight(b.whole.id); openBuilding(b.whole); };
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
-  sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b); });
+  sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b, at); });
   $('#bBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk(b, acts); });
-  bindPhoto(sheet, { area: b.area === 'HV' ? 'High Voltage' : b.area, name: b.name, left, all: acts });
+  $('#bGroup', sheet)?.addEventListener('click', () => {
+    state.groups ??= new Map();
+    const M = state.groups.get(b.id) || { day: todayISO(), rows: new Map(), group: b };
+    M.items = new Map(items.map(el => ['e:' + el.k, { el }]));
+    state.groups.set(b.id, M); keepMapView(); openMulti(M);
+  });
+  bindPhoto(sheet, { area: b.area === 'HV' ? 'High Voltage' : b.area, name: piece || b.name, left, all: acts });
   $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
   drawBuildingNotes(b);
   showSheet(state.tab === 'map');
@@ -1753,8 +1769,8 @@ function multiSteps(items) {
   const mean = st => st.at.reduce((t, x) => t + x, 0) / st.at.length;
   return [...steps.values()].filter(st => st.targets.length).sort((x, y) => mean(x) - mean(y));
 }
-function openMulti() {
-  const M = state.multi, items = [...M.items.values()], steps = multiSteps(items), byKey = new Map(steps.map(s => [s.key, s]));
+function openMulti(M = state.multi) { // the structures selected on the map, or the items of one group (M.group)
+  const items = [...M.items.values()], steps = multiSteps(items), byKey = new Map(steps.map(s => [s.key, s]));
   const common = steps.filter(s => s.its.size === items.length), some = steps.filter(s => s.its.size < items.length);
   const saved = new Set();
   let posP = null, saving = false;
@@ -1776,7 +1792,7 @@ function openMulti() {
         <button type="button" class="linkbtn" data-undo>Undo this step</button></div>
       <div class="err" hidden></div></div>`;
   const sheet = $('#sheet');
-  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Update ${items.length} structure${items.length === 1 ? '' : 's'}</h2><div class="hint">${esc(items.slice(0, 6).map(pickName).join(', '))}${items.length > 6 ? ` and ${items.length - 6} more` : ''}</div></div>
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${M.group ? esc(M.group.name) : `Update ${items.length} structure${items.length === 1 ? '' : 's'}`}</h2><div class="hint">${esc(items.slice(0, 6).map(pickName).join(', '))}${items.length > 6 ? ` and ${items.length - 6} more` : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body bulk-up multi-up">
       <label class="bday"><span><b>Work done on</b><span class="hint">Fills the start and finish dates for all</span></span><input type="date" id="bDay" value="${esc(M.day)}" max="${todayISO()}"></label>
@@ -1854,7 +1870,7 @@ function openMulti() {
         await putBulkEntry(p.t.a, p.t.el, p, { note: M.rows.get(p.st.key).note }, pos, now);
         saved.add(p.t.k); // a retry after a failure must not save it twice
       }
-      await loadLocal(); state.multi = null; sheet.close(); refreshSyncButton(); keepMapView(); render();
+      await loadLocal(); if (M.group) state.groups.delete(M.group.id); else state.multi = null; sheet.close(); refreshSyncButton(); keepMapView(); render();
       toast(`Saved ${list.length} update${list.length === 1 ? '' : 's'} on this phone. They upload at the next sync.`);
     } catch (err) {
       saving = false; await loadLocal(); steps.forEach(drawRow); drawSave();
@@ -1976,7 +1992,7 @@ async function nearMe() {
           return `<button class="card" type="button" data-netid="${esc(el.k)}"><div class="name">${esc(el.n)}</div>
             <div class="meta"><span>${esc(b.name)}</span><span>${dist(d)}</span><span>${p == null ? '' : Math.round(p) + '%'}</span></div></button>`; }
         const pb = asPart(b, s), p = buildingProgress(pb);
-        return `<button class="card" type="button" data-bid="${esc(b.id)}" data-si="${s.ids ? b.shapes.indexOf(s) : ''}"><div class="name">${esc(pb.name)}${s.label ? ' · ' + esc(s.label) : ''}</div>
+        return `<button class="card" type="button" data-bid="${esc(b.id)}" data-si="${b.shapes.indexOf(s)}"><div class="name">${esc(pb.name)}${s.label ? ' · ' + esc(s.label) : ''}</div>
           <div class="meta"><span>${esc(b.area)}</span><span>${dist(d)}</span><span>${pb.ids.length} activities</span><span>${p == null ? '' : Math.round(p) + '% average'}</span></div></button>`;
       }).join('')}${nearNet.map(({ e, d }) => {
         const p = netElProgress(e);
@@ -1985,8 +2001,8 @@ async function nearMe() {
       }).join('')}${near.length + nearNet.length ? '' : '<div class="empty">Nothing mapped within reach. You may be on a road or outside the mapped area.</div>'}</div></div>`;
     $('.close', sheet).onclick = () => sheet.close();
     sheet.querySelectorAll('[data-netid]').forEach(b => b.onclick = () => { sheet.close(); openNetElement(state.net.byKey.get(b.dataset.netid)); });
-    sheet.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { const bd = state.layout.buildings.find(z => z.id === b.dataset.bid), si = b.dataset.si === '' ? null : Number(b.dataset.si);
-      sheet.close(); state.mapView?.highlight(bd.id, si); openBuilding(si == null ? bd : asPart(bd, bd.shapes[si])); });
+    sheet.querySelectorAll('[data-bid]').forEach(b => b.onclick = () => { const bd = state.layout.buildings.find(z => z.id === b.dataset.bid), s = bd.shapes[Number(b.dataset.si)];
+      sheet.close(); state.mapView?.highlight(bd.id, s.ids ? bd.shapes.indexOf(s) : null); openBuilding(asPart(bd, s), s); });
     showSheet();
   } catch (err) { toast(err.message); }
   finally { if ($('#nearMe')) { btn.disabled = false; btn.textContent = '📍 Near me'; } }

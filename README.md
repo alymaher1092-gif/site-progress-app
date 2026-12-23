@@ -152,6 +152,8 @@ Sources are in project files `progress-app/source/`. Rebuild in this order:
 3. `tools/infra_tracking.py "<cleaned>" --data-date 2026-12-23`, then `tools/raceways_tracking.py "<cleaned>" --add`.
 4. `tools/layout_v45.py "<unzipped handoff folder>"` → layout.json, network.json positions, plans/cw.svg. 3D is ignored.
    Every change is listed in `tools/layout-v45-changes.csv`.
+   Then `python3 tools/link_shapes.py`: the package puts all valve chambers of a GT on one spot; this puts each on its own
+   outline, and links outlines drawn twice (MH-08 / MH-8).
 5. `tools/baseline_xer.py "<BL-4 .xer>" --update "<update .xer>"`: activities that are not in the baseline take the
    update's own start and finish as planned dates (Aly, 23-Dec). Values of work come from the update for all activities.
 6. `tools/lookahead_handoff.py "<handoff>/lookahead_jan27.json" 2027-01`, `tools/shop_drawings.py`,
@@ -190,3 +192,8 @@ building, manhole, duct bank and pipe as if they were not there, e.g. a manhole 
 only: recorded progress, dashboard and exports do not change, and it is off again when the app is reopened.
 - Activities are matched by name (`stepOf` in `app/js/steps.js`) and listed under work types (`workType`, same file). New wording
   in a new schedule that lands under "Other" gets its word added there.
+
+## Outlines without a tracked item of their own (23-Dec-2026)
+Some outlines on the map (pipes and drain points from the drawing, Valve Chamber 04) have no line in the tracking sheet. A tap
+opens the nearest item of the same network, otherwise the whole group, where **Update all activities of its N network items**
+gives a work step one % and date for the items ticked (the Select several screen).

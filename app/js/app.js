@@ -6,6 +6,7 @@ import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
+import { openPhotoLabel } from './photolabel.js';
 import { stepOf, workType, WORK_TYPES } from './steps.js';
 import { makeBackdate } from './backdate.js';
 import { satelliteKey, SAT_CREDIT } from './satellite.js';
@@ -1379,6 +1380,7 @@ function openBuilding(b) {
       <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + (b.kind === 'i' ? ' chambers / pits on the layout' : ' foundations on the layout') : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
+      <label class="btn block pbtn">📷 Take a photo with the building name<input type="file" id="bPhoto" accept="image/*" capture="environment"></label>
       <dl class="facts">
         <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> ${b.range ? `(${b.part_note || `${b.range[0]}–${b.range[1]}% of the activities' average`})` : `average of ${acts.length} activities`}
           <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => buildingProgress(b, o)))}</dd>
@@ -1401,6 +1403,12 @@ function openBuilding(b) {
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b); });
   $('#bBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk(b, acts); });
+  $('#bPhoto', sheet).onchange = async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try { await openPhotoLabel(file, { area: b.area === 'HV' ? 'High Voltage' : b.area, building: b.name, activities: [...left, ...byStart(acts.filter(a => !left.includes(a)))].map(a => a.n), toast }); }
+    catch { toast('Could not read that photo'); }
+  };
   $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
   drawBuildingNotes(b);
   showSheet(state.tab === 'map');

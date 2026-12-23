@@ -108,18 +108,20 @@ export function mountPlayer(host, { has, src, name, seconds, onError }) {
 }
 const isIOS = () => Boolean(/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare);
 // iPhone: the share sheet ("Save to Files", WhatsApp...) keeps the file name. Elsewhere: a normal download.
-async function saveFile(blob, name) {
+// Returns false when the user closed the share sheet without choosing anything.
+export async function saveFile(blob, name) {
   if (isIOS()) {
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; }
-      catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file] }); return true; }
+      catch (e) { if (e.name === 'AbortError') return false; }
     }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
 }
 
 // ---------- Building notes on this phone ----------

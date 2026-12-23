@@ -2,7 +2,7 @@
 const MAX_SIDE = 1600;
 const TARGET_BYTES = 220 * 1024;
 
-async function loadImage(file) {
+export async function loadImage(file) {
   if ('createImageBitmap' in window) {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { /* fall back */ }
   }

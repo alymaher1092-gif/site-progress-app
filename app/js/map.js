@@ -291,13 +291,22 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     if (!moved && pts.size === 0) {
       const [x, y] = toDrawing(e.clientX, e.clientY);
       if (onTapPoint && onTapPoint(x, y)) return;
+      // the dot of a manhole can cover part of an outline marked solo (Valve Chamber 04): away from the dot's middle the outline opens
+      const dot = downNet && network[Number(downNet.dataset.ne)];
+      if (dot?.p && !dot.l && Math.hypot(x - dot.p[0], y - dot.p[1]) > 0.45) {
+        const b = buildings.find(q => q.shapes.some(s => s.solo && inPoly(x, y, s.pts)));
+        if (b) { hlNet(null); return onTapShape(b, b.shapes.find(s => s.solo)); }
+      }
       if (downNet && onTapNet && !network[Number(downNet.dataset.ne)].z) { hlNet(Number(downNet.dataset.ne)); onTapNet(network[Number(downNet.dataset.ne)], x, y); return; }
       // A tap on a network group outline, a drawn pipe route or empty ground next to a tracked pipe / chamber opens
       // that element (as the GT areas do with their linked shapes). Specific shapes (own element or own P6 links) win.
       const sh = downEl ? byId.get(downEl.dataset.b) : null, shs = sh?.shapes[Number(downEl.dataset.s)];
-      if (onTapNet && (downNet || !sh || (sh.kind !== 'b' && !shs?.el && !shs?.ids))) {
+      if (onTapNet && (downNet || !sh || (sh.kind !== 'b' && !shs?.el && !shs?.ids && !shs?.solo))) {
         const r = svg.getBoundingClientRect(), px = vb.w / r.width, show = svg.dataset.show;
-        const list = nearbyNet(network.filter(n => !show || (n.kind || 'i') === show), x, y, Math.min(4, Math.max(1, 16 * px)));
+        // from an outline, only items of its own network: an oily pipe does not open the manhole beside it
+        const word = s => s.split(' ')[0].toLowerCase();
+        const same = n => downNet || !sh || (sh.kind === 'r' ? n.kind === 'r' : n.kind !== 'r' && word(n.net) === word(sh.name));
+        const list = nearbyNet(network.filter(n => (!show || (n.kind || 'i') === show) && same(n)), x, y, Math.min(4, Math.max(1, 16 * px)));
         // a single tracked pipe / chamber wins over a whole-zone item drawn on the same spot
         // and a chamber wins over the pipes that end at it
         const own = list.filter(n => !n.e.z && n.d <= list[0].d + 0.3);

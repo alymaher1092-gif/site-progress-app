@@ -340,3 +340,6 @@ details.dsec > summary h3 { font-size: 15px; }
 .sheet.vrec h2 { font-size: 17px; margin: 0; }
 .vtime { display: flex; align-items: baseline; gap: 8px; font-size: 26px; }
 .vtime i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: micpulse 1s infinite; align-self: center; }
+body.office .vlist .vnote { grid-template-columns: minmax(0, 1fr) minmax(280px, 420px); align-items: center; }
+.vtools { display: grid; gap: 10px; margin-bottom: 10px; }
+body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }

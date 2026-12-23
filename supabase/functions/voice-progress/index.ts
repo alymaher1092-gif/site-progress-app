@@ -10,6 +10,8 @@ const CORS = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
+const MAX_TEXT = 8000; // five minutes of speech is about 4,500 characters
+
 type Act = { id: string; name: string; trade?: string; wbs?: string; pct?: number; start?: string | null; finish?: string | null };
 
 Deno.serve(async req => {
@@ -33,25 +35,23 @@ Deno.serve(async req => {
     if (body.audio.length > 8_000_000) return json({ error: 'recording too long' }, 413);
     const m0 = String(body.mime || '').split(';')[0].trim();
     const mime = /mp4|m4a|aac/.test(m0) ? 'audio/m4a' : /webm/.test(m0) ? 'audio/webm' : /ogg/.test(m0) ? 'audio/ogg' : /wav/.test(m0) ? 'audio/wav' : m0 || 'audio/m4a';
-    const ask = `This is a short voice note from a construction site engineer recording progress (Arabic, English or mixed; Egyptian/Gulf site slang; activity ids like MJCS10.CW14.WC10.308, element names like MH-12, DP-OILY-91.5, BC-30). Write out exactly what was said, in the language it was spoken. Keep numbers and ids as spoken (digits are fine). Return ONLY JSON: {"text":"<what was said>"}. If nothing was said, return {"text":""}.`;
-    let last = '';
+    const ask = `This is a voice note (up to 5 minutes, possibly with pauses) from a construction site engineer recording progress (Arabic, English or mixed; Egyptian/Gulf site slang; activity ids like MJCS10.CW14.WC10.308, element names like MH-12, DP-OILY-91.5, BC-30). Write out everything that was said from start to end, without summarising, in the language it was spoken. Keep numbers and ids as spoken (digits are fine). Return ONLY JSON: {"text":"<what was said>"}. If nothing was said, return {"text":""}.`;
+    let last = '', capped = false;
     for (const model of models) {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data: body.audio } }, { text: ask }] }], generationConfig: { responseMimeType: 'application/json' } }),
       });
-      if (r.status === 429) return json({ error: 'cap', detail: (await r.text()).slice(0, 300) }, 429);
-      if (r.status === 404) { last = await r.text(); continue; }
-      if (!r.ok) return json({ error: 'ai', status: r.status, detail: (await r.text()).slice(0, 300) }, 502);
+      if (!r.ok) { last = `${r.status} ${await r.text()}`; capped ||= r.status === 429; console.error(model, last.slice(0, 300)); continue; } // busy, used up or not available: try the next model
       const d = await r.json();
       const out = (d.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || '').join('');
-      try { const t = JSON.parse((out.match(/\{[\s\S]*\}/) || [out])[0]).text; return json({ text: String(t || '').slice(0, 1500), model }); }
-      catch { return json({ text: out.trim().slice(0, 1500), model }); }
+      try { const t = JSON.parse((out.match(/\{[\s\S]*\}/) || [out])[0]).text; return json({ text: String(t || '').slice(0, MAX_TEXT), model }); }
+      catch { return json({ text: out.trim().slice(0, MAX_TEXT), model }); }
     }
-    return json({ error: 'ai', detail: last.slice(0, 300) }, 502);
+    return json({ error: capped ? 'cap' : 'ai', detail: last.slice(0, 300) }, capped ? 429 : 502);
   }
 
-  const text = String(body.text || '').slice(0, 1500).trim();
+  const text = String(body.text || '').slice(0, MAX_TEXT).trim();
   const acts = (body.activities || []).slice(0, 400);
   const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || '') ? body.today! : new Date().toISOString().slice(0, 10);
   if (!text || !acts.length) return json({ error: 'text and activities are required' }, 400);
@@ -74,17 +74,15 @@ Rules:
 - "finished" means pct 100. A pct between 0 and 100 means not finished (finish null).
 - If unsure which activity is meant, put the phrase in "unclear" instead of guessing.`;
 
-  let last = '';
+  let last = '', capped = false;
   for (const model of models) {
     for (const withJson of [true, false]) {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], ...(withJson ? { generationConfig: { responseMimeType: 'application/json' } } : {}) }),
       });
-      if (r.status === 429) return json({ error: 'cap', detail: (await r.text()).slice(0, 300) }, 429);
       if (r.status === 400 && withJson) { last = await r.text(); continue; } // retry without the JSON setting
-      if (r.status === 404) { last = await r.text(); break; } // model not available: try the next one
-      if (!r.ok) return json({ error: 'ai', status: r.status, detail: (await r.text()).slice(0, 300) }, 502);
+      if (!r.ok) { last = `${r.status} ${await r.text()}`; capped ||= r.status === 429; console.error(model, last.slice(0, 300)); break; } // busy, used up or not available: try the next model
       const d = await r.json();
       const out = (d.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || '').join('');
       const m = out.match(/\{[\s\S]*\}/);
@@ -95,9 +93,9 @@ Rules:
         const updates = (parsed.updates || []).filter((u: { id: string }) => ids.has(u.id)).map((u: Record<string, unknown>) => ({
           id: u.id, pct: typeof u.pct === 'number' ? Math.max(0, Math.min(100, u.pct)) : null, start: day(u.start), finish: day(u.finish), why: String(u.why || '').slice(0, 200),
         }));
-        return json({ updates, unclear: (parsed.unclear || []).map(String).slice(0, 10), model });
+        return json({ updates, unclear: (parsed.unclear || []).map(String).slice(0, 20), model });
       } catch { return json({ error: 'ai', detail: 'unreadable answer' }, 502); }
     }
   }
-  return json({ error: 'ai', detail: last.slice(0, 300) }, 502);
+  return json({ error: capped ? 'cap' : 'ai', detail: last.slice(0, 300) }, capped ? 429 : 502);
 });

@@ -1137,7 +1137,7 @@ function openBuilding(b) {
       </dl>
       ${voiceSupported && acts.length ? `<div class="bvoice"><button type="button" class="btn primary" id="bVoice">🎤 Speak progress for this building</button>
         <div class="langs">${[['en-US', 'EN'], ['ar-SA', 'عربي']].map(([k, l]) => `<button type="button" data-lang="${k}" class="${voiceLang() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <div class="hint" style="grid-column:1/-1">${voiceLang() === 'ar-SA' ? 'مثال: «الحفر خلص امبارح والنظافة خمسين في المية»' : 'e.g. “Excavation finished yesterday, blinding 50 percent, formwork started today”'}. You will see what will change before anything is saved.</div></div>` : ''}
+        <div class="hint" style="grid-column:1/-1">${voiceLang() === 'ar-SA' ? 'مثال: «الحفر خلص امبارح والنظافة خمسين في المية»' : 'e.g. “Excavation finished yesterday, blinding 50 percent, formwork started today”'}. ${voiceLang() === 'ar-SA' ? 'سجّل حتى ٥ دقائق للمبنى كله ثم اضغط تم.' : 'Record up to 5 minutes for the whole building, then tap Done.'} You will see what will change before anything is saved.</div></div>` : ''}
       <div class="vnotes" id="vNotes"></div>
       ${isLA() ? laListHtml(acts) : `<b style="font-size:15px">Remaining activities (${left.length})</b>
       <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div>`}</div>`;
@@ -1210,7 +1210,7 @@ async function buildingVoice(b, acts, btn) {
   if (!own.length) return toast('This building only has network activities. Open each manhole, duct bank or pipe to record them.');
   btn.disabled = true; const label = btn.textContent; btn.textContent = voiceLang() === 'ar-SA' ? '🎤 تكلم الآن…' : '🎤 Listening…'; btn.classList.add('on');
   let heard;
-  try { heard = await listen({ lang: voiceLang() }); } catch (e) { toast(e.message); }
+  try { heard = await listen({ lang: voiceLang(), long: true }); } catch (e) { toast(e.message); }
   btn.disabled = false; btn.textContent = label; btn.classList.remove('on');
   if (!heard) return;
   const text = heard[0], today = todayISO();

@@ -1100,6 +1100,26 @@ function zonePiece(el, at) {
   }
   return best;
 }
+// ---------- Photo with the structure's name written under it (photolabel.js) ----------
+const PHOTO_BTN = '<label class="btn block pbtn">📷 Take a photo with its name<input type="file" id="bPhoto" accept="image/*" capture="environment"></label>';
+function bindPhoto(sheet, { area, name, left, all, el = null }) {
+  $('#bPhoto', sheet).onchange = async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try { await openPhotoLabel(file, { area, name, activities: [...left, ...byStart(all.filter(a => !left.includes(a)), el)].map(a => a.n), toast }); }
+    catch { toast('Could not read that photo'); }
+  };
+}
+const elArea = el => (state.byId.get(el.a.find(x => state.byId.has(x[0]))?.[0])?.a || '').replace(/ Area$/, '').replace(/^Circulating$/, 'Circulating Water');
+// The element's name on a photo. Where the same area has another element of that name (MH-30 of Raceways and of Oily),
+// the network is added, and the group when both are in the same network.
+function elPhotoName(el, piece = null) {
+  const name = String(piece?.n || el.n).replace(/-?\s*\(no label\)/, '');
+  if (piece?.n) return name;
+  const area = elArea(el), twins = state.net.elements.filter(e => e !== el && e.n === el.n && elArea(e) === area);
+  const extra = [twins.some(e => e.net !== el.net) && el.net.split(' ')[0], twins.some(e => e.net === el.net) && el.g].filter(Boolean);
+  return extra.length ? `${name} (${extra.join(', ')})` : name;
+}
 function openNetElement(el, at = null) {
   const sheet = $('#sheet');
   const piece = el.z && at ? zonePiece(el, at) : null;
@@ -1110,7 +1130,7 @@ function openNetElement(el, at = null) {
       ${piece ? `<div class="hint"><b>${piece.kind} in ${esc(zname)}.</b> The tracking sheet tracks this zone's ${piece.kind === 'Pipe' ? 'pipes' : 'manholes and chambers'} as one item, so the progress below is for all of them together.</div>` : ''}
       <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z && !piece ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => netElProgress(el, o)))}</div>
     <button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body">${acts.length ? `<div class="ebulk"><button type="button" class="btn primary block" id="eBulk">✎ Update all activities (${acts.length})</button>${state.bulk?.get(el.k)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
+    <div class="body">${PHOTO_BTN}${acts.length ? `<div class="ebulk"><button type="button" class="btn primary block" id="eBulk">✎ Update all activities (${acts.length})</button>${state.bulk?.get(el.k)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
       <div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
       return `<button class="card" type="button" data-elact="${esc(el.k)}" data-act="${esc(a.id)}">
@@ -1129,6 +1149,7 @@ function openNetElement(el, at = null) {
     sheet.querySelectorAll('[data-sib]').forEach(b => b.onclick = () => openNetElement(state.net.byKey.get(b.dataset.sib)));
   }
   $('.close', sheet).onclick = () => sheet.close();
+  bindPhoto(sheet, { area: elArea(el), name: elPhotoName(el, piece), left: acts, all, el });
   $('#eBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk({ id: el.k, name: el.n }, all, el); });
   bindElCards(sheet);
   showSheet(state.tab === 'map');
@@ -1380,7 +1401,7 @@ function openBuilding(b) {
       <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + (b.kind === 'i' ? ' chambers / pits on the layout' : ' foundations on the layout') : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
-      <label class="btn block pbtn">📷 Take a photo with the building name<input type="file" id="bPhoto" accept="image/*" capture="environment"></label>
+      ${PHOTO_BTN}
       <dl class="facts">
         <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> ${b.range ? `(${b.part_note || `${b.range[0]}–${b.range[1]}% of the activities' average`})` : `average of ${acts.length} activities`}
           <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => buildingProgress(b, o)))}</dd>
@@ -1403,12 +1424,7 @@ function openBuilding(b) {
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b); });
   $('#bBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk(b, acts); });
-  $('#bPhoto', sheet).onchange = async e => {
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file) return;
-    try { await openPhotoLabel(file, { area: b.area === 'HV' ? 'High Voltage' : b.area, building: b.name, activities: [...left, ...byStart(acts.filter(a => !left.includes(a)))].map(a => a.n), toast }); }
-    catch { toast('Could not read that photo'); }
-  };
+  bindPhoto(sheet, { area: b.area === 'HV' ? 'High Voltage' : b.area, name: b.name, left, all: acts });
   $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
   drawBuildingNotes(b);
   showSheet(state.tab === 'map');

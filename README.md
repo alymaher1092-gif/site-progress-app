@@ -158,3 +158,10 @@ Sources are in project files `progress-app/source/`. Rebuild in this order:
 
 **Older site updates**: an update recorded before the data date (P6 17-Dec, tracking sheet 23-Dec) gives way to the
 new base only when the base % is higher (`superseded` in js/project.js). Nothing is deleted from the server.
+
+## Several structures, one update (23-Dec-2026)
+Site map › **Select several**: tap manholes, duct banks, pipes or buildings, then **Update N together** gives a work step
+(e.g. Excavation) one % and date for all of them. One normal update is saved per structure, so review and export are unchanged.
+- The same step is found in each structure by its activity name: `app/js/steps.js` drops the structure part of the name and
+  evens out spelling. When a new schedule brings new wording, add it there.
+- A recorded start is kept. A structure already above the new % is left out unless it is ticked.

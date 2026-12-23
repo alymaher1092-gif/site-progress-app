@@ -193,6 +193,13 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     }).join('');
   }
   drawElements(); drawNetwork();
+  // Structures picked for one shared update: keys 'e:<element>', 'b:<building>', 'p:<building>:<shape>'
+  let picked = new Set();
+  const drawPicked = () => {
+    gEls.querySelectorAll('[data-b]').forEach(g => { const { b, s } = g.dataset, el = byId.get(b).shapes[Number(s)].el;
+      g.classList.toggle('sel', picked.has('b:' + b) || picked.has(`p:${b}:${s}`) || (!!el && picked.has('e:' + el))); });
+    gNet.querySelectorAll('[data-ne]').forEach(g => g.classList.toggle('sel', picked.has('e:' + network[Number(g.dataset.ne)].k)));
+  };
   const hlNet = i => gNet.querySelectorAll('[data-ne]').forEach(g => g.classList.toggle('hl', g.dataset.ne === String(i)));
   const highlightB = (id, si) => gEls.querySelectorAll('[data-b]').forEach(g => g.classList.toggle('hl', g.dataset.b === id && (si == null || g.dataset.s === String(si))));
   const byId = new Map(buildings.map(b => [b.id, b]));
@@ -266,7 +273,8 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   apply();
 
   return {
-    redraw() { drawElements(); drawNetwork(); },
+    redraw() { drawElements(); drawNetwork(); drawPicked(); },
+    select(keys) { picked = new Set(keys); drawPicked(); },
     showMe(x, y, acc) {
       gMe.innerHTML = x == null ? '' : `<circle cx="${x - X0}" cy="${sy(y)}" r="${Math.max(acc, 1)}" class="me-acc"/>
         <circle cx="${x - X0}" cy="${sy(y)}" r="${Math.max(vb.w / 90, 0.6)}" class="me-dot"/>`;

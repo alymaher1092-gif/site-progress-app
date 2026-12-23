@@ -1,7 +1,7 @@
 import { PID, PROJECT, PROJECTS, dataUrl, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
 import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
-import { VOICE_BUCKET, voiceFileName, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
+import { VOICE_BUCKET, concernFileName, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
 const cfg = window.APP_CONFIG || {};
 const configured = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -206,7 +206,7 @@ async function playVoice(c) {
   if (error) { vox.textContent = 'Could not load the voice note: ' + error.message; return; }
   const url = URL.createObjectURL(data);
   vox.className = 'vplayer';
-  vox.innerHTML = `<div class="vslot"><audio controls src="${url}"></audio></div><a class="btn" href="${url}" download="${esc(voiceFileName('Concern ' + cScope(c), c.created_at, c.voice_mime))}">⬇ Download</a>`;
+  vox.innerHTML = `<div class="vslot"><audio controls src="${url}"></audio></div><a class="btn" href="${url}" download="${esc(concernFileName(c))}">⬇ Download</a>`;
 }
 
 // ---------- Latest progress per activity / P6 export (shared with the phone app) ----------

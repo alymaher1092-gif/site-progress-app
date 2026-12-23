@@ -312,6 +312,9 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', end);
+  // A tap opens the panel on pointerup; without this the phone then sends a click to whatever is now under the finger,
+  // which can be a button of that panel (the camera button).
+  svg.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   svg.addEventListener('wheel', e => {
     e.preventDefault();
     const r = svg.getBoundingClientRect();

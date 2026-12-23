@@ -1,6 +1,6 @@
-import { PROJECT } from './project.js';
+import { PROJECT, supersededIn } from './project.js';
 // P6 export: the Excel file for the P6 update, shared by the office page and the phone app (admin).
-// ctx = { entries (newest first), actList, acts (Map id -> activity), net {byAct, byKey}, names (Map user id -> name) }
+// ctx = { entries (newest first), actList, acts (Map id -> activity), dataDate, net {byAct, byKey, dataDate}, names (Map user id -> name) }
 const isoDay = d => new Date(new Date(d).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export function makeExporter(S) {
@@ -17,6 +17,7 @@ function latestByActivity({ includePending = false, upTo = '' } = {}) {
     const k = e.element_id ? `${e.activity_id}|${e.element_id}` : e.activity_id;
     if (!m.has(k)) m.set(k, e);
   }
+  for (const [k, e] of m) if (supersededIn(e, S)) m.delete(k); // older than the P6 / tracking-sheet data and behind it
   return m;
 }
 

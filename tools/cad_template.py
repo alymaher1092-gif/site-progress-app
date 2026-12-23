@@ -90,7 +90,7 @@ for b in L['buildings']:
             el_shapes.setdefault(s['el'], []).append(s['pts'])
             continue
         poly(s['pts'], 'OUTLINES', closed=True)
-        kind = 'r' if re.match(r'^(Manholes|Duct bank)', b['name'], re.I) else 'i' if re.search(r'(network|sump|Valve chamber)', b['name'], re.I) else 'b'
+        kind = 'r' if re.match(r'^(Manholes|Duct bank|Handholes|Joint bay|Direct buried)', b['name'], re.I) else 'i' if re.search(r'(network|sump|Valve chamber|^Circulating water \d)', b['name'], re.I) else 'b'
         if PROJ == 'yanbu' and kind == 'i':
             th = next((t for k, t in NET_THEME.items() if b['name'].lower().startswith(k)), None)
             if th and th != 'SEWAGE':  # sewage shapes are the pipes themselves (drawn from the lines)

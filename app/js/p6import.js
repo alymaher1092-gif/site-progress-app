@@ -1,4 +1,4 @@
-import { PID, PROJECT } from './project.js';
+import { PID, PROJECT, supersededIn } from './project.js';
 // Import progress from Excel: shared by the office page and the phone app (reviewers and admin).
 // Reads activity rows (the export's TASK / Progress sheets, a P6 export, or any sheet with an
 // "Activity ID" column) and per-element rows (the Infra / Raceways tracking tabs), compares them
@@ -85,6 +85,7 @@ function currentFn(ctx) {
     const k = e.element_id ? `${e.activity_id}|${e.element_id}` : e.activity_id;
     if (!latest.has(k)) latest.set(k, e);
   }
+  for (const [k, e] of latest) if (supersededIn(e, ctx)) latest.delete(k);
   return (actId, el) => {
     const e = latest.get(el ? `${actId}|${el.k}` : actId);
     const rd = el ? null : ctx.acts.get(actId)?.rd ?? null; // P6's remaining duration (days)

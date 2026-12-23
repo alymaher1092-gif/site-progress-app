@@ -200,7 +200,7 @@ export function renderDash(el, o) {
       <div class="hint">Furthest behind first. Planned from the baseline to ${fmtDate(today)}; actual from P6 ${fmtDate(o.dataDate)} plus ${esc(o.source)}.</div>
       ${areaRows.map(t => barRow(t, '%')).join('')}`)}
     ${sec('scurve', 'Progress curve: baseline against current schedule', `
-      <div class="hint">Baseline ${esc(bl.baseline_name || '')}${bl.fallback_count ? ` (${bl.fallback_count} re-coded activities still from ${esc(bl.fallback_name || 'the previous baseline')})` : ''}.</div>
+      <div class="hint">Baseline ${esc(bl.baseline_name || '')}${bl.fallback_count ? ` (${bl.fallback_count} re-coded activities still from ${esc(bl.fallback_name || 'the previous baseline')})` : ''}${bl.update_count ? `. ${bl.update_count} new activities are not in it: their planned dates are the dates of ${esc(bl.update_name || 'the update')}` : ''}.</div>
       ${sCurve(D, byId, pctOf, today)}`)}
     ${sec('qty', 'Quantities: planned to date and done', `
       <div class="hint">${boqAmt ? `Quantities from the QS master sheet${D.boq.source ? ' (' + esc(D.boq.source) + ')' : ''}; progress from the matching P6 activities (baseline dates for planned, current % for done). BOQ value earned ${sar(boqAmt.act)} of ${sar(boqAmt.total)}, ${sar(boqAmt.plan)} planned to date.` : `Trades with work planned or done to date. Planned spreads each activity's quantity over its baseline dates; done = quantity × current %.`}</div>

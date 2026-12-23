@@ -374,3 +374,18 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .bextra { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .bextra .btn { cursor: pointer; } .bextra .btn input { display: none; }
 .sheet .bulk-up { padding-bottom: 0; } .bulk-up .savebar { bottom: 0; margin-bottom: 0; }
+/* activity form: % first, details folded */
+.sheet .actform { padding-bottom: 0; gap: 10px; } .actform .savebar { bottom: 0; margin-bottom: 0; } .actform [hidden], .actform .thumbs:empty { display: none !important; }
+.pctcard, .dcard { display: grid; gap: 8px; } .ptop { display: flex; justify-content: space-between; align-items: baseline; }
+.pstep { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 6px; }
+.pstep button, .dpick button { border: 0; background: var(--chip); border-radius: 10px; min-height: 44px; padding: 0; font-weight: 600; font-size: 14px; }
+.pstep input { text-align: center; font-weight: 700; }
+.dpick { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 6px; } .dpick input { padding: 8px 6px; font-size: 14px; min-width: 0; }
+.dpick button.on { background: var(--brand); color: var(--brand-ink); }
+.aextra { display: flex; gap: 8px; } .aextra .btn { flex: 1; text-align: center; padding: 12px 4px; font-size: 14px; cursor: pointer; } .aextra input { display: none; }
+.actform textarea { min-height: 46px; }
+.remrow { display: grid; grid-template-columns: 1fr 90px; gap: 10px; align-items: center; font-size: 14px; } .remrow .hint { display: block; }
+.adet > summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; } .adet > summary::-webkit-details-marker { display: none; }
+.adet > summary .hint::after { content: ' ▾'; } .adet[open] > summary { margin-bottom: 10px; } .adet .facts { margin: 0 0 10px; }
+.nexth { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-color-scheme: dark) { .dpick button.on { background: #2f4f7f; } }

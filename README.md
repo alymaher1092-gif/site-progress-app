@@ -136,4 +136,5 @@ Starting status for recording progress in the app from 10-Dec. Sources (project 
 - **Building** (site map → tap a building): table `voice_notes` + bucket `voice-notes`. Kept `NOTE_DAYS` = 6 days from the
   recording; then hidden on every phone, and the first phone that syncs afterwards deletes the file and the row on the server.
   The same 6 days is in the delete policies (`supabase/schema.sql` section 10): change both together.
+- **All notes**: phone Updates tab › All voice notes, office Voice notes tab. Download all = one ZIP of the notes shown plus `Voice notes list.csv`.
 - **Concern**: columns `voice_path / voice_mime / voice_seconds` on `concerns`; not deleted automatically. The title is optional when a voice note is recorded.

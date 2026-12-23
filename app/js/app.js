@@ -4,7 +4,7 @@ import { compressPhoto } from './photos.js';
 import { renderDash, sar, baselineOf } from './dashboard.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
-import { canRecord, recordVoice, mountPlayer, getAudio, voiceFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS } from './voicenote.js';
+import { canRecord, recordVoice, mountPlayer, getAudio, voiceFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -332,7 +332,22 @@ function applyVoice(sheet, v, setPct) {
   $('#vHeard', sheet).innerHTML = `Heard “${esc(text)}”. ${said.length ? 'Filled in: ' + esc(said.join(', ')) + '. Check, then tap Save.' : 'Nothing to fill in. Try e.g. “60 percent started yesterday”.'}`;
 }
 
+// Updates tab: my progress updates, or every voice note the team recorded.
+const updSwitch = () => `<div class="chips" style="margin-bottom:12px"><button type="button" data-uv="" class="${state.updView ? '' : 'on'}">My updates</button><button type="button" data-uv="voice" class="${state.updView ? 'on' : ''}">🎙 All voice notes</button></div>`;
+const bindUpdSwitch = () => $('#view').querySelectorAll('[data-uv]').forEach(b => b.onclick = () => { state.updView = b.dataset.uv; render(); });
+async function renderVoiceNotes() {
+  const [notes, { list, people }, last] = await Promise.all([store.all('voice'), concernCtx(), lastSyncAt()]);
+  const items = voiceItems(notes, list, id => people[id || state.user?.id]?.name || (!id || id === state.user?.id ? 'me' : 'team'));
+  const local = new Set();
+  for (const i of items) if (await store.get('audio', i.id)) local.add(i.id);
+  if (state.tab !== 'updates' || !state.updView) return;
+  $('#view').innerHTML = `${updSwitch()}<div id="vAll"></div>`;
+  bindUpdSwitch();
+  renderVoiceList($('#vAll'), { items, view: state.vlView || (state.vlView = {}), src: i => getAudio(supa, i.id, i.path), hasLocal: i => local.has(i.id), projectName: PROJECT.name, toast,
+    hint: `As of the last sync (${fmtTime(last)}). Building notes are deleted after ${NOTE_DAYS} days; concern notes are kept.` });
+}
 async function renderUpdates() {
+  if (state.updView) return renderVoiceNotes();
   const entries = (await store.all('entries')).sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
   const pending = entries.filter(e => !e.synced);
   const last = await lastSyncAt();
@@ -350,12 +365,13 @@ async function renderUpdates() {
       ${!e.synced ? `<div style="margin-top:8px"><button class="btn" type="button" data-del="${esc(e.id)}">Delete</button></div>` : ''}
     </div>`;
   };
-  $('#view').innerHTML = `
+  $('#view').innerHTML = `${updSwitch()}
     <div class="section" style="margin-bottom:12px">
       <div><b>${pending.length}</b> update${pending.length === 1 ? '' : 's'} waiting to sync · last sync ${fmtTime(last)}</div>
       <button class="btn primary block" id="syncHere" type="button">Sync now</button>
     </div>
     <div class="list">${entries.map(row).join('') || '<div class="empty">You have not recorded any progress yet.</div>'}</div>`;
+  bindUpdSwitch();
   $('#syncHere').onclick = () => runSync();
   $('#view').querySelectorAll('[data-elact]').forEach(c => c.addEventListener('click', async ev => { if (ev.target.closest('[data-del]')) return; state._entries = await store.all('entries'); openActivity(c.dataset.act, c.dataset.elact); }));
   $('#view').querySelectorAll('[data-del]').forEach(b => b.onclick = async ev => {

@@ -106,9 +106,10 @@ export function mountPlayer(host, { has, src, name, seconds, onError }) {
     b.disabled = false;
   };
 }
+const isIOS = () => Boolean(/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare);
 // iPhone: the share sheet ("Save to Files", WhatsApp...) keeps the file name. Elsewhere: a normal download.
 async function saveFile(blob, name) {
-  if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare) {
+  if (isIOS()) {
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
@@ -170,4 +171,96 @@ export async function syncVoiceNotes(supa, uid) {
   const dirty = new Set(mine.filter(n => n.dirty).map(n => n.id));
   for (const n of mine) if (!n.dirty && !ids.has(n.id)) await dropNote(n.id); // deleted by its recorder
   await store.putMany('voice', team.filter(n => !dirty.has(n.id)).map(n => ({ ...n, uploaded: true, dirty: false })));
+}
+
+// ---------- List of every voice note (phone Updates tab, office Voice notes tab) ----------
+// One shape for both kinds: { id, kind, title, place, by, at, seconds, mime, path, left, file }
+const concernScope = c => c.general ? 'General (all buildings)' : [...(c.areas || []), ...(c.buildings || []).map(b => b.split('|')[1] || b)].join(' · ');
+export function voiceItems(notes, concerns, nameOf) {
+  return [
+    ...notes.filter(n => !n.deleted && n.recorded_at > cutoffISO()).map(n => ({ id: n.id, kind: 'Building', title: n.building_name, place: n.area || '', by: nameOf(n.user_id),
+      at: n.recorded_at, seconds: n.seconds, mime: n.mime, path: n.path, left: daysLeft(n), file: voiceFileName(n.building_name, n.recorded_at, n.mime) })),
+    ...concerns.filter(c => c.voice_seconds).map(c => ({ id: c.id, kind: 'Concern', title: c.title, place: concernScope(c), by: nameOf(c.user_id),
+      at: c.created_at, seconds: c.voice_seconds, mime: c.voice_mime, path: c.voice_path, left: null, file: voiceFileName(`Concern ${concernScope(c)}`, c.created_at, c.voice_mime) })),
+  ].sort((x, y) => y.at.localeCompare(x.at));
+}
+
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = d => new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+// view: { kind } is kept by the caller so the chosen filter survives a redraw. src(item) returns the sound.
+export function renderVoiceList(host, { items, view, src, hasLocal = () => false, projectName, hint, toast }) {
+  const draw = () => {
+    const kinds = [['', 'All'], ['Building', 'Buildings'], ['Concern', 'Concerns']];
+    const shown = items.filter(i => !view.kind || i.kind === view.kind);
+    const total = shown.reduce((t, i) => t + (i.seconds || 0), 0);
+    host.innerHTML = `<div class="vtools"><div class="chips">${kinds.map(([k, l]) => `<button type="button" data-vk="${k}" class="${(view.kind || '') === k ? 'on' : ''}">${l} (${items.filter(i => !k || i.kind === k).length})</button>`).join('')}</div>
+        <button type="button" class="btn primary block" data-all ${shown.length ? '' : 'disabled'}>⬇ Download all (${shown.length})</button></div>
+      <div class="count">${shown.length} voice note${shown.length === 1 ? '' : 's'} · ${fmtLen(total)} in total</div>
+      <div class="hint" style="margin:0 2px 8px">${h(hint)}</div>
+      <div class="list vlist">${shown.map((i, n) => `<div class="card vnote"><div><div class="ctop"><span class="id">${when(i.at)}</span><span class="tag">${i.kind}</span></div>
+          <div class="name">${h(i.title)}</div><div class="meta"><span>${h(i.place)}</span><span>${h(i.by)}</span><span>${fmtLen(i.seconds)}</span>${i.left ? `<span>${i.left} day${i.left === 1 ? '' : 's'} left</span>` : ''}</div></div>
+          <div data-vi="${n}"></div></div>`).join('') || '<div class="empty">No voice notes here yet.</div>'}</div>`;
+    host.querySelectorAll('[data-vk]').forEach(b => b.onclick = () => { view.kind = b.dataset.vk; draw(); });
+    host.querySelectorAll('[data-vi]').forEach(d => { const i = shown[Number(d.dataset.vi)];
+      mountPlayer(d, { has: hasLocal(i), src: () => src(i), name: i.file, seconds: i.seconds, onError: toast }); });
+    host.querySelector('[data-all]').onclick = async e => {
+      const b = e.currentTarget, label = b.textContent; b.disabled = true;
+      try {
+        const { zip, failed } = await zipVoiceNotes(shown, src, n => { b.textContent = `Collecting ${n} of ${shown.length}…`; });
+        const name = voiceFileName(`${projectName} voice notes`, new Date().toISOString(), '').replace(/\.\w+$/, '.zip');
+        if (failed) toast(`${failed} voice note${failed > 1 ? 's' : ''} could not be loaded and ${failed > 1 ? 'are' : 'is'} not in the ZIP.`);
+        if (isIOS()) { // the share sheet only opens straight after a tap, so ask for one more
+          b.textContent = '⬇ ZIP ready, tap to save'; b.disabled = false;
+          b.onclick = async () => { await saveFile(zip, name); draw(); };
+          return;
+        }
+        await saveFile(zip, name);
+      } catch (err) { toast(err.message); }
+      b.textContent = label; b.disabled = false;
+    };
+  };
+  draw();
+}
+
+async function zipVoiceNotes(items, src, onProgress) {
+  const blobs = new Array(items.length).fill(null), queue = items.map((_, i) => i);
+  let n = 0;
+  const worker = async () => { while (queue.length) { const i = queue.shift(); try { blobs[i] = await src(items[i]); } catch { /* counted below */ } onProgress(++n); } };
+  onProgress(0);
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  const failed = blobs.filter(b => !b).length;
+  if (failed === items.length) throw new Error(navigator.onLine ? 'The voice notes could not be loaded. Please try again.' : 'No internet connection. The voice notes download when you are online.');
+  const used = new Set(), files = [];
+  const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
+  const rows = [['Recorded', 'Type', 'Building / concern', 'Area / affects', 'Recorded by', 'Length', 'Days left', 'File']];
+  for (const [i, it] of items.entries()) {
+    let name = it.file;
+    for (let k = 2; used.has(name.toLowerCase()); k++) name = it.file.replace(/(\.\w+)$/, ` (${k})$1`);
+    if (blobs[i]) { used.add(name.toLowerCase()); files.push({ name, data: new Uint8Array(await blobs[i].arrayBuffer()), at: it.at }); }
+    rows.push([when(it.at), it.kind, it.title, it.place, it.by, fmtLen(it.seconds), it.left ?? '', blobs[i] ? name : 'could not be loaded']);
+  }
+  files.unshift({ name: 'Voice notes list.csv', data: new TextEncoder().encode('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')), at: new Date().toISOString() });
+  return { zip: makeZip(files), failed };
+}
+// Plain ZIP without compression (recordings are compressed already).
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function makeZip(files) {
+  const parts = [], dir = [];
+  let pos = 0, dirSize = 0;
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), d = new Date(f.at);
+    let crc = 0xFFFFFFFF;
+    for (const x of f.data) crc = CRC[(crc ^ x) & 255] ^ (crc >>> 8);
+    crc = (crc ^ 0xFFFFFFFF) >>> 0;
+    const common = new DataView(new ArrayBuffer(26)); // the fields shared by both headers
+    [[0, 20], [2, 0x0800], [4, 0], [6, d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1], [8, (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate()], [22, name.length], [24, 0]].forEach(([o, v]) => common.setUint16(o, v, true));
+    [[10, crc], [14, f.data.length], [18, f.data.length]].forEach(([o, v]) => common.setUint32(o, v, true));
+    parts.push(new Uint8Array([0x50, 0x4B, 3, 4]), common.buffer, name, f.data);
+    const tail = new DataView(new ArrayBuffer(14)); tail.setUint32(10, pos, true);
+    dir.push(new Uint8Array([0x50, 0x4B, 1, 2, 20, 0]), common.buffer, tail.buffer, name);
+    pos += 30 + name.length + f.data.length; dirSize += 46 + name.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054B50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, dirSize, true); end.setUint32(16, pos, true);
+  return new Blob([...parts, ...dir, end.buffer], { type: 'application/zip' });
 }

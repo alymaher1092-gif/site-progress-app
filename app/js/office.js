@@ -1,7 +1,7 @@
 import { PID, PROJECT, PROJECTS, dataUrl, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
 import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
-import { VOICE_BUCKET, voiceFileName, fmtLen } from './voicenote.js';
+import { VOICE_BUCKET, voiceFileName, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
 const cfg = window.APP_CONFIG || {};
 const configured = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -172,6 +172,27 @@ async function showPhotos(e) {
     data.map(d => d.signedUrl ? `<a href="${d.signedUrl}" target="_blank" rel="noopener"><img src="${d.signedUrl}" alt="Site photo" loading="lazy"></a>` : '').join('');
 }
 
+// ---------- All voice notes (buildings and concerns) ----------
+async function renderVoice() {
+  $('#view').innerHTML = '<div class="empty">Loading voice notes…</div>';
+  const { data, error } = await supa.from('voice_notes').select('*').eq('project', PID).order('recorded_at', { ascending: false }).limit(1000);
+  let err = error;
+  if (!err) try { await loadConcerns(); } catch (e) { err = e; }
+  if (S.tab !== 'voice') return;
+  if (err) { $('#view').innerHTML = `<div class="empty">Could not load the voice notes: ${esc(err.message)}</div>`; return; }
+  const got = new Map(); // sounds already loaded on this page
+  const src = async i => {
+    if (!got.has(i.id)) {
+      const r = await supa.storage.from(VOICE_BUCKET).download(i.path);
+      if (r.error) throw new Error('Could not load the voice note. Please try again.');
+      got.set(i.id, r.data);
+    }
+    return got.get(i.id);
+  };
+  renderVoiceList($('#view'), { items: voiceItems(data, S.concerns.filter(c => c.voice_path), id => S.names.get(id) || ''), view: S.vlView || (S.vlView = {}), src,
+    hasLocal: i => got.has(i.id), projectName: PROJECT.name, toast, hint: `Building notes are deleted after ${NOTE_DAYS} days; concern notes are kept. Notes appear here after the phone that recorded them has synced.` });
+}
+
 async function playVoice(c) {
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><h2>${esc(c.title)}</h2><button class="close" type="button">×</button></div>
@@ -320,7 +341,7 @@ function render() {
   document.querySelectorAll('#otabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
   const rv = document.querySelector('#otabs [data-tab="review"]'), np = S.entries.filter(e => e.review_status === 'pending').length;
   if (rv) rv.innerHTML = 'Review updates' + (np ? ` <span class="badge">${np}</span>` : '');
-  if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else renderExport();
+  if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else if (S.tab === 'voice') renderVoice(); else renderExport();
 }
 
 function renderLogin(msg = '') {

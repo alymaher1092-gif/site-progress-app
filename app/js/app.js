@@ -6,6 +6,7 @@ import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
+import { stepOf } from './steps.js';
 import { satelliteKey, SAT_CREDIT } from './satellite.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1166,7 +1167,8 @@ async function renderMap() {
     <div class="map-banner" id="mapBanner" hidden></div>
     <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
     <div class="map-credit" id="mapCredit" hidden>${esc(SAT_CREDIT)}</div>
-    <div class="map-tools">${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
+    <div class="map-pick" id="mapPick" hidden></div>
+    <div class="map-tools"><button class="btn" id="pickBtn" type="button">Select several</button>${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
   </div>`;
   const top = document.querySelector('.topbar').getBoundingClientRect().height + ($('#banner').hidden ? 0 : $('#banner').getBoundingClientRect().height);
   $('#mapWrap').style.setProperty('--top', top + 'px');
@@ -1175,8 +1177,8 @@ async function renderMap() {
     buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape, dnames: state.dnames,
     start: state.mapView0 || (area ? area.bounds : L.bounds),
     network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
-    onTapNet: (el, x, y) => openNetElement(el, x == null ? null : [x, y]),
-    onTapShape: (b, s) => { state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s)); },
+    onTapNet: (el, x, y) => state.multi ? pickStructure({ el }) : openNetElement(el, x == null ? null : [x, y]),
+    onTapShape: (b, s) => { if (state.multi) return pickStructure(s.el && state.net.byKey.has(s.el) ? { el: state.net.byKey.get(s.el) } : { b, s }); state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s)); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
     onTapEmpty: () => { const sh = $('#sheet'); if (sh.open && sh.classList.contains('peek')) { sh.close(); state.mapView?.highlight(null); } },
   });
@@ -1196,6 +1198,8 @@ async function renderMap() {
     state.mapView.fit(ar ? ar.bounds : L.bounds);
   });
   $('#nearMe').onclick = nearMe;
+  $('#pickBtn').onclick = startPicking;
+  drawPickBar();
   if ($('#satBtn')) {
     $('#satBtn').onclick = () => { const on = !satOn(); try { localStorage.setItem(lsKey('satellite'), on ? '1' : ''); } catch { /* private mode */ } state.satOn = on; applySatellite(true); };
     applySatellite(false);
@@ -1335,6 +1339,13 @@ function bulkValues(a, r = {}, day, el = null) {
     finish && finish < start ? `Finish ${fmtDate(finish)} is before the start ${fmtDate(start)}. Change one of the dates.` : '';
   return { c, pct, start, finish, changed, problem };
 }
+async function putBulkEntry(a, el, { c, pct, start, finish }, { note, photos = [] }, pos, now) {
+  const id = uuid();
+  for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i], `${id}/${i}`);
+  await store.put('entries', { id, activity_id: a.id, element_id: el ? el.k : null, actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct),
+    remaining_days: pct >= 100 ? null : c.rem ?? null, note: (note || '').trim(), photo_count: photos.length,
+    lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null, recorded_at: now, synced: false, user_email: state.user?.email || null });
+}
 function openBulk(b, all, el = null) {
   const acts = bulkActs(all, el), nNet = el ? 0 : all.filter(a => state.net?.byAct.has(a.id) && current(a).status !== 'C').length;
   const drafts = state.bulk || (state.bulk = new Map());
@@ -1422,11 +1433,7 @@ function openBulk(b, all, el = null) {
     try {
       const pos = await (posP || getPosition()), now = new Date().toISOString();
       for (const { a, r, c, pct, start, finish } of pick) {
-        const id = uuid(), photos = r.photos || [];
-        for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i], `${id}/${i}`);
-        await store.put('entries', { id, activity_id: a.id, element_id: el ? el.k : null, actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct),
-          remaining_days: pct >= 100 ? null : c.rem ?? null, note: (r.note || '').trim(), photo_count: photos.length,
-          lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null, recorded_at: now, synced: false, user_email: state.user?.email || null });
+        await putBulkEntry(a, el, { c, pct, start, finish }, r, pos, now);
         D.rows.delete(a.id); // saved: a retry after a failure must not save it twice
       }
       await loadLocal(); tidy(); sheet.close(); refreshSyncButton(); keepMapView(); render();
@@ -1439,6 +1446,178 @@ function openBulk(b, all, el = null) {
   acts.forEach(drawRow); drawSave();
   showSheet();
 }
+
+// ---------- Several structures, one update ----------
+// "Select several" on the map: tap manholes, duct banks, pipes or buildings, then give a step (e.g. Excavation) one %
+// and date for all of them. The same step is found in each structure by its name (steps.js).
+// state.multi = { items: key -> { el } or { b, s }, day, rows: step key -> { pct, start, finish, note, open, pick: target key -> true / false } }
+function startPicking() {
+  state.multi = { items: new Map(), day: todayISO(), rows: new Map() };
+  if ($('#sheet').open) $('#sheet').close();
+  drawPickBar();
+}
+const pickName = it => it.el ? it.el.n : asPart(it.b, it.s).name;
+const pickActs = it => (it.el ? it.el.a.map(x => x[0]) : asPart(it.b, it.s).ids).map(id => state.byId.get(id)).filter(Boolean);
+function drawPickBar() {
+  const M = state.multi, bar = $('#mapPick');
+  if (!bar) return;
+  $('#mapWrap').classList.toggle('picking', !!M);
+  bar.hidden = !M;
+  state.mapView?.select(M ? M.items.keys() : []);
+  if (!M) return;
+  const n = M.items.size;
+  bar.innerHTML = `<div><b>${n ? `${n} selected` : 'Tap the structures that take the same update'}</b>
+      <span class="hint">${n ? esc([...M.items.values()].map(pickName).join(', ')) : 'Manholes, duct banks, pipes or buildings. Tap one again to remove it.'}</span></div>
+    <div class="row"><button type="button" class="btn" id="pickCancel">Cancel</button><button type="button" class="btn primary" id="pickGo" ${n ? '' : 'disabled'}>Update ${n || ''} together</button></div>`;
+  $('#pickCancel').onclick = () => { state.multi = null; drawPickBar(); };
+  $('#pickGo').onclick = () => { keepMapView(); openMulti(); };
+}
+function pickStructure({ el, b, s }) {
+  const M = state.multi;
+  state.mapView?.highlight(null);
+  const key = el ? 'e:' + el.k : s?.ids ? `p:${b.id}:${b.shapes.indexOf(s)}` : 'b:' + b.id;
+  const it = { el, b, s };
+  if (M.items.delete(key)) return drawPickBar();
+  const all = pickActs(it);
+  if (!bulkActs(all, el).length) {
+    const left = !el && all.some(a => state.net.byAct.has(a.id) && current(a).status !== 'C');
+    return toast(left ? 'This outline is a whole group. Zoom in and tap each manhole, duct bank or pipe.' : `Nothing left to update in ${pickName(it)}.`);
+  }
+  M.items.set(key, it);
+  drawPickBar();
+}
+// The steps of the selected structures: those found in all of them first, each part in work order.
+function multiSteps(items) {
+  const steps = new Map(), seen = new Set();
+  for (const it of items) {
+    const all = pickActs(it), left = bulkActs(all, it.el);
+    const put = (a, i) => {
+      const k = `${a.id}|${it.el?.k || ''}`, { key, label } = stepOf(a.n);
+      if (seen.has(k)) return; // a building and one of its parts can hold the same activity
+      seen.add(k);
+      if (!steps.has(key)) steps.set(key, { key, label, targets: [], done: 0, at: [], its: new Set() });
+      const st = steps.get(key);
+      st.its.add(it);
+      if (i < 0) st.done++; else { st.targets.push({ k, a, el: it.el || null, name: pickName(it) }); st.at.push(i / left.length); }
+    };
+    left.forEach(put);
+    all.filter(a => progressOf(a, it.el).status === 'C' && (it.el || !state.net.byAct.has(a.id))).forEach(a => put(a, -1));
+  }
+  const mean = st => st.at.reduce((t, x) => t + x, 0) / st.at.length;
+  return [...steps.values()].filter(st => st.targets.length).sort((x, y) => mean(x) - mean(y));
+}
+function openMulti() {
+  const M = state.multi, items = [...M.items.values()], steps = multiSteps(items), byKey = new Map(steps.map(s => [s.key, s]));
+  const common = steps.filter(s => s.its.size === items.length), some = steps.filter(s => s.its.size < items.length);
+  const saved = new Set();
+  let posP = null, saving = false;
+  // What the step's shared % and dates do to one structure. A recorded start stays; one already at or above the % is left out unless ticked.
+  const plan = (st, t) => {
+    const r = M.rows.get(st.key) || {}, c = progressOf(t.a, t.el), set = r.pct != null && r.pct !== '';
+    const v = bulkValues(t.a, { pct: set ? r.pct : undefined, start: c.start ? undefined : r.start, finish: r.finish }, M.day, t.el);
+    const on = set && v.changed && !saved.has(t.k) && (r.pick?.[t.k] ?? Number(r.pct) >= Number(c.pct));
+    return { ...v, t, set, on };
+  };
+  const picks = () => steps.flatMap(st => st.targets.map(t => ({ st, ...plan(st, t) })).filter(p => p.on));
+  const card = st => `<div class="card" data-step="${esc(st.key)}">
+      <button type="button" class="btop" data-more><span class="name">${esc(st.label)}</span><span class="hint">${st.its.size === items.length ? `All ${items.length} structures` : `${st.its.size} of ${items.length} structures`}${st.targets.length > st.its.size ? ` · ${st.targets.length} activities left` : ''}${st.done ? ` · ${st.done} already done` : ''}</span></button><div class="bnow"></div>
+      <div class="bpct">${[25, 50, 75, 100].map(p => `<button type="button" data-p="${p}">${p === 100 ? 'Done' : p + '%'}</button>`).join('')}<button type="button" data-p="">Other</button></div>
+      <div class="bopen" hidden><div class="bvals"><div class="bmore"><label>%<input type="number" data-f="pct" min="0" max="100" step="0.5" inputmode="decimal"></label>
+          <label data-w="start">Start<input type="date" data-f="start" max="${todayISO()}"></label><label data-w="finish">Finish<input type="date" data-f="finish" max="${todayISO()}"></label></div>
+        <input type="text" data-f="note" placeholder="Note for all (optional)" aria-label="Note" maxlength="500" style="margin-top:8px"></div>
+        <div class="mts">${st.targets.map((t, i) => `<label class="mt" data-t="${i}"><input type="checkbox"><span><b>${esc(t.name)}</b><span class="hint">${esc(t.a.id)}${st.targets.filter(x => x.name === t.name).length > 1 ? ' · ' + esc(t.a.n) : ''}</span><span class="mv"></span></span></label>`).join('')}</div>
+        <button type="button" class="linkbtn" data-undo>Undo this step</button></div>
+      <div class="err" hidden></div></div>`;
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Update ${items.length} structure${items.length === 1 ? '' : 's'}</h2><div class="hint">${esc(items.slice(0, 6).map(pickName).join(', '))}${items.length > 6 ? ` and ${items.length - 6} more` : ''}</div></div>
+      <button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body bulk-up multi-up">
+      <label class="bday"><span><b>Work done on</b><span class="hint">Fills the start and finish dates for all</span></span><input type="date" id="bDay" value="${esc(M.day)}" max="${todayISO()}"></label>
+      ${common.length ? `${some.length ? '<h3>Steps in all of them</h3>' : ''}<div class="list">${common.map(card).join('')}</div>` : ''}
+      ${some.length ? `<h3>${common.length ? 'Steps in some of them only' : 'No step is common to all of them'}</h3><div class="list">${some.map(card).join('')}</div>` : ''}
+      <div class="savebar"><div class="err" id="bErr"></div><button class="btn primary block" id="bSave" type="button"></button></div>
+    </div>`;
+  const rowEl = key => sheet.querySelector(`[data-step="${CSS.escape(key)}"]`);
+  const drawRow = st => {
+    const row = rowEl(st.key), r = M.rows.get(st.key) || {}, q = sel => row.querySelector(sel);
+    const ps = st.targets.map(t => plan(st, t)), on = ps.filter(p => p.on), now = ps.map(p => Math.round(p.c.pct));
+    const lo = Math.min(...now), hi = Math.max(...now), set = ps[0].set, open = !!r.open || r.pct != null;
+    q('.btop').setAttribute('aria-expanded', String(open));
+    q('.bnow').classList.toggle('ch', on.length > 0);
+    q('.bnow').textContent = set ? `${on.length} of ${ps.length} → ${Number(r.pct)}%` : `${lo === hi ? lo : `${lo}–${hi}`}% now`;
+    row.querySelectorAll('[data-p]').forEach(b => { const std = [25, 50, 75, 100].includes(Number(r.pct)) && r.pct !== '';
+      const hit = r.pct != null && (b.dataset.p === '' ? !std : r.pct !== '' && Number(b.dataset.p) === Number(r.pct));
+      b.classList.toggle('on', hit); b.setAttribute('aria-pressed', String(hit)); });
+    q('.bopen').hidden = !open; q('.bvals').hidden = r.pct == null; q('[data-undo]').hidden = r.pct == null;
+    const fill = (f, x) => { const inp = q(`[data-f="${f}"]`); if (inp.value !== String(x)) inp.value = x; };
+    fill('pct', r.pct ?? ''); fill('start', r.start !== undefined ? r.start || '' : M.day); fill('finish', r.finish !== undefined ? r.finish || '' : M.day); fill('note', r.note || '');
+    q('[data-w="start"]').hidden = !(set && r.pct > 0 && ps.some(p => !p.c.start)); q('[data-w="finish"]').hidden = !(set && r.pct >= 100);
+    row.querySelectorAll('[data-t]').forEach((l, i) => {
+      const p = ps[i], box = l.querySelector('input'), mv = l.querySelector('.mv');
+      box.checked = p.on; box.disabled = !p.set || !p.changed; box.style.visibility = p.set ? '' : 'hidden';
+      l.classList.toggle('off', p.set && !p.on);
+      const at = `${Math.round(p.c.pct)}%`;
+      mv.textContent = !p.set ? `${at} now${p.c.start ? `, started ${fmtDate(p.c.start)}` : ''}` : !p.changed ? `Already ${at}` : !p.on ? `Stays at ${at}`
+        : p.problem || `${at} → ${Number(p.pct)}%${p.start ? ` · start ${fmtDate(p.start)}` : ''}${p.finish ? ` · finish ${fmtDate(p.finish)}` : ''}`;
+      mv.classList.toggle('bad', p.on && !!p.problem);
+    });
+    const bad = on.filter(p => p.problem).length;
+    q('.err').textContent = bad ? `${bad} structure${bad === 1 ? ' needs' : 's need'} a different date. Change it, or untick the one marked in red.` : ''; q('.err').hidden = !bad;
+  };
+  const drawSave = () => {
+    const n = picks().length, b = $('#bSave', sheet);
+    b.textContent = n ? `Save ${n} update${n === 1 ? '' : 's'}` : 'Nothing changed yet';
+    b.disabled = !n || saving; $('#bErr', sheet).textContent = '';
+  };
+  const edit = (st, f) => { M.rows.set(st.key, { ...M.rows.get(st.key), ...f }); posP = posP || getPosition(); drawRow(st); drawSave(); };
+  const target = e => byKey.get(e.target.closest('[data-step]')?.dataset.step);
+  const body = $('.body', sheet);
+  body.onclick = e => {
+    const st = target(e); if (!st || saving) return;
+    const p = e.target.closest('[data-p]');
+    if (p) { edit(st, { pct: p.dataset.p === '' ? '' : Number(p.dataset.p) }); if (p.dataset.p === '') rowEl(st.key).querySelector('[data-f="pct"]').focus(); return; }
+    if (e.target.closest('[data-undo]')) { M.rows.delete(st.key); drawRow(st); return drawSave(); }
+    if (e.target.closest('[data-more]') && M.rows.get(st.key)?.pct == null) { M.rows.set(st.key, { open: !M.rows.get(st.key)?.open }); drawRow(st); }
+  };
+  body.onchange = e => {
+    const st = target(e); if (!st || saving) return;
+    const l = e.target.closest('[data-t]');
+    if (l) return edit(st, { pick: { ...M.rows.get(st.key)?.pick, [st.targets[Number(l.dataset.t)].k]: e.target.checked } });
+    const f = e.target.dataset.f, x = e.target.value;
+    if (f === 'start' || f === 'finish') edit(st, { [f]: x || null });
+  };
+  body.oninput = e => {
+    const st = target(e), f = e.target.dataset.f; if (!st || saving || (f !== 'pct' && f !== 'note')) return;
+    edit(st, { [f]: f === 'note' ? e.target.value : e.target.value === '' ? '' : Number(e.target.value) });
+  };
+  $('#bDay', sheet).onchange = e => { M.day = e.target.value && e.target.value <= todayISO() ? e.target.value : todayISO(); e.target.value = M.day; steps.forEach(drawRow); drawSave(); };
+  $('.close', sheet).onclick = () => {
+    const n = picks().length;
+    if (n) toast(`${n} change${n === 1 ? ' is' : 's are'} not saved yet. Tap Update again to save.`);
+    sheet.close();
+  };
+  $('#bSave', sheet).onclick = async () => {
+    const list = picks(), bad = list.find(p => p.problem);
+    if (bad) { $('#bErr', sheet).textContent = 'Check the step marked in red.'; rowEl(bad.st.key).scrollIntoView({ block: 'center' }); return; }
+    if (!list.length || saving) return;
+    saving = true; $('#bSave', sheet).disabled = true; $('#bSave', sheet).textContent = 'Saving…';
+    try {
+      const pos = await (posP || getPosition()), now = new Date().toISOString();
+      for (const p of list) {
+        await putBulkEntry(p.t.a, p.t.el, p, { note: M.rows.get(p.st.key).note }, pos, now);
+        saved.add(p.t.k); // a retry after a failure must not save it twice
+      }
+      await loadLocal(); state.multi = null; sheet.close(); refreshSyncButton(); keepMapView(); render();
+      toast(`Saved ${list.length} update${list.length === 1 ? '' : 's'} on this phone. They upload at the next sync.`);
+    } catch (err) {
+      saving = false; await loadLocal(); steps.forEach(drawRow); drawSave();
+      $('#bErr', sheet).textContent = 'Could not save everything: ' + (err?.message || 'storage error') + '. Tap Save to try again.';
+    }
+  };
+  steps.forEach(drawRow); drawSave();
+  showSheet();
+}
+
 
 // ---------- Building-level voice ----------
 // Say the progress for the whole building (Arabic or English). The AI service (Gemini, through the

@@ -386,3 +386,15 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .cform .field { font-size: 15px; } .cform input[type=text], .cform input[type=date], .cform textarea { min-height: 50px; font-size: 16px; } .cform textarea { min-height: 96px; }
 .cform .chips.wrap { gap: 8px; } .cform .chips button { min-height: 44px; padding: 8px 16px; } .cform details.bpick label { min-height: 44px; } .cform details.bpick input { width: 20px; height: 20px; }
 .cform { grid-template-columns: minmax(0, 1fr); } .cform .row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cform .field, .cform input { min-width: 0; max-width: 100%; }
+/* map: several structures, one update */
+.map-svg [data-b].sel { stroke: #1463ff !important; stroke-width: 4 !important; fill: #1463ff; fill-opacity: .55 !important; }
+[data-ne].sel .net-line, [data-ne].net-pt.sel, [data-ne].sel .net-pt { stroke: #1463ff !important; opacity: 1; }
+[data-ne].sel .net-line { stroke-width: 8; } [data-ne].net-pt.sel, [data-ne].sel .net-pt { fill: #1463ff; stroke-width: 5; }
+.map-wrap.picking .map-legend, .map-wrap.picking .map-tools { display: none; }
+.map-pick { position: absolute; left: 10px; right: 10px; bottom: 14px; z-index: 3; background: var(--card); border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.3); padding: 10px 12px; display: grid; gap: 8px; max-width: 560px; margin: 0 auto; }
+.map-pick[hidden] { display: none; } .map-pick .hint { display: block; max-height: 2.8em; overflow: hidden; }
+.map-pick .row { display: grid; grid-template-columns: auto 1fr; gap: 8px; } .map-pick .btn { min-height: 44px; }
+.multi-up h3 { font-size: 15px; margin: 6px 0 0; }
+.multi-up .mt { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line, #d0d7de); font-size: 14px; min-height: 44px; }
+.multi-up .mt input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--brand); } .multi-up .mt .hint { display: block; } .multi-up .mt .bad { color: var(--bad); }
+.multi-up .mt.off b { color: var(--muted); font-weight: 500; }

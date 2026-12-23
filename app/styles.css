@@ -352,3 +352,25 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .map-svg.sat #els polygon:not(.hl) { fill-opacity: .2; stroke-width: 2; }
 .map-credit { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; font-size: 9px; line-height: 12px; padding: 0 6px; background: rgba(255,255,255,.75); color: #14243b; text-align: center; }
 .map-credit[hidden] { display: none; }
+/* whole building on one screen */
+.bday { display: grid; grid-template-columns: 1fr 160px; gap: 10px; align-items: center; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 14px; font-size: 15px; }
+.bday .hint { display: block; }
+.bulk-up .card { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: start; }
+.bulk-up .card > :not(.btop, .bnow) { grid-column: 1 / -1; }
+.bulk-up .btop { font-size: inherit; border: 0; background: none; padding: 0; text-align: left; display: grid; gap: 2px; cursor: pointer; }
+.btop .name { margin: 0; }
+.bnow { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.bnow.ch { color: var(--ok); font-weight: 600; }
+.bpct { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.bpct button { border: 2px solid transparent; background: var(--chip); border-radius: 10px; min-height: 44px; padding: 0; font-weight: 600; font-size: 14px; }
+.bpct button.was { border-color: var(--brand); }
+.bpct button.on { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+@media (prefers-color-scheme: dark) { .bpct button.was { border-color: #6f90c0; } .bpct button.on { background: #2f4f7f; border-color: #2f4f7f; } }
+.bopen { display: grid; gap: 8px; } .bulk-up [hidden] { display: none !important; }
+.bmore { display: grid; grid-template-columns: 68px 1fr 1fr; gap: 8px; }
+.bmore label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 600; min-width: 0; }
+.bmore input { padding: 8px 6px; font-size: 14px; color: var(--ink); min-width: 0; }
+.bulk-up .linkbtn { padding: 4px 0; }
+.bextra { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.bextra .btn { cursor: pointer; } .bextra .btn input { display: none; }
+.sheet .bulk-up { padding-bottom: 0; } .bulk-up .savebar { bottom: 0; margin-bottom: 0; }

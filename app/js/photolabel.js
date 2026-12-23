@@ -1,4 +1,4 @@
-// Photo of a building with its name written on it: "Activity - Building - Area".
+// Photo of a structure (building, manhole, duct bank, pipe...) with its name written on it: "Activity - Structure - Area".
 // The camera photo and its label become one picture, saved to the phone. Nothing is uploaded.
 import { loadImage } from './photos.js';
 import { saveFile, voiceFileName } from './voicenote.js';
@@ -6,7 +6,7 @@ import { stepOf } from './steps.js';
 
 const MAX_SIDE = 2400; // stays on the phone, so it can be sharper than the photos sent with updates
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const labelText = (activity, building, area) => [activity, building, area].map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' - ');
+export const labelText = (activity, name, area) => [activity, name, area].map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' - ');
 
 function wrap(ctx, text, width) {
   const lines = [];
@@ -46,8 +46,8 @@ export function drawLabelled(canvas, img, w, h, { text, when, logo }) {
 }
 const loadLogo = () => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'icons/logo-white.png'; });
 
-// Opens the photo with its label. `activities` are the building's P6 activity names, work still to do first.
-export async function openPhotoLabel(file, { area, building, activities, toast }) {
+// Opens the photo with its label. `activities` are the structure's P6 activity names, work still to do first.
+export async function openPhotoLabel(file, { area, name, activities, toast }) {
   const img = await loadImage(file);
   await document.fonts?.load('600 40px Poppins').catch(() => {});
   const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
@@ -58,17 +58,17 @@ export async function openPhotoLabel(file, { area, building, activities, toast }
 
   const d = document.createElement('dialog');
   d.className = 'sheet plabel';
-  d.innerHTML = `<div class="head"><div style="flex:1"><h2>Photo of ${esc(building)}</h2><div class="hint">The text is written in a band under the photo.</div></div>
+  d.innerHTML = `<div class="head"><div style="flex:1"><h2>Photo of ${esc(name)}</h2><div class="hint">The text is written in a band under the photo.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <form class="body" novalidate><div class="plpic"></div>
-      ${steps.length ? `<label class="field">Activity<select id="plPick"><option value="">Choose from this building's activities</option>${steps.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : ''}
+      ${steps.length ? `<label class="field">Activity<select id="plPick"><option value="">Choose from its activities</option>${steps.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : ''}
       <label class="field"><span>${steps.length ? 'Or write it yourself' : 'Activity'} <span class="hint">optional</span></span><input type="text" id="plAct" maxlength="120" dir="auto" placeholder="e.g. Pouring RC Foundations"></label>
       <div class="savebar"><div class="err" role="alert"></div><button class="btn primary block" type="submit">⬇ Save photo to phone</button></div></form>`;
   canvas.setAttribute('role', 'img');
   d.querySelector('.plpic').append(canvas);
   const act = d.querySelector('#plAct'), pick = d.querySelector('#plPick'), btn = d.querySelector('[type=submit]');
   let saved = null; // the text of the picture last saved
-  const text = () => labelText(act.value, building, area);
+  const text = () => labelText(act.value, name, area);
   const draw = () => {
     drawLabelled(canvas, img, w, h, { text: text(), when, logo });
     canvas.setAttribute('aria-label', text());

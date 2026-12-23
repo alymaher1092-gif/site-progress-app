@@ -4,6 +4,7 @@ import { compressPhoto } from './photos.js';
 import { renderDash, sar, baselineOf } from './dashboard.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
+import { canRecord, recordVoice, mountPlayer, getAudio, voiceFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -120,7 +121,8 @@ async function runSync({ auto = false } = {}) {
     const res = await syncNow(msg => { $('#syncLabel').textContent = msg; });
     await loadLocal();
     setTimeout(() => concernReminder().catch(() => {}), 3200); // after the sync message
-    toast(res.uploaded ? `Synced ${res.uploaded} update${res.uploaded > 1 ? 's' : ''}` : 'Up to date');
+    if (res.warning) state.syncError = res.warning;
+    toast(res.warning ? res.warning : res.uploaded ? `Synced ${res.uploaded} update${res.uploaded > 1 ? 's' : ''}` : 'Up to date');
   } catch (e) {
     state.syncError = e.message;
     if (!auto || navigator.onLine) toast(e.message);
@@ -584,7 +586,7 @@ async function renderConcerns() {
       <div class="id">${fmtTime(c.created_at)} · ${esc(people[c.user_id]?.name || (c.isNew ? 'me' : 'team'))}</div>
       <div class="name">${esc(c.title)}</div>
       <div class="meta"><span class="tag ${c.status === 'open' ? 'A' : 'C'}">${c.status === 'open' ? 'Open' : 'Closed'}</span>${dueTag(c)}<span>${esc(scopeText(c))}</span>${ownerText(c, people) ? `<span>Owner: ${esc(ownerText(c, people))}</span>` : ''}
-        ${(c.photo_count || c.photo_paths?.length) ? `<span>${c.photo_count || c.photo_paths.length} photo(s)</span>` : ''}${c.dirty ? '<span class="tag local">Not synced</span>' : ''}</div>
+        ${(c.photo_count || c.photo_paths?.length) ? `<span>${c.photo_count || c.photo_paths.length} photo(s)</span>` : ''}${c.voice_seconds ? `<span>🎙 Voice note ${fmtLen(c.voice_seconds)}</span>` : ''}${c.dirty ? '<span class="tag local">Not synced</span>' : ''}</div>
     </button>`).join('') || '<div class="empty">No concerns here yet. They appear after you add one or sync.</div>'}</div>`;
   refreshConcernBadge();
   $('#newConcern').onclick = () => openConcernForm();
@@ -616,7 +618,8 @@ function openConcernForm() {
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>New area of concern</h2><div class="hint">Saved on this phone, shared with the team at the next sync.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <form class="body" id="cForm" novalidate>
-      <label class="field">Concern<input id="cTitle" maxlength="200" placeholder="e.g. Clash between duct bank and foundation"></label>
+      ${canRecord ? '<div class="field" style="display:grid;gap:6px"><button class="btn block" id="cRec" type="button">🎙 Record this concern as a voice note</button><div id="cVoice"></div></div>' : ''}
+      <label class="field"><span>Concern <span class="hint" id="cTitleHint"></span></span><input id="cTitle" maxlength="200" placeholder="e.g. Clash between duct bank and foundation"></label>
       <label class="field">Details <span class="hint">optional</span><textarea id="cDetails" placeholder="What is the problem, what is needed, who should act"></textarea></label>
       ${ownerDueFields({})}
       <div class="field" style="display:grid;gap:6px"><b style="font-size:14px">Affected area</b>
@@ -633,6 +636,22 @@ function openConcernForm() {
       <div class="err" id="formErr"></div>
       <button class="btn primary block" type="submit" id="saveBtn">Save concern</button>
     </form>`;
+  let voice = null; // { blob, mime, seconds }
+  const drawVoice = () => {
+    const host = $('#cVoice', sheet); host.className = ''; host.innerHTML = '';
+    $('#cRec', sheet).textContent = voice ? '🎙 Record again' : '🎙 Record this concern as a voice note';
+    $('#cTitleHint', sheet).textContent = voice ? 'optional with a voice note' : '';
+    if (!voice) return;
+    const url = URL.createObjectURL(voice.blob);
+    host.className = 'vplayer';
+    host.innerHTML = `<div class="vslot"><audio controls src="${url}"></audio></div><button type="button" class="btn" id="cVoiceRm">Remove</button>`;
+    $('#cVoiceRm', sheet).onclick = () => { URL.revokeObjectURL(url); voice = null; drawVoice(); };
+  };
+  $('#cRec', sheet)?.addEventListener('click', async e => {
+    const b = e.currentTarget; b.disabled = true;
+    try { const v = await recordVoice('New area of concern'); if (v) { voice = v; drawVoice(); } } catch (err) { toast(err.message); }
+    b.disabled = false;
+  });
   const drawScope = () => {
     $('#cGeneral', sheet).classList.toggle('on', sel.general);
     sheet.querySelectorAll('[data-ca]').forEach(b => { b.classList.toggle('on', sel.areas.has(b.dataset.ca)); b.disabled = sel.general; });
@@ -658,18 +677,20 @@ function openConcernForm() {
   $('.close', sheet).onclick = close;
   $('#cForm', sheet).onsubmit = async e => {
     e.preventDefault();
-    const title = $('#cTitle', sheet).value.trim();
-    const problem = !title ? 'Describe the concern in a few words.' : !sel.general && !sel.areas.size ? 'Pick the affected area, or General (all buildings).' : '';
+    let title = $('#cTitle', sheet).value.trim();
+    const problem = !title && !voice ? (canRecord ? 'Describe the concern in a few words, or record a voice note.' : 'Describe the concern in a few words.') : !sel.general && !sel.areas.size ? 'Pick the affected area, or General (all buildings).' : '';
     if (problem) { $('#formErr', sheet).textContent = problem; return; }
     $('#saveBtn', sheet).disabled = true; $('#saveBtn', sheet).textContent = 'Saving…';
+    if (!title) title = `Voice note: ${scopeText({ general: sel.general, areas: [...sel.areas], buildings: [...sel.buildings] })}`.slice(0, 200);
     const pos = await getPosition();
     const c = {
       id: uuid(), title, details: $('#cDetails', sheet).value.trim(), general: sel.general,
       areas: sel.general ? [] : [...sel.areas], buildings: sel.general ? [] : [...sel.buildings],
       photo_count: photos.length, photo_paths: [], lat: pos?.lat ?? null, lng: pos?.lng ?? null,
       status: 'open', user_id: state.user?.id || null, created_at: new Date().toISOString(), dirty: true, isNew: true,
-      ...readOwnerDue(sheet),
+      ...readOwnerDue(sheet), ...(voice ? { voice_mime: voice.mime, voice_seconds: voice.seconds } : {}),
     };
+    if (voice) await store.put('audio', voice.blob, c.id);
     for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i].blob, `c:${c.id}/${i}`);
     await store.put('concerns', c);
     close(); refreshSyncButton(); state.tab = 'concerns'; render();
@@ -695,6 +716,7 @@ async function openConcern(c) {
         <dt>Due</dt><dd>${c.due_date ? fmtDate(c.due_date) + ' ' + dueTag(c) : '<span class="hint">not set</span>'}</dd>
         ${c.closed_at ? `<dt>Closed</dt><dd>${fmtTime(c.closed_at)}${c.closed_by && people[c.closed_by] ? ' by ' + esc(people[c.closed_by].name) : ''}${c.close_note ? ' · ' + esc(c.close_note) : ''}</dd>` : ''}</dl>
       ${c.details ? `<p style="white-space:pre-wrap;margin:0">${esc(c.details)}</p>` : ''}
+      ${c.voice_seconds ? '<div id="cVoice"></div>' : ''}
       <div class="thumbs" id="cPhotos"></div>
       ${canClose && c.status === 'open' ? `<details class="bpick"><summary>Change owner, start or due date</summary>${ownerDueFields(c, people)}
         <button class="btn block" id="cAssign" type="button">Save owner and dates</button></details>` : ''}
@@ -703,6 +725,8 @@ async function openConcern(c) {
         : '<button class="btn block" id="cToggle" type="button">Reopen</button>') : ''}
     </div>`;
   $('.close', sheet).onclick = () => sheet.close();
+  if (c.voice_seconds) mountPlayer($('#cVoice', sheet), { has: Boolean(await store.get('audio', c.id)), src: () => getAudio(supa, c.id, c.voice_path),
+    name: voiceFileName(`Concern ${scopeText(c)}`, c.created_at, c.voice_mime), seconds: c.voice_seconds, onError: toast });
   // photos: local ones before sync, otherwise from the server when online
   const host = $('#cPhotos', sheet);
   if (c.isNew) for (let i = 0; i < (c.photo_count || 0); i++) { const b = await store.get('photos', `c:${c.id}/${i}`); if (b) host.insertAdjacentHTML('beforeend', `<figure><img src="${URL.createObjectURL(b)}" alt=""></figure>`); }
@@ -1098,6 +1122,7 @@ function openBuilding(b) {
       ${voiceSupported && acts.length ? `<div class="bvoice"><button type="button" class="btn primary" id="bVoice">🎤 Speak progress for this building</button>
         <div class="langs">${[['en-US', 'EN'], ['ar-SA', 'عربي']].map(([k, l]) => `<button type="button" data-lang="${k}" class="${voiceLang() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="hint" style="grid-column:1/-1">${voiceLang() === 'ar-SA' ? 'مثال: «الحفر خلص امبارح والنظافة خمسين في المية»' : 'e.g. “Excavation finished yesterday, blinding 50 percent, formwork started today”'}. You will see what will change before anything is saved.</div></div>` : ''}
+      <div class="vnotes" id="vNotes"></div>
       ${isLA() ? laListHtml(acts) : `<b style="font-size:15px">Remaining activities (${left.length})</b>
       <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div>`}</div>`;
   $('.close', sheet).onclick = () => sheet.close();
@@ -1106,7 +1131,49 @@ function openBuilding(b) {
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b); });
   $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
+  drawBuildingNotes(b);
   showSheet(state.tab === 'map');
+}
+
+// ---------- Building voice notes ----------
+// A plain recording on the building, separate from speaking the progress: listen, download, gone after NOTE_DAYS days.
+async function drawBuildingNotes(b) {
+  const host = $('#vNotes'), whole = b.whole || b;
+  if (!host) return;
+  const notes = await buildingNotes(whole.id), people = state._people || {};
+  const has = await Promise.all(notes.map(n => store.get('audio', n.id).then(Boolean)));
+  if (!host.isConnected) return; // another panel was opened meanwhile
+  const mine = n => !n.uploaded || (state.user?.id && n.user_id === state.user.id);
+  host.innerHTML = `${canRecord ? '<button type="button" class="btn block" id="vnRec">🎙 Record a voice note</button>' : ''}
+    ${notes.length ? `<b style="font-size:15px">Voice notes (${notes.length})</b>` : ''}
+    ${canRecord || notes.length ? `<div class="hint">Only a recording, it does not change the progress. Deleted after ${NOTE_DAYS} days.</div>` : ''}
+    ${notes.map(n => `<div class="card vnote"><div class="meta"><b>${fmtTime(n.recorded_at)}</b><span>${esc(mine(n) ? 'me' : people[n.user_id]?.name || 'team')}</span><span>${fmtLen(n.seconds)}</span>
+        ${n.building_name !== b.name ? `<span>${esc(n.building_name)}</span>` : ''}<span>${daysLeft(n)} day${daysLeft(n) === 1 ? '' : 's'} left</span>${n.dirty ? '<span class="tag local">Not synced</span>' : ''}</div>
+      <div data-vp="${esc(n.id)}"></div>${mine(n) ? `<button type="button" class="linkbtn" data-vdel="${esc(n.id)}">Delete</button>` : ''}</div>`).join('')}`;
+  notes.forEach((n, i) => mountPlayer(host.querySelector(`[data-vp="${n.id}"]`), { has: has[i], src: () => getAudio(supa, n.id, n.path),
+    name: voiceFileName(n.building_name, n.recorded_at, n.mime), seconds: n.seconds, onError: toast }));
+  $('#vnRec', host)?.addEventListener('click', async e => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      const v = await recordVoice(b.name);
+      if (v) {
+        const n = { id: uuid(), building_id: whole.id, building_name: b.name, area: b.area || null, mime: v.mime, seconds: v.seconds,
+          user_id: state.user?.id || null, recorded_at: new Date().toISOString(), uploaded: false, dirty: true };
+        await store.put('audio', v.blob, n.id);
+        await store.put('voice', n);
+        refreshSyncButton(); toast('Voice note saved. The team can hear it after the next sync.');
+        return drawBuildingNotes(b);
+      }
+    } catch (err) { toast(err.message || 'The voice note could not be saved.'); }
+    btn.disabled = false;
+  });
+  host.querySelectorAll('[data-vdel]').forEach(x => x.onclick = async () => {
+    if (!confirm('Delete this voice note?')) return;
+    const n = await store.get('voice', x.dataset.vdel);
+    if (n?.uploaded) { await store.put('voice', { ...n, deleted: true, dirty: true }); await store.del('audio', n.id); }
+    else if (n) await dropNote(n.id);
+    refreshSyncButton(); drawBuildingNotes(b);
+  });
 }
 function laListHtml(acts) {
   const la = laIndex(), rows = acts.filter(a => la?.has(a.id)).sort((x, y) => (la.get(x.id).fi || '').localeCompare(la.get(y.id).fi || ''));
@@ -1345,6 +1412,7 @@ async function boot() {
   for (const el of net.elements) for (const x of el.a) { if (!byAct.has(x[0])) byAct.set(x[0], []); byAct.get(x[0]).push(el); }
   state.net = { ...net, byAct, byKey: new Map(net.elements.map(e => [e.k, e])) };
   await loadLocal();
+  dropExpiredNotes().catch(() => {});
   loadDashData().then(() => { if (state.tab === 'activities') render(); }).catch(() => {});
 
   if (isConfigured) {

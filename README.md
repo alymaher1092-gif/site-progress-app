@@ -130,3 +130,10 @@ Starting status for recording progress in the app from 10-Dec. Sources (project 
   refreshes the month's lookahead and raises the % of the non-network activities whose "Actual % Complete To date" is
   higher (actual dates estimated from the lookahead dates, capped at 03-Dec). Report: `tools/lookahead-actuals.csv`.
 - Then `python3 tools/tracking_template.py "<15 split>" "<raceways tracker>"` for the export tabs.
+
+## Voice notes (23-Dec-2026)
+`app/js/voicenote.js`: record (up to 5 min), play and download. Separate from `voice.js` (speech → progress).
+- **Building** (site map → tap a building): table `voice_notes` + bucket `voice-notes`. Kept `NOTE_DAYS` = 6 days from the
+  recording; then hidden on every phone, and the first phone that syncs afterwards deletes the file and the row on the server.
+  The same 6 days is in the delete policies (`supabase/schema.sql` section 10): change both together.
+- **Concern**: columns `voice_path / voice_mime / voice_seconds` on `concerns`; not deleted automatically. The title is optional when a voice note is recorded.

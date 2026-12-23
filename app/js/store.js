@@ -2,7 +2,7 @@
 // so the app works with no signal and nothing is lost before sync.
 import { PID } from './project.js';
 const DB_NAME = PID === 'mrj' ? 'site-progress' : `site-progress-${PID}`;
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 let dbPromise;
 
 function open() {
@@ -11,6 +11,8 @@ function open() {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = ev => {
         const db = req.result;
+        // v4: voice notes on buildings, and the sound of voice notes (buildings and concerns), key = note / concern id
+        if (ev.oldVersion < 4) { db.createObjectStore('voice', { keyPath: 'id' }); db.createObjectStore('audio'); }
         if (ev.oldVersion >= 1) {
           if (ev.oldVersion < 2) {
             // v2: remote progress is keyed per activity and element

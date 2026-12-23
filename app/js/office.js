@@ -1,6 +1,7 @@
 import { PID, PROJECT, PROJECTS, dataUrl, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
 import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
+import { VOICE_BUCKET, voiceFileName, fmtLen } from './voicenote.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
 const cfg = window.APP_CONFIG || {};
 const configured = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -169,6 +170,22 @@ async function showPhotos(e) {
   const { data, error } = await supa.storage.from(BUCKET).createSignedUrls(e.photo_paths, 3600);
   $('#gal', sheet).innerHTML = error ? esc(error.message) :
     data.map(d => d.signedUrl ? `<a href="${d.signedUrl}" target="_blank" rel="noopener"><img src="${d.signedUrl}" alt="Site photo" loading="lazy"></a>` : '').join('');
+}
+
+async function playVoice(c) {
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="head"><h2>${esc(c.title)}</h2><button class="close" type="button">×</button></div>
+    <div class="body"><div class="hint">Raised ${fmtTime(c.created_at)} by ${esc(S.names.get(c.user_id) || '')}</div><div id="vox">Loading the voice note…</div></div>`;
+  const stop = () => { sheet.querySelector('audio')?.pause(); };
+  sheet.addEventListener('close', stop, { once: true });
+  $('.close', sheet).onclick = () => sheet.close();
+  sheet.showModal();
+  const { data, error } = await supa.storage.from(VOICE_BUCKET).download(c.voice_path);
+  const vox = $('#vox', sheet); if (!vox) return;
+  if (error) { vox.textContent = 'Could not load the voice note: ' + error.message; return; }
+  const url = URL.createObjectURL(data);
+  vox.className = 'vplayer';
+  vox.innerHTML = `<div class="vslot"><audio controls src="${url}"></audio></div><a class="btn" href="${url}" download="${esc(voiceFileName('Concern ' + cScope(c), c.created_at, c.voice_mime))}">⬇ Download</a>`;
 }
 
 // ---------- Latest progress per activity / P6 export (shared with the phone app) ----------
@@ -353,7 +370,7 @@ async function renderConcerns() {
       <button type="button" id="cRefresh">Refresh</button><button type="button" id="cExport">Export to Excel</button>
     </div>
     <div class="hint">${list.length} concern${list.length === 1 ? '' : 's'}. Filtering by an area also shows the general ones.</div>
-    <div class="tablewrap"><table><thead><tr><th>Raised</th><th>By</th><th>Concern</th><th>Affects</th><th>Owner</th><th>Start date</th><th>Due date</th><th>Status</th><th>Photos</th><th></th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Raised</th><th>By</th><th>Concern</th><th>Affects</th><th>Owner</th><th>Start date</th><th>Due date</th><th>Status</th><th>Photos / voice</th><th></th></tr></thead><tbody>
       ${list.map(c => `<tr class="${isOverdue(c) ? 'over' : ''}"><td>${fmtTime(c.created_at)}</td><td>${esc(S.names.get(c.user_id) || '')}</td>
         <td><b>${esc(c.title)}</b>${c.details ? `<div class="hint" style="white-space:pre-wrap">${esc(c.details)}</div>` : ''}</td>
         <td>${esc(cScope(c))}</td>
@@ -361,7 +378,7 @@ async function renderConcerns() {
         <td><input type="date" data-cstart="${c.id}" value="${esc(c.start_date || '')}"></td>
         <td><input type="date" data-cdue="${c.id}" value="${esc(c.due_date || '')}">${isOverdue(c) ? `<div><span class="tag over">Overdue ${overDays(c)} d</span></div>` : ''}</td>
         <td>${c.status === 'open' ? 'Open' : `Closed ${fmtDate(c.closed_at?.slice(0, 10))}${c.close_note ? '<div class="hint">' + esc(c.close_note) + '</div>' : ''}`}</td>
-        <td>${c.photo_paths?.length ? `<button type="button" data-cph="${c.id}">${c.photo_paths.length} photo${c.photo_paths.length > 1 ? 's' : ''}</button>` : ''}</td>
+        <td>${c.photo_paths?.length ? `<button type="button" data-cph="${c.id}">${c.photo_paths.length} photo${c.photo_paths.length > 1 ? 's' : ''}</button>` : ''}${c.voice_path ? `<button type="button" data-cvoice="${c.id}">🎙 ${fmtLen(c.voice_seconds)}</button>` : ''}</td>
         <td><button type="button" data-ctog="${c.id}">${c.status === 'open' ? 'Close' : 'Reopen'}</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">No concerns.</td></tr>'}
     </tbody></table></div>
     <datalist id="oPeople">${[...new Set(S.names.values())].sort().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
@@ -385,11 +402,12 @@ async function renderConcerns() {
     const rows = shownConcerns().map(c => ({ Raised: fmtTime(c.created_at), By: S.names.get(c.user_id) || '', Concern: c.title, Details: c.details || '',
       General: c.general ? 'Yes' : '', Areas: (c.areas || []).join(', '), Buildings: (c.buildings || []).map(b => b.split('|')[1] || b).join(', '),
       Owner: ownerOf(c), 'Start date': c.start_date || '', 'Due date': c.due_date || '', Overdue: isOverdue(c) ? `${overDays(c)} days` : '',
-      Status: c.status, Closed: c.closed_at ? fmtTime(c.closed_at) : '', 'Closing note': c.close_note || '', Photos: (c.photo_paths || []).length }));
+      Status: c.status, Closed: c.closed_at ? fmtTime(c.closed_at) : '', 'Closing note': c.close_note || '', Photos: (c.photo_paths || []).length, 'Voice note': c.voice_path ? 'Yes' : '' }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Concerns');
     XLSX.writeFile(wb, `${PROJECT.name} areas of concern ${isoDay(new Date())}.xlsx`);
   };
   $('#view').querySelectorAll('[data-cph]').forEach(b => b.onclick = () => { const c = S.concerns.find(x => x.id === b.dataset.cph); showPhotos({ activity_id: c.title, recorded_at: c.created_at, photo_paths: c.photo_paths }); });
+  $('#view').querySelectorAll('[data-cvoice]').forEach(b => b.onclick = () => playVoice(S.concerns.find(x => x.id === b.dataset.cvoice)));
   $('#view').querySelectorAll('[data-ctog]').forEach(b => b.onclick = async () => {
     const c = S.concerns.find(x => x.id === b.dataset.ctog), closing = c.status === 'open';
     const note = closing ? prompt('Closing note (optional)', '') : null;

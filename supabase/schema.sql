@@ -227,3 +227,56 @@ drop policy if exists "reviewers calibrate map" on public.map_calibration;
 create policy "reviewers calibrate map" on public.map_calibration for insert to authenticated
   with check (public.is_reviewer() and created_by = auth.uid() and public.can_see(project));
 -- Give a user Yanbu only:  update public.profiles set projects = '{yanbu}' where id = (select id from auth.users where email = '<email>');
+
+-- 10. Voice notes (batch 18, 23-Dec-2026) ---------------------------------------
+-- A recording on a building (kept 6 days; app/js/voicenote.js NOTE_DAYS) or on a concern (kept with the concern).
+-- Files: voice-notes/<project>/<user id>/buildings|concerns/<id>.<ext>
+create table if not exists public.voice_notes (
+  id             uuid primary key,                      -- generated on the phone
+  project        text not null,
+  building_id    text not null,                         -- building on the site map (layout.json)
+  building_name  text not null,
+  area           text,
+  path           text not null,
+  mime           text,
+  seconds        integer,
+  user_id        uuid not null default auth.uid() references auth.users,
+  recorded_at    timestamptz not null,
+  synced_at      timestamptz not null default now()
+);
+create index if not exists voice_notes_project_idx on public.voice_notes (project, recorded_at desc);
+alter table public.voice_notes enable row level security;
+grant select, insert, delete on public.voice_notes to authenticated;
+
+drop policy if exists "team reads voice notes" on public.voice_notes;
+create policy "team reads voice notes" on public.voice_notes for select to authenticated using (public.can_see(project));
+drop policy if exists "users add own voice notes" on public.voice_notes;
+create policy "users add own voice notes" on public.voice_notes for insert to authenticated
+  with check (user_id = auth.uid() and public.can_see(project)
+    and path like project || '/' || auth.uid()::text || '/buildings/%');
+-- The recorder can delete a note any time; after 6 days any team member's phone clears it at its next sync.
+drop policy if exists "own or expired voice notes are deleted" on public.voice_notes;
+create policy "own or expired voice notes are deleted" on public.voice_notes for delete to authenticated
+  using (public.can_see(project) and (user_id = auth.uid() or recorded_at < now() - interval '6 days'));
+
+alter table public.concerns add column if not exists voice_path text;
+alter table public.concerns add column if not exists voice_mime text;
+alter table public.concerns add column if not exists voice_seconds integer;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('voice-notes', 'voice-notes', false, 10485760, array['audio/*'])
+on conflict (id) do nothing;
+
+drop policy if exists "team hears voice notes" on storage.objects;
+create policy "team hears voice notes" on storage.objects for select to authenticated
+  using (bucket_id = 'voice-notes' and public.can_see((storage.foldername(name))[1]));
+drop policy if exists "users upload own voice notes" on storage.objects;
+create policy "users upload own voice notes" on storage.objects for insert to authenticated
+  with check (bucket_id = 'voice-notes' and public.can_see((storage.foldername(name))[1])
+    and (storage.foldername(name))[2] = auth.uid()::text);
+-- Only building notes can be deleted, under the same rule as their row (the file goes first, then the row).
+drop policy if exists "own or expired voice files are deleted" on storage.objects;
+create policy "own or expired voice files are deleted" on storage.objects for delete to authenticated
+  using (bucket_id = 'voice-notes' and (storage.foldername(name))[3] = 'buildings'
+    and exists (select 1 from public.voice_notes v where v.path = storage.objects.name
+      and (v.user_id = auth.uid() or v.recorded_at < now() - interval '6 days')));

@@ -34,8 +34,13 @@ function typeInstead(lang, reason) {
   });
 }
 
-// Record up to 45 s from the microphone (box with Stop / Cancel), send it to the AI to be written out.
-// Resolves with [text], or with the keyboard box when recording or the AI is not possible.
+// Longest recording for speaking progress. 5 minutes at 32 kbit/s is about 1.2 MB.
+export const MAX_REC_SECONDS = 300;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
+
+// Record from the microphone until the user taps Done (pauses do not stop it), send it to the AI to be written out.
+// If the AI does not answer, the recording is kept in the box so it can be sent again.
+// Resolves with [text], null when cancelled, or with the keyboard box when recording or the AI is not possible.
 async function recordAndTranscribe(lang) {
   const ar = lang.startsWith('ar');
   if (!CAN_RECORD) return typeInstead(lang, '');
@@ -46,51 +51,75 @@ async function recordAndTranscribe(lang) {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch { return typeInstead(lang, ar ? 'الميكروفون غير مسموح للتطبيق.' : 'The microphone is not allowed for this app (phone Settings › Safari or the app).'); }
   if (!document.getElementById('vtCss')) document.head.insertAdjacentHTML('beforeend', `<style id="vtCss">${VT_CSS}</style>`);
-  const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
-  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-  const chunks = [];
-  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   const d = document.createElement('dialog');
   d.className = 'sheet vtype';
-  d.innerHTML = `<form method="dialog" class="body" ${ar ? 'dir="rtl"' : ''}>
-      <h2>🎙 ${ar ? 'تكلم الآن…' : 'Listening… speak now'}</h2>
-      <div class="hint" id="vrInfo">${ar ? 'اضغط تم عند الانتهاء.' : 'Tap Done when you finish.'} <b id="vrSec">0</b> s</div>
-      <div class="two"><button class="btn" value="cancel" type="submit">${ar ? 'إلغاء' : 'Cancel'}</button><button class="btn primary" value="ok" type="submit" id="vrDone">${ar ? 'تم' : 'Done'}</button></div>
-    </form>`;
+  d.addEventListener('cancel', e => e.preventDefault()); // the back button must not lose a recording
   document.body.appendChild(d);
-  const t0 = Date.now();
-  const tick = setInterval(() => { const n = Math.round((Date.now() - t0) / 1000); d.querySelector('#vrSec').textContent = n; if (n >= 45) d.close('ok'); }, 500);
-  const stopped = new Promise(r => { rec.onstop = r; });
-  rec.start();
-  d.showModal();
-  const ok = await new Promise(r => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
-  clearInterval(tick);
-  if (rec.state !== 'inactive') rec.stop();
-  await stopped;
-  stream.getTracks().forEach(t => t.stop());
-  if (!ok) { d.remove(); return null; }
-  // keep the box open while the AI writes it out
-  d.querySelector('h2').textContent = ar ? 'جارٍ كتابة ما قلته…' : 'Writing out what you said…';
-  d.querySelector('#vrInfo').textContent = ''; d.querySelector('.two').hidden = true; d.showModal();
-  const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
+  // Shows a box and resolves with the value of the button tapped.
+  const box = (title, info, buttons) => {
+    d.innerHTML = `<form method="dialog" class="body" ${ar ? 'dir="rtl"' : ''}><h2>${title}</h2>${info}
+      <div class="two">${buttons.map(([v, l, main]) => `<button class="btn${main ? ' primary' : ''}" value="${v}" type="submit">${l}</button>`).join('')}</div></form>`;
+    d.returnValue = '';
+    if (!d.open) d.showModal();
+    return new Promise(r => d.addEventListener('close', () => r(d.returnValue), { once: true }));
+  };
+  let blob, lock = null, tick;
   try {
-    const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
-    const { data, error } = await supa.functions.invoke('voice-progress', { body: { audio: b64, mime: blob.type, lang } });
-    d.close(); d.remove();
-    if (error) {
-      const st = error.context?.status;
-      return typeInstead(lang, st === 429 ? (ar ? 'انتهى الحد اليومي المجاني للذكاء الاصطناعي.' : 'The AI free limit for today is used up.') : (ar ? 'لم تستجب خدمة الذكاء الاصطناعي.' : 'The AI service did not answer.'));
+    // AAC first (iPhone and most Android phones); plain audio/mp4 can hold Opus in Chrome, which the AI may not read
+    const mime = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 32000 });
+    const chunks = [];
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const stopped = new Promise(r => { rec.onstop = r; rec.onerror = r; });
+    rec.start(1000);
+    const t0 = Date.now();
+    const closed = box(`🎙 ${ar ? 'تكلم الآن…' : 'Recording… speak now'}`,
+      `<div class="vtime"><i></i><b id="vrSec">0:00</b> <span class="hint">${ar ? 'من' : 'of'} ${mmss(MAX_REC_SECONDS)}</span></div>
+      <div class="hint">${ar ? 'خذ وقتك، التوقف عن الكلام لا ينهي التسجيل. اضغط تم عند الانتهاء.' : 'Take your time: pausing does not stop the recording. Tap Done when you finish.'}</div>`,
+      [['cancel', ar ? 'إلغاء' : 'Cancel'], ['ok', ar ? 'تم' : 'Done', true]]);
+    tick = setInterval(() => { const n = Math.min(MAX_REC_SECONDS, (Date.now() - t0) / 1000); d.querySelector('#vrSec').textContent = mmss(n); if (n >= MAX_REC_SECONDS) d.close('ok'); }, 250);
+    navigator.wakeLock?.request('screen').then(l => { if (tick) lock = l; else l.release(); }).catch(() => { /* the screen may switch off by itself */ });
+    // a phone call can stop the recording: keep what was said until then
+    const how = await Promise.race([closed, stopped.then(() => 'ok')]);
+    clearInterval(tick); tick = null;
+    if (rec.state !== 'inactive') { rec.stop(); await stopped; }
+    if (how !== 'ok') { d.remove(); return null; }
+    blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
+  } catch {
+    d.remove(); return typeInstead(lang, ar ? 'تعذر التسجيل.' : 'Recording failed.');
+  } finally {
+    clearInterval(tick); tick = null; lock?.release().catch(() => { /* already released */ });
+    stream.getTracks().forEach(t => t.stop());
+  }
+  if (d.open) d.close();
+  const nothing = () => new Error(ar ? 'لم يُسمع شيء.' : 'Nothing heard. Tap the mic and speak.');
+  if (!blob.size) { d.remove(); throw nothing(); }
+  const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
+  for (;;) {
+    box(ar ? 'جارٍ كتابة ما قلته…' : 'Writing out what you said…', '', []);
+    let data = null, error = null;
+    try { ({ data, error } = await supa.functions.invoke('voice-progress', { body: { audio: b64, mime: blob.type, lang } })); } catch (e) { error = e; }
+    await new Promise(r => { d.addEventListener('close', r, { once: true }); d.close(); });
+    if (!error) {
+      d.remove();
+      const text = String(data?.text || '').trim();
+      if (!text) throw nothing();
+      return [text.toLowerCase()];
     }
-    const text = String(data?.text || '').trim();
-    if (!text) throw new Error(ar ? 'لم يُسمع شيء.' : 'Nothing heard. Tap the mic and speak.');
-    return [text.toLowerCase()];
-  } catch (e) { if (d.open) d.close(); d.remove(); if (e instanceof Error && /Nothing|لم يُسمع/.test(e.message)) throw e; return typeInstead(lang, ar ? 'لم تستجب خدمة الذكاء الاصطناعي.' : 'The AI service did not answer.'); }
+    const reason = error.context?.status === 429 ? (ar ? 'انتهى الحد المجاني للذكاء الاصطناعي حالياً.' : 'The AI free limit is used up for now.') : (ar ? 'لم تستجب خدمة الذكاء الاصطناعي.' : 'The AI service did not answer.');
+    const next = await box(ar ? 'لم يُرسل التسجيل' : 'Your recording was not written out',
+      `<div class="hint">${reason} ${ar ? 'التسجيل ما زال محفوظاً هنا.' : 'The recording is still here, so you can send it again.'}</div>`,
+      [['type', ar ? 'اكتب بدلاً من ذلك' : 'Type instead'], ['again', ar ? 'أرسل مرة أخرى' : 'Send again', true]]);
+    if (next !== 'again') { d.remove(); return typeInstead(lang, ''); }
+  }
 }
 
 // Listen once; resolves with the best few transcripts (lower case), the text the AI wrote out from a
 // recording, or the typed text from the keyboard box.
-export function listen({ onState, lang = 'en-US' } = {}) {
-  if (!SR || IOS_APP) return recordAndTranscribe(lang);
+// long: a whole building is being described. The phone's speech service stops at the first pause, so the app
+// records by itself until the user taps Done.
+export function listen({ onState, lang = 'en-US', long = false } = {}) {
+  if (!SR || IOS_APP || long) return recordAndTranscribe(lang);
   return new Promise((resolve, reject) => {
     if (!navigator.onLine) return reject(new Error('Voice input needs a signal on most phones. Type it in, or try again when online.'));
     const r = new SR();

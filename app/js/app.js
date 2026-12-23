@@ -769,17 +769,7 @@ async function openConcern(c) {
 }
 
 // ---------- Activity sheet: record progress ----------
-// queue: the activities listed after this one where it was tapped, as [activity id, element id], for "Save and next".
-const queueFrom = btn => { const cards = [...(btn.closest('.list')?.querySelectorAll('[data-open], [data-elact]') || [])];
-  return cards.slice(cards.indexOf(btn) + 1).map(x => x.dataset.elact ? [x.dataset.act, x.dataset.elact] : [x.dataset.open, null]); };
-function nextInQueue(queue) {
-  for (let i = 0; i < queue.length; i++) {
-    const [id, elId] = queue[i], a = state.byId.get(id), el = elId ? state.net.byKey.get(elId) : null;
-    if (a && (el ? elState(el, id) : current(a)).status !== 'C') return { id, elId, a, el, rest: queue.slice(i + 1) };
-  }
-  return null;
-}
-function openActivity(id, elId = null, queue = []) {
+function openActivity(id, elId = null) {
   const a = state.byId.get(id);
   if (!a) return;
   const isNet = state.net?.byAct.has(a.id);
@@ -787,31 +777,11 @@ function openActivity(id, elId = null, queue = []) {
   const el = elId ? state.net.byKey.get(elId) : null;
   const c = el ? elState(el, a.id) : current(a);
   const sheet = $('#sheet');
-  const next = nextInQueue(queue);
   const photos = []; // { blob, url }
   sheet.innerHTML = `
-    <div class="head"><div style="flex:1"><div class="id" style="font-size:12px;color:var(--muted)">${esc(a.id)}</div><h2>${el ? esc(el.n) + ' · ' : ''}${esc(a.n)}</h2><div class="hint">${esc([a.a, a.b].filter(Boolean).join(' · '))}</div>${el ? `<div class="hint">Progress for this ${esc(el.t.toLowerCase())} only. The P6 activity % is worked out from all its elements.</div>` : ''}</div>
+    <div class="head"><div style="flex:1"><div class="id" style="font-size:12px;color:var(--muted)">${esc(a.id)}</div><h2>${el ? esc(el.n) + ' · ' : ''}${esc(a.n)}</h2>${el ? `<div class="hint">Progress for this ${esc(el.t.toLowerCase())} only. The P6 activity % is worked out from all its elements.</div>` : ''}</div>
       <button class="close" type="button" aria-label="Close">×</button></div>
-    <form class="body actform" id="entryForm" novalidate>
-      <div class="card pctcard">
-        <div class="ptop"><b>% complete</b><span class="bnow" id="pNow"></span></div>
-        <div class="bpct">${[0, 25, 50, 75, 100].map(v => `<button type="button" data-pct="${v}">${v === 100 ? 'Done' : v + '%'}</button>`).join('')}</div>
-        <div class="pstep"><button type="button" data-step="-5" aria-label="5 less">− 5</button><input type="number" id="pct" min="0" max="100" step="0.5" inputmode="decimal" value="${c.pct}" aria-label="% complete"><button type="button" data-step="5" aria-label="5 more">+ 5</button></div>
-        <div class="hint">${Math.round(c.pct)}% ${c.source === 'P6' ? 'from P6 ' + fmtDate(state.dataDate) : c.source === 'tracking sheet' ? 'from tracking sheet ' + fmtDate(state.net.dataDate) : 'updated ' + fmtTime(c.at) + ' by ' + esc(c.source)}</div>
-      </div>
-      ${[['aStart', 'Actual start', c.start], ['aFinish', 'Actual finish', c.finish]].map(([k, l, v]) => `<div class="card dcard" id="${k}Box"><b>${l}</b>
-        <div class="dpick"><button type="button" data-day="0" data-for="${k}">Today</button><button type="button" data-day="1" data-for="${k}">Yesterday</button><input type="date" id="${k}" value="${esc(v || '')}" max="${todayISO()}" aria-label="${l}"></div></div>`).join('')}
-      <div class="aextra">
-        <label class="btn">📷 Photo<input type="file" id="cam" accept="image/*" capture="environment"></label>
-        <label class="btn">🖼 Gallery<input type="file" id="gal" accept="image/*" multiple></label>
-        ${voiceSupported ? '<button type="button" class="btn mic" id="vForm">🎤 Say it</button>' : ''}
-      </div>
-      ${voiceSupported ? '<div class="hint" id="vHeard" hidden></div>' : ''}
-      <div class="thumbs" id="thumbs"></div>
-      <textarea id="note" rows="1" placeholder="Add a note (optional)" aria-label="Note"></textarea>
-      ${el ? '' : `<label class="remrow" id="remField"><span><b>Remaining duration</b><span class="hint">optional, working days${a.rd != null ? ` · now ${a.rd} d in P6` : ''}</span></span>
-        <input type="number" id="remDays" min="0" max="2000" step="1" inputmode="numeric" placeholder="days" value="${c.rem ?? ''}"></label>`}
-      <details class="card adet"><summary><b>Details</b><span class="hint">WBS, dates, drawings</span></summary>
+    <form class="body" id="entryForm" novalidate>
       <dl class="facts">
         <dt>Area</dt><dd>${esc(a.a)}</dd>
         <dt>Building</dt><dd>${esc(a.b)}</dd>
@@ -823,55 +793,49 @@ function openActivity(id, elId = null, queue = []) {
           return `<dt>Planned</dt><dd>${fmtDate(bl.bs)} → ${fmtDate(bl.bf)}${bl.slip > 0 ? ` <span class="tag slip">finish +${bl.slip} d</span>` : bl.slip < 0 ? ` <span class="tag C">${-bl.slip} d early</span>` : ''}</dd>
           <dt>Planned today</dt><dd>${Math.round(bl.pl)}% planned by today${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
           ${bl.mp ? `<dt>Manpower</dt><dd>${bl.mp} ${bl.mp === 1 ? 'person' : 'people'} per day on average <span class="hint">(baseline labour hours ÷ duration)</span></dd>` : ''}`; })()}
+        <dt>Now</dt><dd><span class="tag ${c.status}">${STATUS[c.status]} · ${Math.round(c.pct)}%</span>
+          <span class="hint">${c.source === 'P6' ? 'from P6 ' + fmtDate(state.dataDate) : c.source === 'tracking sheet' ? 'from tracking sheet ' + fmtDate(state.net.dataDate) : 'updated ' + fmtTime(c.at) + ' by ' + esc(c.source)}</span></dd>
         ${el ? `<dt>Network</dt><dd>${esc(el.net)} · ${esc(el.g)}</dd>` : ''}
         ${shopDrawingsHtml(a)}
       </dl>
-      ${historyHtml(a.id, elId)}</details>
-      <div class="savebar"><div class="err" id="formErr"></div>
-        <div class="${next ? 'two' : ''}"><button class="btn ${next ? '' : 'primary'} block" type="submit" id="saveBtn">Save${next ? '' : ' update'}</button>${next ? '<button class="btn primary block" type="button" id="nextBtn"></button>' : ''}</div>
-        ${next ? `<div class="hint nexth">Next: ${esc((next.el && next.el.k !== elId ? next.el.n + ' · ' : '') + next.a.n)}</div>` : ''}</div>
+      <div class="two">
+        <label class="field">Actual start<input type="date" id="aStart" value="${esc(c.start || '')}" max="${todayISO()}"></label>
+        <label class="field">Actual finish<input type="date" id="aFinish" value="${esc(c.finish || '')}" max="${todayISO()}"></label>
+      </div>
+      ${voiceSupported ? `<div class="voice"><button type="button" class="btn mic" id="vForm">🎤 Say it</button><span class="hint" id="vHeard">e.g. “60 percent, started yesterday” or “finished today”</span></div>` : ''}
+      <label class="field">% complete
+        <div class="pct"><input type="range" id="pctRange" min="0" max="100" step="5" value="${Math.round(c.pct)}">
+        <input type="number" id="pct" min="0" max="100" step="0.5" inputmode="decimal" value="${c.pct}"></div>
+        <div class="quick">${[0, 25, 50, 75, 100].map(v => `<button type="button" data-pct="${v}">${v}%</button>`).join('')}</div>
+      </label>
+      ${el ? '' : `<label class="field" id="remField">Remaining duration <span class="hint">optional, working days${a.rd != null ? ` · now ${a.rd} d in P6` : ''}</span>
+        <input type="number" id="remDays" min="0" max="2000" step="1" inputmode="numeric" placeholder="days left to finish" value="${c.rem ?? ''}"></label>`}
+      <div class="field" style="display:grid;gap:6px"><b style="font-size:14px">Photos</b>
+        <div class="thumbs" id="thumbs"></div>
+        <div class="photo-add">
+          <label class="btn">📷 Take photo<input type="file" id="cam" accept="image/*" capture="environment"></label>
+          <label class="btn">🖼 From gallery<input type="file" id="gal" accept="image/*" multiple></label>
+        </div>
+      </div>
+      <label class="field">Note <span class="hint">optional</span><textarea id="note" placeholder="e.g. waiting for inspection, rebar 80% fixed"></textarea></label>
+      ${historyHtml(a.id, elId)}
+      <div class="savebar"><div class="err" id="formErr"></div><button class="btn primary block" type="submit" id="saveBtn">Save update</button></div>
     </form>`;
 
-  const pct = $('#pct', sheet), start = $('#aStart', sheet), finish = $('#aFinish', sheet), rem = $('#remDays', sheet);
-  let autoStart = false, posP = null; // autoStart: the start was filled by the app, so going back to 0% clears it again
-  const changed = () => Number(pct.value) !== Number(c.pct) || start.value !== (c.start || '') || finish.value !== (c.finish || '') || !!$('#note', sheet).value.trim() || photos.length > 0 || (rem ? rem.value !== String(c.rem ?? '') : false);
-  const sync = () => {
-    const p = Number(pct.value), today = todayISO(), yday = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
-    const diff = pct.value !== '' && p !== Number(c.pct);
-    $('#pNow', sheet).innerHTML = diff ? `${Math.round(c.pct)}% → <b>${p}%</b>` : `${Math.round(c.pct)}% now`; $('#pNow', sheet).classList.toggle('ch', diff);
-    sheet.querySelectorAll('[data-pct]').forEach(b => { const hit = pct.value !== '' && Number(b.dataset.pct) === p; b.classList.toggle('on', hit && diff); b.classList.toggle('was', hit && !diff); });
-    $('#aStartBox', sheet).hidden = !(p > 0 || start.value); $('#aFinishBox', sheet).hidden = !(p >= 100 || finish.value);
-    sheet.querySelectorAll('[data-day]').forEach(b => b.classList.toggle('on', $('#' + b.dataset.for, sheet).value === (b.dataset.day === '1' ? yday : today)));
-    $('#formErr', sheet).textContent = '';
-    if (changed()) posP = posP || getPosition(); // looked up while the form is being filled, so saving waits less
-    if ($('#nextBtn', sheet)) $('#nextBtn', sheet).textContent = changed() ? 'Save and next ›' : 'Next ›';
-  };
-  // Dates follow the %: above 0% fills an empty start, 100% fills an empty finish, below 100% there is no finish.
-  const follow = () => {
-    const p = Number(pct.value);
-    if (p > 0 && !start.value) { start.value = todayISO(); autoStart = true; } else if (p === 0 && autoStart) { start.value = ''; autoStart = false; }
-    if (p >= 100) { if (!finish.value) finish.value = todayISO(); if (rem) rem.value = ''; } else finish.value = '';
-    sync();
-  };
-  const setPct = v => { pct.value = v; follow(); };
-  pct.oninput = follow;
+  const pct = $('#pct', sheet), range = $('#pctRange', sheet), start = $('#aStart', sheet), finish = $('#aFinish', sheet);
+  const rem = $('#remDays', sheet);
+  const setPct = v => { pct.value = v; range.value = v; if (Number(v) > 0 && !start.value) start.value = todayISO(); if (Number(v) >= 100 && !finish.value) finish.value = todayISO(); if (Number(v) >= 100 && rem) rem.value = ''; };
+  range.oninput = () => setPct(range.value);
+  pct.oninput = () => { range.value = pct.value; };
   sheet.querySelectorAll('[data-pct]').forEach(b => b.onclick = () => setPct(b.dataset.pct));
-  sheet.querySelectorAll('[data-step]').forEach(b => b.onclick = () => setPct(Math.max(0, Math.min(100, Number(pct.value || 0) + Number(b.dataset.step)))));
-  sheet.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
-    const d = new Date(Date.parse(todayISO() + 'T00:00:00Z') - Number(b.dataset.day) * 86400000).toISOString().slice(0, 10);
-    $('#' + b.dataset.for, sheet).value = d; if (b.dataset.for === 'aStart') autoStart = false; sync();
-  });
-  start.onchange = () => { autoStart = false; sync(); };
-  finish.onchange = () => { if (finish.value) setPct(100); else sync(); };
-  $('#entryForm', sheet).addEventListener('input', sync);
+  finish.onchange = () => { if (finish.value) setPct(100); };
   $('#vForm', sheet)?.addEventListener('click', async e => {
-    $('#vHeard', sheet).hidden = false; $('#vHeard', sheet).textContent = 'Listening… e.g. “60 percent, started yesterday” or “finished today”';
+    $('#vHeard', sheet).textContent = 'Listening…';
     const heard = await voiceHear(e.currentTarget);
-    if (heard) applyVoice(sheet, { text: heard[0], p: parseProgress(heard[0], todayISO()) }, setPct), autoStart = false, sync();
+    if (heard) applyVoice(sheet, { text: heard[0], p: parseProgress(heard[0], todayISO()) }, setPct);
     else $('#vHeard', sheet).textContent = 'Tap the mic and speak.';
   });
-  if (state.voicePending && Date.now() - state.voicePending.at < 120000) { $('#vHeard', sheet).hidden = false; applyVoice(sheet, state.voicePending, setPct); state.voicePending = null; }
-  sync();
+  if (state.voicePending && Date.now() - state.voicePending.at < 120000) { applyVoice(sheet, state.voicePending, setPct); state.voicePending = null; }
 
   const drawThumbs = () => {
     $('#thumbs', sheet).innerHTML = photos.map((p, i) => `<figure><img src="${p.url}" alt=""><button type="button" data-rm="${i}" aria-label="Remove">×</button></figure>`).join('');
@@ -882,7 +846,7 @@ function openActivity(id, elId = null, queue = []) {
       try { const blob = await compressPhoto(file); photos.push({ blob, url: URL.createObjectURL(blob) }); }
       catch { toast('Could not read that photo'); }
     }
-    drawThumbs(); sync();
+    drawThumbs();
   };
   $('#cam', sheet).onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
   $('#gal', sheet).onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
@@ -890,10 +854,8 @@ function openActivity(id, elId = null, queue = []) {
   const close = () => { photos.forEach(p => URL.revokeObjectURL(p.url)); sheet.close(); };
   $('.close', sheet).onclick = close;
 
-  const goNext = async () => { state._entries = await store.all('entries'); keepMapView(); openActivity(next.id, next.elId, next.rest); };
-  $('#nextBtn', sheet)?.addEventListener('click', () => { if (changed()) save(true); else { close(); goNext(); } });
-  $('#entryForm', sheet).onsubmit = e => { e.preventDefault(); save(false); };
-  const save = async thenNext => {
+  $('#entryForm', sheet).onsubmit = async e => {
+    e.preventDefault();
     const err = $('#formErr', sheet);
     const p = Number(pct.value);
     const today = todayISO();
@@ -909,9 +871,9 @@ function openActivity(id, elId = null, queue = []) {
       p >= 100 && !finish.value ? 'Enter the actual finish date for 100% complete.' : '';
     if (problem) { err.textContent = problem; return; }
     err.textContent = '';
-    const btns = [$('#saveBtn', sheet), $('#nextBtn', sheet)].filter(Boolean);
-    btns.forEach(b => { b.disabled = true; }); btns[thenNext ? 1 : 0].textContent = 'Saving…';
-    const pos = await (posP || getPosition());
+    $('#saveBtn', sheet).disabled = true;
+    $('#saveBtn', sheet).textContent = 'Saving…';
+    const pos = await getPosition();
     const entry = {
       id: uuid(), activity_id: a.id, element_id: elId || null,
       actual_start: start.value || null, actual_finish: finish.value || null, pct_complete: p,
@@ -922,10 +884,9 @@ function openActivity(id, elId = null, queue = []) {
     for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i].blob, `${entry.id}/${i}`);
     await store.put('entries', entry);
     await loadLocal();
-    close(); keepMapView();
+    close();
     refreshSyncButton(); render();
     toast('Saved on this phone. It will upload at the next sync.');
-    if (thenNext) await goNext();
   };
   showSheet();
 }
@@ -969,7 +930,7 @@ function elCard(el, actId) {
 }
 function bindElCards(sheet) {
   sheet.querySelectorAll('[data-elact]').forEach(b => b.onclick = async () => {
-    const queue = queueFrom(b); state._entries = await store.all('entries'); keepMapView(); sheet.close?.(); openActivity(b.dataset.act, b.dataset.elact, queue);
+    state._entries = await store.all('entries'); keepMapView(); sheet.close?.(); openActivity(b.dataset.act, b.dataset.elact);
   });
 }
 function openActivityElements(a) {
@@ -1190,7 +1151,7 @@ function openBuilding(b) {
   $('.close', sheet).onclick = () => sheet.close();
   const w = sheet.querySelector('[data-whole]');
   if (w) w.onclick = () => { state.mapView?.highlight(b.whole.id); openBuilding(b.whole); };
-  sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); const queue = queueFrom(btn); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open, null, queue); }); }));
+  sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b); });
   $('#bBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk(b, acts); });
   $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
@@ -1600,7 +1561,7 @@ async function boot() {
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
   document.addEventListener('click', async e => {
     const el = e.target.closest('[data-open]');
-    if (el && !e.target.closest('[data-del]')) { const queue = state.tab === 'updates' ? [] : queueFrom(el); state._entries = await store.all('entries'); openActivity(el.dataset.open, null, queue); }
+    if (el && !e.target.closest('[data-del]')) { state._entries = await store.all('entries'); openActivity(el.dataset.open); }
   });
   $('#syncBtn').onclick = () => runSync();
   $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // tap outside the panel

@@ -972,7 +972,8 @@ function openNetElement(el, at = null) {
       ${piece ? `<div class="hint"><b>${piece.kind} in ${esc(zname)}.</b> The tracking sheet tracks this zone's ${piece.kind === 'Pipe' ? 'pipes' : 'manholes and chambers'} as one item, so the progress below is for all of them together.</div>` : ''}
       <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z && !piece ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div></div>
     <button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body"><div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
+    <div class="body">${acts.length ? `<div class="ebulk"><button type="button" class="btn primary block" id="eBulk">✎ Update all activities (${acts.length})</button>${state.bulk?.get(el.k)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
+      <div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
       return `<button class="card" type="button" data-elact="${esc(el.k)}" data-act="${esc(a.id)}">
         <div class="id">${esc(a.id)}</div><div class="name">${esc(a.n.split('#')[0])}</div>
@@ -990,6 +991,7 @@ function openNetElement(el, at = null) {
     sheet.querySelectorAll('[data-sib]').forEach(b => b.onclick = () => openNetElement(state.net.byKey.get(b.dataset.sib)));
   }
   $('.close', sheet).onclick = () => sheet.close();
+  $('#eBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk({ id: el.k, name: el.n }, all, el); });
   bindElCards(sheet);
   showSheet(state.tab === 'map');
 }
@@ -1209,16 +1211,18 @@ function laListHtml(acts) {
 }
 
 // ---------- Whole building on one screen ----------
-// Every remaining activity of a building with % buttons, saved together. Dates follow the %:
+// Every remaining activity of a building, or of one manhole / duct bank / pipe (el), with % buttons, saved together. Dates follow the %:
 // above 0% fills the start, 100% fills the finish, both with the "Work done on" date at the top.
 // A recorded start stays, and either date can be changed per activity. Changes not saved yet are kept while the
-// app stays open (state.bulk: building id -> { day, rows: activity id -> what the user changed }).
-function bulkActs(acts) {
+// app stays open (state.bulk: building id or element key -> { day, rows: activity id -> what the user changed }).
+const progressOf = (a, el) => el ? elState(el, a.id) : current(a);
+function bulkActs(acts, el = null) {
+  if (el) return acts.filter(a => elState(el, a.id).status !== 'C');
   return acts.filter(a => !state.net?.byAct.has(a.id) && current(a).status !== 'C' && (!isLA() || laIndex()?.has(a.id)))
     .sort((x, y) => (x.ps || '').localeCompare(y.ps || ''));
 }
-function bulkValues(a, r = {}, day) {
-  const c = current(a), pct = r.pct ?? c.pct;
+function bulkValues(a, r = {}, day, el = null) {
+  const c = progressOf(a, el), pct = r.pct ?? c.pct;
   const start = r.start !== undefined ? r.start : c.start || (pct > 0 ? day : null);
   const finish = pct < 100 ? null : r.finish !== undefined ? r.finish : c.finish || day;
   const today = todayISO();
@@ -1231,37 +1235,37 @@ function bulkValues(a, r = {}, day) {
     finish && finish < start ? `Finish ${fmtDate(finish)} is before the start ${fmtDate(start)}. Change one of the dates.` : '';
   return { c, pct, start, finish, changed, problem };
 }
-function openBulk(b, all) {
-  const acts = bulkActs(all), nNet = all.filter(a => state.net?.byAct.has(a.id) && current(a).status !== 'C').length;
+function openBulk(b, all, el = null) {
+  const acts = bulkActs(all, el), nNet = el ? 0 : all.filter(a => state.net?.byAct.has(a.id) && current(a).status !== 'C').length;
   const drafts = state.bulk || (state.bulk = new Map());
   const D = drafts.get(b.id) || { day: todayISO(), rows: new Map() };
   drafts.set(b.id, D);
   let posP = null, saving = false;
-  const val = a => bulkValues(a, D.rows.get(a.id), D.day);
+  const val = a => bulkValues(a, D.rows.get(a.id), D.day, el);
   const sheet = $('#sheet');
-  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2><div class="hint">${isLA() ? "This month's lookahead: " : ''}${acts.length} remaining activit${acts.length === 1 ? 'y' : 'ies'}. Tap the % for each, then save once.</div></div>
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2><div class="hint">${el ? `${esc(el.t)} · ${esc(el.g)}<br>` : isLA() ? "This month's lookahead: " : ''}${acts.length} remaining activit${acts.length === 1 ? 'y' : 'ies'}. Tap the % for each, then save once.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body bulk-up">
       <label class="bday"><span><b>Work done on</b><span class="hint">Fills the start and finish dates below</span></span><input type="date" id="bDay" value="${esc(D.day)}" max="${todayISO()}"></label>
       <div class="list">${acts.map(a => `<div class="card" data-row="${esc(a.id)}">
-        <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="name">${esc(a.n)}</span></button><div class="bnow"></div>
+        <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="name">${esc(el ? a.n.split('#')[0] : a.n)}</span></button><div class="bnow"></div>
         <div class="bpct">${[0, 25, 50, 75, 100].map(p => `<button type="button" data-p="${p}">${p === 100 ? 'Done' : p + '%'}</button>`).join('')}</div>
         <div class="bopen" hidden><div class="bmore"><label>%<input type="number" data-f="pct" min="0" max="100" step="0.5" inputmode="decimal"></label>
             <label data-w="start">Start<input type="date" data-f="start" max="${todayISO()}"></label><label data-w="finish">Finish<input type="date" data-f="finish" max="${todayISO()}"></label></div>
           <div class="bextra"><input type="text" data-f="note" placeholder="Note (optional)" aria-label="Note" maxlength="500"><label class="btn"><span class="bcam">📷</span><input type="file" data-cam accept="image/*" aria-label="Add photo"></label></div>
           <button type="button" class="linkbtn" data-undo>Undo this change</button></div>
         <div class="err" hidden></div></div>`).join('')}</div>
-      ${nNet ? `<div class="hint">${nNet} network activit${nNet === 1 ? 'y is' : 'ies are'} not listed here, because manholes, duct banks and pipes are updated one by one.</div>` : ''}
+      ${nNet ? `<div class="hint">${nNet} network activit${nNet === 1 ? 'y is' : 'ies are'} not listed here, because each manhole, duct bank and pipe has its own progress. Tap it on the map to update its activities.</div>` : ''}
       <div class="savebar"><div class="err" id="bErr"></div><button class="btn primary block" id="bSave" type="button"></button></div>
     </div>`;
   const rowEl = id => sheet.querySelector(`[data-row="${CSS.escape(id)}"]`);
   // The row's fields stay in place and are only shown, hidden or refilled, so a tap that also ends typing is never lost.
   const drawRow = a => {
-    const el = rowEl(a.id), r = D.rows.get(a.id) || {}, v = val(a), q = sel => el.querySelector(sel);
+    const row = rowEl(a.id), r = D.rows.get(a.id) || {}, v = val(a), q = sel => row.querySelector(sel);
     q('.btop').setAttribute('aria-expanded', String(v.changed || !!r.open));
     q('.bnow').classList.toggle('ch', v.changed);
     q('.bnow').innerHTML = Number(v.pct) !== Number(v.c.pct) ? `${Math.round(v.c.pct)}% → <b>${Number(v.pct)}%</b>` : `${Math.round(v.c.pct)}% now`;
-    el.querySelectorAll('[data-p]').forEach(b => { const hit = Number(b.dataset.p) === Number(v.pct) && v.pct !== '';
+    row.querySelectorAll('[data-p]').forEach(b => { const hit = Number(b.dataset.p) === Number(v.pct) && v.pct !== '';
       b.classList.toggle('on', hit && r.pct != null); b.classList.toggle('was', hit && r.pct == null); b.setAttribute('aria-pressed', String(hit)); });
     q('.bopen').hidden = !(v.changed || r.open);
     const fill = (f, x) => { const inp = q(`[data-f="${f}"]`); if (inp.value !== String(x)) inp.value = x; };
@@ -1279,7 +1283,7 @@ function openBulk(b, all) {
   };
   const tidy = () => { for (const a of acts) if (!val(a).changed) D.rows.delete(a.id); if (!D.rows.size) drafts.delete(b.id); };
   const edit = (a, f) => { const r = D.rows.get(a.id) || {}; Object.assign(r, f); D.rows.set(a.id, r); posP = posP || getPosition(); drawRow(a); drawSave(); };
-  const target = e => { const el = e.target.closest('[data-row]'); return el && state.byId.get(el.dataset.row); };
+  const target = e => { const row = e.target.closest('[data-row]'); return row && state.byId.get(row.dataset.row); };
   const list = $('.list', sheet);
   list.onclick = e => {
     const a = target(e); if (!a || saving) return;
@@ -1306,7 +1310,7 @@ function openBulk(b, all) {
   $('#bDay', sheet).onchange = e => { D.day = e.target.value && e.target.value <= todayISO() ? e.target.value : todayISO(); e.target.value = D.day; acts.forEach(drawRow); drawSave(); };
   $('.close', sheet).onclick = () => {
     const n = acts.filter(a => val(a).changed).length;
-    tidy(); if (n) toast(`${n} change${n === 1 ? ' is' : 's are'} not saved yet. Open this building again to save.`);
+    tidy(); if (n) toast(`${n} change${n === 1 ? ' is' : 's are'} not saved yet. Open ${el ? el.n : 'this building'} again to save.`);
     sheet.close();
   };
   $('#bSave', sheet).onclick = async () => {
@@ -1320,7 +1324,7 @@ function openBulk(b, all) {
       for (const { a, r, c, pct, start, finish } of pick) {
         const id = uuid(), photos = r.photos || [];
         for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i], `${id}/${i}`);
-        await store.put('entries', { id, activity_id: a.id, element_id: null, actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct),
+        await store.put('entries', { id, activity_id: a.id, element_id: el ? el.k : null, actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct),
           remaining_days: pct >= 100 ? null : c.rem ?? null, note: (r.note || '').trim(), photo_count: photos.length,
           lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null, recorded_at: now, synced: false, user_email: state.user?.email || null });
         D.rows.delete(a.id); // saved: a retry after a failure must not save it twice

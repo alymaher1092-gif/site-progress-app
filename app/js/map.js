@@ -121,6 +121,42 @@ export function nearby(buildings, x, y, radius) {
   return [...best.values()].sort((p, q) => p.d - q.d || p.area - q.area);
 }
 
+// ---------- Names on the map ----------
+// Text size in screen pixels for a zoom level (px = metres per screen pixel). It grows with the zoom, but slower than
+// the drawing, so names stay readable zoomed out and do not cover the buildings zoomed in.
+export const textSize = (px, { at, size, max }) => Math.min(max, Math.max(size, size * (at / px) ** 0.4));
+const LABEL = { at: 0.12, size: 10, max: 20 };  // building names
+const DNAME = { at: 0.06, size: 7.5, max: 14 }; // drawing names of chambers and pipes
+
+const LINE = 1.15; // line height, in font sizes
+// Splits a name into lines no wider than max. words: [[word, width]]; widths are for a font size of 1.
+export function wrapName(words, max, space = 0.27) {
+  const lines = [];
+  for (const [t, w] of words) {
+    const l = lines[lines.length - 1];
+    if (l && l.w + space + w <= max) { l.t += ' ' + t; l.w += space + w; } else lines.push({ t, w });
+  }
+  return lines;
+}
+// Chooses which names to show at a zoom level and where, so that none overlap. list is in order of importance:
+// [{x, y, w, words}] with the building's centre and width in metres. Returns [{l, y, lines}], y in metres.
+export function placeNames(list, px) {
+  const f = textSize(px, LABEL), placed = [], out = [];
+  for (const l of list) {
+    const lines = wrapName(l.words, Math.max(l.w / px * 0.95, 90) / f);
+    const w = Math.max(...lines.map(n => n.w)) * f, h = lines.length * LINE * f;
+    if (px >= LABEL.at && w > l.w / px) continue; // zoomed out: only names that fit on their building
+    const cx = l.x / px;
+    for (const dy of [0, h / 2 + 2, -h / 2 - 2]) { // a name that is in the way moves a little up or down
+      const cy = l.y / px + dy;
+      if (placed.some(q => Math.abs(q.cx - cx) < (q.w + w) / 2 + 4 && Math.abs(q.cy - cy) < (q.h + h) / 2 + 1)) continue;
+      placed.push({ cx, cy, w, h }); out.push({ l, y: cy * px, lines: lines.map(n => n.t) });
+      break;
+    }
+  }
+  return out;
+}
+
 // ---------- Map view (SVG with pan / pinch zoom) ----------
 // buildings: [{id, name, bb, shapes:[{pts, label?, el?}]}]; areas: background plans [{href, bounds}].
 export function createMapView(container, { bounds, buildings, areas = [], lines = [], colorFor, colorForShape, onTapShape, onTapPoint, onTapEmpty, network = [], colorForNet, onTapNet, start, dnames = null }) {
@@ -137,8 +173,8 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     ${areas.filter(im => im.href).map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}</g>
     <g id="lines">${lines.map(l => `<polyline data-k="i" points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
     <g id="els"></g><g id="labels"></g><g id="net"></g><g id="dnames">${dnames ? [
-      ...(dnames.c || []).map(([x, y, n]) => `<text x="${(x - X0).toFixed(2)}" y="${(Y1 - y + 1.25).toFixed(2)}" font-size=".45" text-anchor="middle" class="map-dname">${n.replace(/[<&>]/g, '')}</text>`),
-      ...(dnames.p || []).map(([x, y, a, n]) => `<text transform="translate(${(x - X0).toFixed(2)} ${(Y1 - y).toFixed(2)}) rotate(${-a})" y="-.35" font-size=".35" text-anchor="middle" class="map-dname p">${n.replace(/[<&>]/g, '')}</text>`)].join('') : ''}</g><g id="me"></g><g id="pins"></g>`;
+      ...(dnames.c || []).map(([x, y, n]) => `<text x="${(x - X0).toFixed(2)}" y="${(Y1 - y + 1.25).toFixed(2)}" text-anchor="middle" class="map-dname">${n.replace(/[<&>]/g, '')}</text>`),
+      ...(dnames.p || []).map(([x, y, a, n]) => `<text transform="translate(${(x - X0).toFixed(2)} ${(Y1 - y).toFixed(2)}) rotate(${-a})" y="-.35" text-anchor="middle" class="map-dname p">${n.replace(/[<&>]/g, '')}</text>`)].join('') : ''}</g><g id="me"></g><g id="pins"></g>`;
   container.appendChild(svg);
   const gDn = svg.querySelector('#dnames');
   const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gLab = svg.querySelector('#labels'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
@@ -160,10 +196,30 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     const px = vb.w / r.width; // metres per screen pixel
     sat?.update([vb.x + X0, Y1 - vb.y - vb.h, vb.x + X0 + vb.w, Y1 - vb.y], px / Math.min(window.devicePixelRatio || 1, 2));
     svg.style.setProperty('--px', px);
-    gLab.style.display = px < 0.12 ? '' : 'none';
     gNet.style.display = px < 0.9 ? '' : 'none';
     gDn.style.display = px < 0.06 ? '' : 'none'; // drawing names of chambers and pipes when zoomed right in
+    if (px !== namesPx) { namesPx = px; gDn.setAttribute('font-size', textSize(px, DNAME) * px); drawNames(); }
   };
+
+  // Building names, laid out again for each zoom level
+  let namesPx = 0, names = [];
+  const ctx = document.createElement('canvas').getContext('2d');
+  function measureNames() {
+    ctx.font = `600 100px ${getComputedStyle(svg).fontFamily}`;
+    const rank = k => (k === 'b' ? 0 : 1);
+    names = buildings.filter(b => !b.shapes.some(s => s.el)).map(b => {
+      const [a, c, d, e] = b.bb;
+      return { kind: b.kind || 'b', x: (a + d) / 2 - X0, y: sy((c + e) / 2), w: d - a, area: (d - a) * (e - c),
+        words: b.name.replace(/[<&>]/g, '').split(/\s+/).filter(Boolean).map(t => [t, ctx.measureText(t).width / 100]) };
+    }).filter(n => n.words.length).sort((p, q) => rank(p.kind) - rank(q.kind) || q.area - p.area);
+  }
+  function drawNames() {
+    if (!namesPx) return;
+    const show = svg.dataset.show, f = textSize(namesPx, LABEL);
+    gLab.innerHTML = placeNames(show ? names.filter(n => n.kind === show) : names, namesPx).map(({ l, y, lines }) =>
+      `<text data-k="${l.kind}" transform="translate(${l.x.toFixed(2)} ${y.toFixed(2)}) scale(${namesPx})" font-size="${f.toFixed(1)}" text-anchor="middle" class="map-label">${
+        lines.map((t, i) => `<tspan x="0" y="${((i - (lines.length - 1) / 2) * LINE * f + 0.35 * f).toFixed(1)}">${t}</tspan>`).join('')}</text>`).join('');
+  }
 
   function drawElements() {
     const all = [];
@@ -172,10 +228,6 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     gEls.innerHTML = all.map(({ b, s, i }) => {
       const col = (s.el || s.ids) && colorForShape ? colorForShape(b, s) : colorFor(b);
       return `<polygon data-k="${b.kind || 'b'}" data-b="${b.id}" data-s="${i}" points="${P(s.pts)}" fill="${col}" fill-opacity=".35" stroke="${col}" vector-effect="non-scaling-stroke" stroke-width="1.2"/>`;
-    }).join('');
-    gLab.innerHTML = buildings.filter(b => !b.shapes.some(s => s.el)).map(b => {
-      const [a, c, d, e] = b.bb;
-      return `<text data-k="${b.kind || 'b'}" x="${(a + d) / 2 - X0}" y="${sy((c + e) / 2)}" font-size="1.1" text-anchor="middle" dominant-baseline="middle" class="map-label">${b.name.replace(/[<&>]/g, '')}</text>`;
     }).join('');
   }
   function drawNetwork() {
@@ -192,7 +244,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
       return `<circle data-k="${e.kind || 'i'}" data-ne="${i}" cx="${e.p[0] - X0}" cy="${sy(e.p[1])}" r="0.9" fill="${col}" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke" class="net-pt${e.ax ? ' approx' : ''}"/>`;
     }).join('');
   }
-  drawElements(); drawNetwork();
+  drawElements(); drawNetwork(); measureNames();
   // Structures picked for one shared update: keys 'e:<element>', 'b:<building>', 'p:<building>:<shape>'
   let picked = new Set();
   const drawPicked = () => {
@@ -289,7 +341,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
       svg.classList.toggle('sat', !!cal);
       if (cal) { sat = createSatellite(svg.querySelector('#sat'), { cal, toView: (x, y) => [x - X0, sy(y)], onError }); apply(); }
     },
-    show(kind) { if (kind) svg.dataset.show = kind; else delete svg.dataset.show; },
+    show(kind) { if (kind) svg.dataset.show = kind; else delete svg.dataset.show; drawNames(); },
     highlight(id, si) { highlightB(id, si); if (id == null) hlNet(null); },
   };
 }

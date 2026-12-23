@@ -1141,7 +1141,8 @@ function openBuilding(b) {
         ${vTot ? `<dt>Value</dt><dd>${sar(vAct)} earned of ${sar(vTot)}</dd>` : ''}
         ${trades.length ? `<dt>Trades left</dt><dd>${esc(trades.join(', '))}</dd>` : ''}
       </dl>
-      ${voiceSupported && acts.length ? `<div class="bvoice"><button type="button" class="btn primary" id="bVoice">🎤 Speak progress for this building</button>
+      ${bulkActs(acts).length ? `<button type="button" class="btn primary block" id="bBulk">✎ Update all activities (${bulkActs(acts).length})</button>${state.bulk?.get(b.id)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}` : ''}
+      ${voiceSupported && acts.length ? `<div class="bvoice"><button type="button" class="btn" id="bVoice">🎤 Speak progress for this building</button>
         <div class="langs">${[['en-US', 'EN'], ['ar-SA', 'عربي']].map(([k, l]) => `<button type="button" data-lang="${k}" class="${voiceLang() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="hint" style="grid-column:1/-1">${voiceLang() === 'ar-SA' ? 'مثال: «الحفر خلص امبارح والنظافة خمسين في المية»' : 'e.g. “Excavation finished yesterday, blinding 50 percent, formwork started today”'}. ${voiceLang() === 'ar-SA' ? 'سجّل حتى ٥ دقائق للمبنى كله ثم اضغط تم.' : 'Record up to 5 minutes for the whole building, then tap Done.'} You will see what will change before anything is saved.</div></div>` : ''}
       <div class="vnotes" id="vNotes"></div>
@@ -1152,6 +1153,7 @@ function openBuilding(b) {
   if (w) w.onclick = () => { state.mapView?.highlight(b.whole.id); openBuilding(b.whole); };
   sheet.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); keepMapView(); sheet.close(); store.all('entries').then(en => { state._entries = en; openActivity(btn.dataset.open); }); }));
   sheet.querySelectorAll('[data-lang]').forEach(x => x.onclick = () => { try { localStorage.setItem('voiceLang', x.dataset.lang); } catch { /* private mode */ } openBuilding(b); });
+  $('#bBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk(b, acts); });
   $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
   drawBuildingNotes(b);
   showSheet(state.tab === 'map');
@@ -1204,6 +1206,134 @@ function laListHtml(acts) {
       return `<button class="card" type="button" data-open="${esc(a.id)}"><div class="ctop"><span class="id">${esc(a.id)}</span><span class="tag ${ach >= 99.9 ? 'C' : ach > 0 ? 'A' : 'N'}">${ach >= 99.9 ? 'Target reached' : ach > 0 ? 'Under way' : 'Not started'}</span></div>
         <div class="name">${esc(a.n)}</div><div class="meta"><span>Target ${Math.round(r.t)}% (from ${Math.round(r.p0)}%)</span><span>by ${fmtDate(r.fi)}</span></div>
         <div class="pbar"><div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><b>${Math.round(c.pct)}%</b></div></button>`; }).join('') || '<div class="empty">Nothing from this building is in this month\'s lookahead.</div>'}</div>`;
+}
+
+// ---------- Whole building on one screen ----------
+// Every remaining activity of a building with % buttons, saved together. Dates follow the %:
+// above 0% fills the start, 100% fills the finish, both with the "Work done on" date at the top.
+// A recorded start stays, and either date can be changed per activity. Changes not saved yet are kept while the
+// app stays open (state.bulk: building id -> { day, rows: activity id -> what the user changed }).
+function bulkActs(acts) {
+  return acts.filter(a => !state.net?.byAct.has(a.id) && current(a).status !== 'C' && (!isLA() || laIndex()?.has(a.id)))
+    .sort((x, y) => (x.ps || '').localeCompare(y.ps || ''));
+}
+function bulkValues(a, r = {}, day) {
+  const c = current(a), pct = r.pct ?? c.pct;
+  const start = r.start !== undefined ? r.start : c.start || (pct > 0 ? day : null);
+  const finish = pct < 100 ? null : r.finish !== undefined ? r.finish : c.finish || day;
+  const today = todayISO();
+  const changed = Number(pct) !== Number(c.pct) || (start || null) !== (c.start || null) || (finish || null) !== (c.finish || null) || !!r.note?.trim() || !!r.photos?.length;
+  const problem = !changed ? '' :
+    r.pct === '' || Number.isNaN(Number(pct)) || pct < 0 || pct > 100 ? '% complete must be between 0 and 100.' :
+    pct > 0 && !start ? 'Enter the actual start date.' :
+    pct >= 100 && !finish ? 'Enter the actual finish date.' :
+    start > today || finish > today ? 'Dates cannot be in the future.' :
+    finish && finish < start ? `Finish ${fmtDate(finish)} is before the start ${fmtDate(start)}. Change one of the dates.` : '';
+  return { c, pct, start, finish, changed, problem };
+}
+function openBulk(b, all) {
+  const acts = bulkActs(all), nNet = all.filter(a => state.net?.byAct.has(a.id) && current(a).status !== 'C').length;
+  const drafts = state.bulk || (state.bulk = new Map());
+  const D = drafts.get(b.id) || { day: todayISO(), rows: new Map() };
+  drafts.set(b.id, D);
+  let posP = null, saving = false;
+  const val = a => bulkValues(a, D.rows.get(a.id), D.day);
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2><div class="hint">${isLA() ? "This month's lookahead: " : ''}${acts.length} remaining activit${acts.length === 1 ? 'y' : 'ies'}. Tap the % for each, then save once.</div></div>
+      <button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body bulk-up">
+      <label class="bday"><span><b>Work done on</b><span class="hint">Fills the start and finish dates below</span></span><input type="date" id="bDay" value="${esc(D.day)}" max="${todayISO()}"></label>
+      <div class="list">${acts.map(a => `<div class="card" data-row="${esc(a.id)}">
+        <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="name">${esc(a.n)}</span></button><div class="bnow"></div>
+        <div class="bpct">${[0, 25, 50, 75, 100].map(p => `<button type="button" data-p="${p}">${p === 100 ? 'Done' : p + '%'}</button>`).join('')}</div>
+        <div class="bopen" hidden><div class="bmore"><label>%<input type="number" data-f="pct" min="0" max="100" step="0.5" inputmode="decimal"></label>
+            <label data-w="start">Start<input type="date" data-f="start" max="${todayISO()}"></label><label data-w="finish">Finish<input type="date" data-f="finish" max="${todayISO()}"></label></div>
+          <div class="bextra"><input type="text" data-f="note" placeholder="Note (optional)" aria-label="Note" maxlength="500"><label class="btn"><span class="bcam">📷</span><input type="file" data-cam accept="image/*" aria-label="Add photo"></label></div>
+          <button type="button" class="linkbtn" data-undo>Undo this change</button></div>
+        <div class="err" hidden></div></div>`).join('')}</div>
+      ${nNet ? `<div class="hint">${nNet} network activit${nNet === 1 ? 'y is' : 'ies are'} not listed here, because manholes, duct banks and pipes are updated one by one.</div>` : ''}
+      <div class="savebar"><div class="err" id="bErr"></div><button class="btn primary block" id="bSave" type="button"></button></div>
+    </div>`;
+  const rowEl = id => sheet.querySelector(`[data-row="${CSS.escape(id)}"]`);
+  // The row's fields stay in place and are only shown, hidden or refilled, so a tap that also ends typing is never lost.
+  const drawRow = a => {
+    const el = rowEl(a.id), r = D.rows.get(a.id) || {}, v = val(a), q = sel => el.querySelector(sel);
+    q('.btop').setAttribute('aria-expanded', String(v.changed || !!r.open));
+    q('.bnow').classList.toggle('ch', v.changed);
+    q('.bnow').innerHTML = Number(v.pct) !== Number(v.c.pct) ? `${Math.round(v.c.pct)}% → <b>${Number(v.pct)}%</b>` : `${Math.round(v.c.pct)}% now`;
+    el.querySelectorAll('[data-p]').forEach(b => { const hit = Number(b.dataset.p) === Number(v.pct) && v.pct !== '';
+      b.classList.toggle('on', hit && r.pct != null); b.classList.toggle('was', hit && r.pct == null); b.setAttribute('aria-pressed', String(hit)); });
+    q('.bopen').hidden = !(v.changed || r.open);
+    const fill = (f, x) => { const inp = q(`[data-f="${f}"]`); if (inp.value !== String(x)) inp.value = x; };
+    fill('pct', v.pct); fill('start', v.start || ''); fill('finish', v.finish || ''); fill('note', r.note || '');
+    q('[data-w="start"]').hidden = !(v.pct > 0 || v.start); q('[data-w="finish"]').hidden = !(v.pct >= 100);
+    q('.bcam').textContent = r.photos?.length ? `📷 ${r.photos.length}` : '📷';
+    q('[data-undo]').hidden = !v.changed;
+    q('.err').textContent = v.problem; q('.err').hidden = !v.problem;
+  };
+  const drawSave = () => {
+    const n = acts.filter(a => val(a).changed).length;
+    $('#bSave', sheet).textContent = n ? `Save ${n} update${n === 1 ? '' : 's'}` : 'Nothing changed yet';
+    $('#bSave', sheet).disabled = !n || saving;
+    $('#bErr', sheet).textContent = '';
+  };
+  const tidy = () => { for (const a of acts) if (!val(a).changed) D.rows.delete(a.id); if (!D.rows.size) drafts.delete(b.id); };
+  const edit = (a, f) => { const r = D.rows.get(a.id) || {}; Object.assign(r, f); D.rows.set(a.id, r); posP = posP || getPosition(); drawRow(a); drawSave(); };
+  const target = e => { const el = e.target.closest('[data-row]'); return el && state.byId.get(el.dataset.row); };
+  const list = $('.list', sheet);
+  list.onclick = e => {
+    const a = target(e); if (!a || saving) return;
+    const p = e.target.closest('[data-p]');
+    if (p) return edit(a, { pct: Number(p.dataset.p) });
+    if (e.target.closest('[data-undo]')) { D.rows.delete(a.id); drawRow(a); return drawSave(); }
+    if (e.target.closest('[data-more]') && !val(a).changed) { const r = D.rows.get(a.id) || {}; if (r.open) D.rows.delete(a.id); else D.rows.set(a.id, { ...r, open: true }); drawRow(a); }
+  };
+  list.onchange = async e => {
+    const a = target(e); if (!a || saving) return;
+    if (e.target.matches('[data-cam]')) {
+      const file = e.target.files[0]; if (!file) return; e.target.value = '';
+      try { const blob = await compressPhoto(file); edit(a, { photos: [...(D.rows.get(a.id)?.photos || []), blob] }); } catch { toast('Could not read that photo'); }
+      return;
+    }
+    const f = e.target.dataset.f; if (!f) return;
+    const x = e.target.value;
+    edit(a, { [f]: f === 'pct' ? (x === '' ? '' : Number(x)) : f === 'note' ? x : x || null });
+  };
+  list.oninput = e => { // % and note count while typing, so the date boxes and Save follow at once
+    const a = target(e), f = e.target.dataset.f; if (!a || saving || (f !== 'pct' && f !== 'note')) return;
+    edit(a, { [f]: f === 'note' ? e.target.value : e.target.value === '' ? '' : Number(e.target.value) });
+  };
+  $('#bDay', sheet).onchange = e => { D.day = e.target.value && e.target.value <= todayISO() ? e.target.value : todayISO(); e.target.value = D.day; acts.forEach(drawRow); drawSave(); };
+  $('.close', sheet).onclick = () => {
+    const n = acts.filter(a => val(a).changed).length;
+    tidy(); if (n) toast(`${n} change${n === 1 ? ' is' : 's are'} not saved yet. Open this building again to save.`);
+    sheet.close();
+  };
+  $('#bSave', sheet).onclick = async () => {
+    const pick = acts.map(a => ({ a, r: D.rows.get(a.id) || {}, ...val(a) })).filter(x => x.changed);
+    const bad = pick.find(x => x.problem);
+    if (bad) { $('#bErr', sheet).textContent = 'Check the activity marked in red.'; rowEl(bad.a.id).scrollIntoView({ block: 'center' }); return; }
+    if (!pick.length || saving) return;
+    saving = true; $('#bSave', sheet).disabled = true; $('#bSave', sheet).textContent = 'Saving…';
+    try {
+      const pos = await (posP || getPosition()), now = new Date().toISOString();
+      for (const { a, r, c, pct, start, finish } of pick) {
+        const id = uuid(), photos = r.photos || [];
+        for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i], `${id}/${i}`);
+        await store.put('entries', { id, activity_id: a.id, element_id: null, actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct),
+          remaining_days: pct >= 100 ? null : c.rem ?? null, note: (r.note || '').trim(), photo_count: photos.length,
+          lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null, recorded_at: now, synced: false, user_email: state.user?.email || null });
+        D.rows.delete(a.id); // saved: a retry after a failure must not save it twice
+      }
+      await loadLocal(); tidy(); sheet.close(); refreshSyncButton(); keepMapView(); render();
+      toast(`Saved ${pick.length} update${pick.length === 1 ? '' : 's'} on this phone. They upload at the next sync.`);
+    } catch (err) {
+      saving = false; await loadLocal(); acts.forEach(drawRow); drawSave();
+      $('#bErr', sheet).textContent = 'Could not save everything: ' + (err?.message || 'storage error') + '. Tap Save to try again.';
+    }
+  };
+  acts.forEach(drawRow); drawSave();
+  showSheet();
 }
 
 // ---------- Building-level voice ----------

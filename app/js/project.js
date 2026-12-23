@@ -42,3 +42,16 @@ export function switchProject(id) {
   const u = new URL(location.href); u.searchParams.delete('project');
   location.replace(u.pathname + u.search + u.hash);
 }
+
+// A newer P6 update / tracking sheet can hold more progress than an older site update. An update recorded before the
+// data date yields to it only when the P6 / tracking-sheet % is higher; otherwise the site update always counts.
+export function superseded(e, basePct, baseDate) {
+  if (!baseDate || basePct == null || !e.recorded_at) return false;
+  const d = new Date(e.recorded_at), day = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return day < baseDate && Number(e.pct_complete) < Number(basePct) - 0.05;
+}
+// The same for a list of updates: ctx = { acts (Map), net { byKey, dataDate }, dataDate }
+export function supersededIn(e, ctx) {
+  const base = e.element_id ? ctx.net?.byKey.get(e.element_id)?.a.find(x => x[0] === e.activity_id)?.[2] : ctx.acts.get(e.activity_id)?.p;
+  return superseded(e, base, e.element_id ? ctx.net?.dataDate : ctx.dataDate);
+}

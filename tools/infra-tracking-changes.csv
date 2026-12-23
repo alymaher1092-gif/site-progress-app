@@ -1,104 +1,186 @@
 Change,Element ID,Network,Group,Element,Activities
-changed,GT-11-CHEM-P01-CH-DP-29.5,Chemical Network - GT-11,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-29.5,19
-changed,GT-11-CHEM-P05-CH-DP-30.5,Chemical Network - GT-11,"Part 05 -Chemical - (East ,lube oil GT13 , 1 Lines )",CH-DP-30.5,19
-changed,GT-11-CHEM-P05-P-123.5,Chemical Network - GT-11,"Part 05 -Chemical - (East ,lube oil GT13 , 1 Lines )",P-123.5 (CH-DP-30.5 -> CH-DP-29.5),3
-changed,GT-11-OILY-P03-P-28.5,Oily Network - GT-11,"Part 03-Oily (West GT11, Part 03,Bypass , 10 Lines )",P-28.5 (DP-OILY-50.5 -> DP-OILY-95.5),3
-changed,GT-11-OILY-P03-P-46.5,Oily Network - GT-11,"Part 03-Oily (West GT11, Part 03,Bypass , 10 Lines )",P-46.5 (DP-OILY-85.5 -> DP-OILY-89.5),3
+changed,GT-11-CHEM-P01-CH-DP-28.5,Chemical Network - GT-11,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-28.5,19
+changed,GT-11-CHEM-P01-CH-DP-45.5,Chemical Network - GT-11,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-45.5,19
+changed,GT-11-CHEM-P02-CH-DP-35.5,Chemical Network - GT-11,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-35.5,19
+changed,GT-11-CHEM-P02-CH-DP-37.5,Chemical Network - GT-11,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-37.5,19
+changed,GT-11-CHEM-P02-CH-DP-47.5,Chemical Network - GT-11,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-47.5,19
+changed,GT-11-CHEM-P03-CH-DP-31.5,Chemical Network - GT-11,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-31.5,19
+changed,GT-11-CHEM-P03-CH-DP-46.5,Chemical Network - GT-11,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-46.5,19
+changed,GT-11-CHEM-P04-P-38.5,Chemical Network - GT-11,"Part 04-Chemical - (West GT13 , 4 Lines )",P-38.5 (CH-DP-49.5 -> MH-2.5),3
+changed,GT-11-CHEM-P04-P-39.5,Chemical Network - GT-11,"Part 04-Chemical - (West GT13 , 4 Lines )",P-39.5 (CH-DP-39.5 -> CH-DP-41.5),3
+changed,GT-11-CHEM-P04-P-41.5,Chemical Network - GT-11,"Part 04-Chemical - (West GT13 , 4 Lines )",P-41.5 (CH-DP-41.5 -> CH-DP-37.5),3
+changed,GT-11-CHEM-P04-P-42.5,Chemical Network - GT-11,"Part 04-Chemical - (West GT13 , 4 Lines )",P-42.5 (MH-2.5 -> 11GMA01BB001),3
+changed,GT-11-OILY-P02-P-44.5,Oily Network - GT-11,"Part 02-Oily (East GT11, Part 02,False , 6 Lines )",P-44.5 (DP-OILY-210.5 -> False Start Up),3
 changed,GT-11-OILY-P04-P-29.5,Oily Network - GT-11,"Part 04-Oily (East GT11, Part 04 ,Bypass , 06Lines )",P-29.5 (DP-OILY-95.5 -> DP-OILY-52.5),3
-changed,GT-11-OILY-P04-P-48.5,Oily Network - GT-11,"Part 04-Oily (East GT11, Part 04 ,Bypass , 06Lines )",P-48.5 (DP-OILY-89.5 -> DP-OILY-90.5),3
+changed,GT-11-OILY-P05-DP-OILY-100.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-100.5,19
+changed,GT-11-OILY-P05-DP-OILY-64,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-64,19
+removed,GT-11-OILY-P05-DP-OILY-66.1atGT-13,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",? (= DP-OILY-66.1 at GT-13),19
+changed,GT-11-OILY-P05-DP-OILY-92.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-92.5,19
+changed,GT-11-OILY-P05-DP-OILY-94.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-94.5,19
+changed,GT-11-OILY-P05-DP-OILY-97.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-97.5,19
+changed,GT-11-OILY-P05-DP-OILY-98.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-98.5,19
+removed,GT-11-OILY-P05-MH-62atGT-13,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",? (= MH-62 at GT-13),19
+removed,GT-11-OILY-P05-MH-7atGT-13,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",? (= MH-7 at GT-13),19
+changed,GT-11-OILY-P05-P-2.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-2.5 (GT Lub OIL -> DP-OILY-100.5),3
 changed,GT-11-OILY-P05-P-246.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-246.5 (VALVE CHAMBER 01.5 -> ? (= MH-62 at GT-13)),3
 changed,GT-11-OILY-P05-P-249.1,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-249.1 (VALVE CHAMBER 02.5 -> ? (= MH-7 at GT-13)),3
+changed,GT-11-OILY-P05-P-276.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-276.5 (DP-OILY-94.5 -> DP-OILY-92.5),3
+changed,GT-11-OILY-P05-P-41.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-41.5 (DP-OILY-64 -> ? (= DP-OILY-66.1 at GT-13)),3
+changed,GT-11-OILY-P05-P-69.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-69.5 (DP-OILY-100.5 -> DP-OILY-98.5),3
+changed,GT-11-OILY-P05-P-70.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-70.5 (DP-OILY-98.5 -> ? (= DP-OILY-66.1 at GT-13)),3
 changed,GT-11-OILY-P05-P-72.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-72.5 (DP-OILY-97.5 -> DP-OILY-98.5),3
-changed,GT-11-OILY-P06-P-303.5,Oily Network - GT-11,"Part 06-Oily ((West GT11, Gsut,Part 07, 04 lines)",P-303.5 (Sump of TR -> VALVE CHAMBER 04.5),20
-changed,GT-11-OILY-P06-P-304.5,Oily Network - GT-11,"Part 06-Oily ((West GT11, Gsut,Part 07, 04 lines)",P-304.5 (Sump of TR -> VALVE CHAMBER 04.5),20
-changed,GT-11-OILY-P07-MH-69.5,Oily Network - GT-11,"Part 07-Oily ((West GT11, PCC Tr.,Part 08, 02 lines)",MH-69.5,19
-changed,GT-11-OILY-P07-P-3.5,Oily Network - GT-11,"Part 07-Oily ((West GT11, PCC Tr.,Part 08, 02 lines)",P-3.5 (Sump of PCC TR -> MH-69.5),3
-changed,GT-11-OILY-P08-MH-34atGT-13,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",? (= MH-34 at GT-13),19
+removed,GT-11-OILY-P05-P-nolabelDP-OILY-92.3toDP-OILY-66.1atGT-,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",? (= P-(no label) DP-OILY-92.3 to DP-OILY-66.1 at GT-13) (DP-OILY-92.5 -> ? (= DP-OILY-66.1 at GT-13)),3
+removed,GT-11-OILY-P08-DP-OILY-68atGT-13,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",? (= DP-OILY-68 at GT-13),19
+removed,GT-11-OILY-P08-MH-31atGT-13,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",? (= MH-31 at GT-13),19
+removed,GT-11-OILY-P08-MH-34atGT-13,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",? (= MH-34 at GT-13),19
+removed,GT-11-OILY-P08-MH-37atGT-13,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",? (= MH-37 at GT-13),19
+changed,GT-11-OILY-P08-MH-43.5,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",MH-43.5,19
+removed,GT-11-OILY-P08-P-211.5,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",P-211.5 (? (= MH-37 at GT-13) -> ? (= MH-31 at GT-13)),3
+changed,GT-11-OILY-P08-P-212.5,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",P-212.5 (? (= MH-31 at GT-13) -> MH-43.5),3
+changed,GT-11-OILY-P08-P-214.5,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",P-214.5 (MH-43.5 -> 11GMB01BB001),3
 changed,GT-11-OILY-P08-P-75.5,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",P-75.5 (? (= MH-34 at GT-13) -> ? (= MH-37 at GT-13)),3
-changed,GT-12-CHEM-P01-CH-DP-28.4,Chemical Network - GT-12,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-28.4,19
-changed,GT-12-CHEM-P01-CH-DP-29.4,Chemical Network - GT-12,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-29.4,19
-changed,GT-12-CHEM-P01-CH-DP-45.4,Chemical Network - GT-12,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-45.4,19
-changed,GT-12-CHEM-P01-P-124.4,Chemical Network - GT-12,"Part 01-Chemical - (East GT13 , 3 Lines )",P-124.4 (CH-DP-45.4 -> CH-DP-46.4),3
-changed,GT-12-CHEM-P01-P-30.4,Chemical Network - GT-12,"Part 01-Chemical - (East GT13 , 3 Lines )",P-30.4 (CH-DP-28.4 -> CH-DP-29.4),3
-changed,GT-12-CHEM-P01-P-32.4,Chemical Network - GT-12,"Part 01-Chemical - (East GT13 , 3 Lines )",P-32.4 (CH-DP-29.4 -> CH-DP-45.4),3
-changed,GT-12-CHEM-P02-CH-DP-35.4,Chemical Network - GT-12,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-35.4,19
-changed,GT-12-CHEM-P02-CH-DP-37.4,Chemical Network - GT-12,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-37.4,19
-changed,GT-12-CHEM-P02-CH-DP-47.4,Chemical Network - GT-12,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-47.4,19
-changed,GT-12-CHEM-P02-CH-DP-48.4,Chemical Network - GT-12,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-48.4,19
-changed,GT-12-CHEM-P03-CH-DP-31.4,Chemical Network - GT-12,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-31.4,19
-changed,GT-12-CHEM-P03-CH-DP-33.4,Chemical Network - GT-12,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-33.4,19
-changed,GT-12-CHEM-P03-CH-DP-46.4,Chemical Network - GT-12,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-46.4,19
-changed,GT-12-CHEM-P04-CH-DP-41.4,Chemical Network - GT-12,"Part 04-Chemical - (West GT13 , 4 Lines )",CH-DP-41.4,19
-changed,GT-12-CHEM-P04-CH-DP-49.4,Chemical Network - GT-12,"Part 04-Chemical - (West GT13 , 4 Lines )",CH-DP-49.4,19
-changed,GT-12-OILY-P01-DP-OILY-208.4,Oily Network - GT-12,"Part 01-Oily (East GT12 , 2 Lines )",DP-OILY-208.4,19
-changed,GT-12-OILY-P01-DP-OILY-91.4,Oily Network - GT-12,"Part 01-Oily (East GT12 , 2 Lines )",DP-OILY-91.4,19
-changed,GT-12-OILY-P01-P-278.4,Oily Network - GT-12,"Part 01-Oily (East GT12 , 2 Lines )",P-278.4 (DP-OILY-208.4 -> DP-OILY-91.4),3
-changed,GT-12-OILY-P01-PR-1,Oily Network - GT-12,"Part 01-Oily (East GT12 , 2 Lines )",PR-1 (DP-OILY-91.4 -> DP-OILY-93.4),3
-changed,GT-12-OILY-P02-DP-OILY-210.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",DP-OILY-210.4,19
-changed,GT-12-OILY-P02-DP-OILY-93.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",DP-OILY-93.4,19
-changed,GT-12-OILY-P02-P-44.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",P-44.4 (DP-OILY-210.4 -> False Start Up),3
-changed,GT-12-OILY-P03-P-28.4,Oily Network - GT-12,"Part 03-Oily (West GT12, Part 03,Bypass , 10 Lines )",P-28.4 (DP-OILY-50.4 -> DP-OILY-95.4),3
-changed,GT-12-OILY-P03-P-46.4,Oily Network - GT-12,"Part 03-Oily (West GT12, Part 03,Bypass , 10 Lines )",P-46.4 (DP-OILY-85.4 -> DP-OILY-89.4),3
-changed,GT-12-OILY-P04-DP-OILY-95.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",DP-OILY-95.4,19
-changed,GT-12-OILY-P04-DP-OILY-96.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",DP-OILY-96.4,19
-changed,GT-12-OILY-P04-MH-55.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",MH-55.4,19
+removed,GT-11-OILY-P08-P-76atGT-13,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",? (= P-76 at GT-13) (? (= DP-OILY-68 at GT-13) -> ? (= MH-34 at GT-13)),3
+removed,GT-11-OILY-ValveChambers-VC-1,Oily Network - GT-11,Valve Chambers - Nourth out door (3.3),ValveChambers VC,18
+removed,GT-11-OILY-ValveChambers-VC-2,Oily Network - GT-11,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",ValveChambers VC,18
+removed,GT-11-OILY-ValveChambers-VC-3,Oily Network - GT-11,Valve Chambers - UAT (1.3 & 2.3),ValveChambers VC,18
+changed,GT-11-STORM-P01-BC-36,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",BC-36,20
+changed,GT-11-STORM-P01-BC-37,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",BC-37,20
+changed,GT-11-STORM-P01-BC-37.1,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",BC-37.1,20
+removed,GT-11-STORM-P01-MH-1.1.5atGT-13,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= MH-1.1.5 at GT-13),20
+removed,GT-11-STORM-P01-MH-2.6atGT-13,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= MH-2.6 at GT-13),20
+removed,GT-11-STORM-P01-P-nolabelBC-30toMH-1.1.5atGT-13,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= P-(no label) BC-30 to MH-1.1.5 at GT-13) (BC-36 -> ? (= MH-1.1.5 at GT-13)),4
+changed,GT-11-STORM-P01-P-nolabelBC-37.1toBC-37,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",P-(no label) BC-37.1 to BC-37 (BC-37.1 -> BC-37),4
+removed,GT-11-STORM-P01-P-nolabelBC-79toMH-2.6atGT-13,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= P-(no label) BC-79 to MH-2.6 at GT-13) (BC-37 -> ? (= MH-2.6 at GT-13)),4
+changed,GT-12-CHEM-P04-P-38.4,Chemical Network - GT-12,"Part 04-Chemical - (West GT13 , 4 Lines )",P-38.4 (CH-DP-49.4 -> MH-2.4),3
+changed,GT-12-CHEM-P04-P-39.4,Chemical Network - GT-12,"Part 04-Chemical - (West GT13 , 4 Lines )",P-39.4 (CH-DP-39.4 -> CH-DP-41.4),3
+changed,GT-12-CHEM-P04-P-42.4,Chemical Network - GT-12,"Part 04-Chemical - (West GT13 , 4 Lines )",P-42.4 (MH-2.4 -> 12GMA01BB001),3
+changed,GT-12-OILY-P02-DP-OILY-209.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",DP-OILY-209.4,19
+changed,GT-12-OILY-P02-DP-OILY-53.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",DP-OILY-53.4,19
+changed,GT-12-OILY-P02-DP-OILY-54.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",DP-OILY-54.4,19
+changed,GT-12-OILY-P02-DP-OILY-55.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",DP-OILY-55.4,19
+changed,GT-12-OILY-P02-P-233.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",P-233.4 (DP-OILY-53.4 -> DP-OILY-210.4),3
+changed,GT-12-OILY-P02-P-279.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",P-279.4 (DP-OILY-209.4 -> DP-OILY-93.4),3
+changed,GT-12-OILY-P02-P-31.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",P-31.4 (DP-OILY-54.4 -> DP-OILY-53.4),3
+changed,GT-12-OILY-P02-P-32.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",P-32.4 (DP-OILY-55.4 -> DP-OILY-54.4),3
+changed,GT-12-OILY-P02-P-66.4,Oily Network - GT-12,"Part 02-Oily (East GT12, Part 02,False , 6 Lines )",P-66.4 (DP-OILY-93.4 -> DP-OILY-210.4),3
+changed,GT-12-OILY-P03-DP-OILY-148.4,Oily Network - GT-12,"Part 03-Oily (West GT12, Part 03,Bypass , 10 Lines )",DP-OILY-148.4,19
+changed,GT-12-OILY-P03-DP-OILY-48.4,Oily Network - GT-12,"Part 03-Oily (West GT12, Part 03,Bypass , 10 Lines )",DP-OILY-48.4,19
+changed,GT-12-OILY-P03-DP-OILY-49.4,Oily Network - GT-12,"Part 03-Oily (West GT12, Part 03,Bypass , 10 Lines )",DP-OILY-49.4,19
+changed,GT-12-OILY-P04-P-29.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",P-29.4 (DP-OILY-95.4 -> DP-OILY-52.4),3
+changed,GT-12-OILY-P04-P-48.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",P-48.4 (DP-OILY-89.4 -> DP-OILY-90.4),3
+changed,GT-12-OILY-P04-P-49.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",P-49.4 (DP-OILY-90.A.2.4 -> DP-OILY-90.A.1.4),3
+changed,GT-12-OILY-P04-P-50.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",P-50.4 (DP-OILY-90.A.1.4 -> DP-OILY-90.A4),3
+changed,GT-12-OILY-P04-P-51.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",P-51.4 (DP-OILY-90.A4 -> DP-OILY-90.4),3
+changed,GT-12-OILY-P04-P-52.4,Oily Network - GT-12,"Part 04-Oily (East GT12, Part 04 ,Bypass , 06Lines )",P-52.4 (DP-OILY-90.4 -> DP-OILY-95.4),3
 changed,GT-12-OILY-P05-DP-OILY-100.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-100.4,19
+changed,GT-12-OILY-P05-DP-OILY-65,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-65,19
+removed,GT-12-OILY-P05-DP-OILY-66.1atGT-13,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",? (= DP-OILY-66.1 at GT-13),19
+changed,GT-12-OILY-P05-DP-OILY-92.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-92.4,19
+changed,GT-12-OILY-P05-DP-OILY-94.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-94.4,19
 changed,GT-12-OILY-P05-DP-OILY-97.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-97.4,19
 changed,GT-12-OILY-P05-DP-OILY-98.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-98.4,19
+removed,GT-12-OILY-P05-MH-37,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",MH-37,19
+removed,GT-12-OILY-P05-MH-62atGT-13,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",? (= MH-62 at GT-13),19
 changed,GT-12-OILY-P05-P-2.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-2.4 (GT Lub OIL -> DP-OILY-100.4),3
 changed,GT-12-OILY-P05-P-246.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-246.4 (VALVE CHAMBER 01.4 -> ? (= MH-62 at GT-13)),3
 changed,GT-12-OILY-P05-P-249.2,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-249.2 (VALVE CHAMBER 02.4 -> MH-37),3
+changed,GT-12-OILY-P05-P-276.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-276.4 (DP-OILY-94.4 -> DP-OILY-92.4),3
+changed,GT-12-OILY-P05-P-41.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-41.4 (DP-OILY-65 -> ? (= DP-OILY-66.1 at GT-13)),3
+changed,GT-12-OILY-P05-P-69..4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-69..4 (DP-OILY-100.4 -> DP-OILY-98.4),3
+changed,GT-12-OILY-P05-P-70.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-70.4 (DP-OILY-98.4 -> ? (= DP-OILY-66.1 at GT-13)),3
 changed,GT-12-OILY-P05-P-72.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-72.4 (DP-OILY-97.4 -> DP-OILY-98.4),3
-changed,GT-12-OILY-P06-P-250.4,Oily Network - GT-12,"Part 06-Oily ((West GT12, Gsut,Part 07, 04 lines)",P-250.4 (VALVE CHAMBER 04.4 -> MH-43.4),20
-changed,GT-12-OILY-P08-MH-43.4,Oily Network - GT-12,"Part 08-Oily ((West GT12,Part 07, 05 lines)",MH-43.4,19
-changed,GT-13-CHEM-P01-CH-DP-28.3,Chemical Network - GT-13,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-28.3,19
-changed,GT-13-CHEM-P01-CH-DP-29.3,Chemical Network - GT-13,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-29.3,19
-changed,GT-13-CHEM-P01-CH-DP-45.3,Chemical Network - GT-13,"Part 01-Chemical - (East GT13 , 3 Lines )",CH-DP-45.3,19
-changed,GT-13-CHEM-P02-CH-DP-35.3,Chemical Network - GT-13,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-35.3,19
-changed,GT-13-CHEM-P02-CH-DP-37.3,Chemical Network - GT-13,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-37.3,19
-changed,GT-13-CHEM-P02-CH-DP-47.3,Chemical Network - GT-13,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-47.3,19
-changed,GT-13-CHEM-P02-CH-DP-48.3,Chemical Network - GT-13,"Part 02-Chemical - (West GT13,airintake , 4 Lines )",CH-DP-48.3,19
-changed,GT-13-CHEM-P03-CH-DP-31.3,Chemical Network - GT-13,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-31.3,19
-changed,GT-13-CHEM-P03-CH-DP-33.3,Chemical Network - GT-13,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-33.3,19
-changed,GT-13-CHEM-P03-CH-DP-46.3,Chemical Network - GT-13,"Part 03-Chemical - (North GT13 , 3 Lines )",CH-DP-46.3,19
-changed,GT-13-CHEM-P04-CH-DP-39.3,Chemical Network - GT-13,"Part 04-Chemical - (West GT13 , 4 Lines )",CH-DP-39.3,19
-changed,GT-13-CHEM-P04-CH-DP-41.3,Chemical Network - GT-13,"Part 04-Chemical - (West GT13 , 4 Lines )",CH-DP-41.3,19
-changed,GT-13-CHEM-P04-CH-DP-49.3,Chemical Network - GT-13,"Part 04-Chemical - (West GT13 , 4 Lines )",CH-DP-49.3,19
-changed,GT-13-CHEM-P04-MH-2.3,Chemical Network - GT-13,"Part 04-Chemical - (West GT13 , 4 Lines )",MH-2.3,19
-changed,GT-13-CHEM-P05-CH-DP-30.3,Chemical Network - GT-13,"Part 05 -Chemical - (East ,lube oil GT13 , 1 Lines )",CH-DP-30.3,19
-changed,GT-13-OILY-P01-DP-OILY-208.3,Oily Network - GT-13,"Part 01-Oily (East GT13 , 2 Lines )",DP-OILY-208.3,19
-changed,GT-13-OILY-P01-DP-OILY-91.3,Oily Network - GT-13,"Part 01-Oily (East GT13 , 2 Lines )",DP-OILY-91.3,19
-changed,GT-13-OILY-P02-DP-OILY-210.3,Oily Network - GT-13,"Part 02-Oily (East GT13, Part 02,False , 6 Lines )",DP-OILY-210.3,19
-changed,GT-13-OILY-P02-DP-OILY-93.3,Oily Network - GT-13,"Part 02-Oily (East GT13, Part 02,False , 6 Lines )",DP-OILY-93.3,19
-changed,GT-13-OILY-P03-DP-OILY-143.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-143.3,19
-changed,GT-13-OILY-P03-DP-OILY-211.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-211.3,19
-changed,GT-13-OILY-P03-DP-OILY-212.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-212.3,19
-changed,GT-13-OILY-P03-DP-OILY-48.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-48.3,19
-changed,GT-13-OILY-P03-DP-OILY-49.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-49.3,19
-changed,GT-13-OILY-P03-DP-OILY-50.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-50.3,19
-changed,GT-13-OILY-P03-DP-OILY-84.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-84.3,19
-changed,GT-13-OILY-P03-DP-OILY-85.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-85.3,19
-changed,GT-13-OILY-P04-DP-OILY-89.3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",DP-OILY-89.3,19
-changed,GT-13-OILY-P04-DP-OILY-95.3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",DP-OILY-95.3,19
-changed,GT-13-OILY-P04-DP-OILY-96.3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",DP-OILY-96.3,19
-changed,GT-13-OILY-P04-MH-55.3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",MH-55.3,19
-changed,GT-13-OILY-P05-DP-OILY-97.3,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-97.3,19
-changed,GT-13-OILY-P05-DP-OILY-98.3,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-98.3,19
-changed,GT-13-OILY-P05-P-72.3,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",P-72.3 (DP-OILY-97.3 -> DP-OILY-98.3),3
-changed,GT-13-OILY-P06-P-250.3,Oily Network - GT-13,"Part 06-Oily ((West GT13, Gsut,Part 07, 04 lines)",P-250.3 (Valve Chamber 04.3 -> MH-43.3),20
-changed,GT-13-OILY-P06-P-303.3,Oily Network - GT-13,"Part 06-Oily ((West GT13, Gsut,Part 07, 04 lines)",P-303.3 (Sump of TR -> Valve Chamber 04.3),20
-changed,GT-13-OILY-P06-P-304.3,Oily Network - GT-13,"Part 06-Oily ((West GT13, Gsut,Part 07, 04 lines)",P-304.3 (Sump of TR -> Valve Chamber 04.3),20
-changed,GT-13-OILY-P07-MH-69.3,Oily Network - GT-13,"Part 07-Oily ((West GT13, PCC Tr.,Part 08, 02 lines)",MH-69.3,19
-changed,GT-13-OILY-P07-P-3.3,Oily Network - GT-13,"Part 07-Oily ((West GT13, PCC Tr.,Part 08, 02 lines)",P-3.3 (Sump of PCC TR -> MH-69.3),3
-changed,GT-13-OILY-P07-P-73.3,Oily Network - GT-13,"Part 07-Oily ((West GT13, PCC Tr.,Part 08, 02 lines)",P-73.3 (MH-69.3 -> MH-34),3
-changed,GT-13-OILY-P08-MH-34,Oily Network - GT-13,"Part 08-Oily ((West GT13,Part 07, 05 lines)",MH-34,19
-changed,GT-13-OILY-P08-MH-43.3,Oily Network - GT-13,"Part 08-Oily ((West GT13,Part 07, 05 lines)",MH-43.3,19
-changed,GT-13-OILY-P08-P-75.3,Oily Network - GT-13,"Part 08-Oily ((West GT13,Part 07, 05 lines)",P-75.3 (MH-34 -> MH-37),3
-changed,GT-13-OILY-P08-P-76,Oily Network - GT-13,"Part 08-Oily ((West GT13,Part 07, 05 lines)",P-76 (DP-OILY-68 -> MH-34),3
+removed,GT-12-OILY-P05-P-nolabelDP-OILY-92.3toDP-OILY-66.1atGT-,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",? (= P-(no label) DP-OILY-92.3 to DP-OILY-66.1 at GT-13) (DP-OILY-92.4 -> ? (= DP-OILY-66.1 at GT-13)),3
+changed,GT-12-OILY-P06-P-303.4,Oily Network - GT-12,"Part 06-Oily ((West GT12, Gsut,Part 07, 04 lines)",P-303.4 (Sump of TR -> VALVE CHAMBER 04.4),20
+changed,GT-12-OILY-P06-P-304.4,Oily Network - GT-12,"Part 06-Oily ((West GT12, Gsut,Part 07, 04 lines)",P-304.4 (Sump of TR -> VALVE CHAMBER 04.4),20
+removed,GT-12-OILY-P08-DP-OILY-68atGT-13,Oily Network - GT-12,"Part 08-Oily ((West GT12,Part 07, 05 lines)",? (= DP-OILY-68 at GT-13),19
+removed,GT-12-OILY-P08-MH-37atGT-13,Oily Network - GT-12,"Part 08-Oily ((West GT12,Part 07, 05 lines)",? (= MH-37 at GT-13),19
+removed,GT-12-OILY-ValveChambers-VC-1,Oily Network - GT-12,Valve Chambers - Nourth out door (3.3),ValveChambers VC,18
+removed,GT-12-OILY-ValveChambers-VC-2,Oily Network - GT-12,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",ValveChambers VC,18
+removed,GT-12-OILY-ValveChambers-VC-3,Oily Network - GT-12,Valve Chambers - UAT (1.3 & 2.3),ValveChambers VC,18
+removed,GT-12-STORM-P01-BC-30atGT-13,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= BC-30 at GT-13),20
+removed,GT-12-STORM-P01-MH-1.1.5atGT-13,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= MH-1.1.5 at GT-13),20
+removed,GT-12-STORM-P01-MH-2.6atGT-13,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= MH-2.6 at GT-13),20
+removed,GT-12-STORM-P01-P-nolabelBC-30toMH-1.1.5atGT-13,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= P-(no label) BC-30 to MH-1.1.5 at GT-13) (? (= BC-30 at GT-13) -> ? (= MH-1.1.5 at GT-13)),4
+removed,GT-12-STORM-P01-P-nolabelBC-79toMH-2.6atGT-13,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",? (= P-(no label) BC-79 to MH-2.6 at GT-13) (BC-31 -> ? (= MH-2.6 at GT-13)),4
+changed,GT-13-OILY-P02-DP-OILY-53.3,Oily Network - GT-13,"Part 02-Oily (East GT13, Part 02,False , 6 Lines )",DP-OILY-53.3,19
+changed,GT-13-OILY-P02-DP-OILY-54.3,Oily Network - GT-13,"Part 02-Oily (East GT13, Part 02,False , 6 Lines )",DP-OILY-54.3,19
+changed,GT-13-OILY-P02-DP-OILY-55.3,Oily Network - GT-13,"Part 02-Oily (East GT13, Part 02,False , 6 Lines )",DP-OILY-55.3,19
+changed,GT-13-OILY-P03-DP-OILY-52.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",DP-OILY-52.3,19
+changed,GT-13-OILY-P03-P-63.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",P-63.3 (DP-OILY-148.3 -> DP-OILY-49.3),3
+changed,GT-13-OILY-P03-P-64.3,Oily Network - GT-13,"Part 03-Oily (West GT13, Part 03,Bypass , 10 Lines )",P-64.3 (DP-OILY-143.3 -> DP-OILY-148.3),3
+changed,GT-13-OILY-P04-DP-OILY-90.3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",DP-OILY-90.3,19
+changed,GT-13-OILY-P04-DP-OILY-90.A.1.3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",DP-OILY-90.A.1.3,19
+changed,GT-13-OILY-P04-DP-OILY-90.A.2.3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",DP-OILY-90.A.2.3,19
+changed,GT-13-OILY-P04-DP-OILY-90.A3,Oily Network - GT-13,"Part 04-Oily (East GT13, Part 04 ,Bypass , 06Lines )",DP-OILY-90.A3,19
+changed,GT-13-OILY-P05-DP-OILY-100.3,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-100.3,19
+changed,GT-13-OILY-P05-DP-OILY-66.1,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-66.1,19
+changed,GT-13-OILY-P05-DP-OILY-92.3,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",DP-OILY-92.3,19
+changed,GT-13-OILY-P05-P-246.3,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",P-246.3 (Valve Chamber 01.3 -> MH-62),3
+changed,GT-13-OILY-P05-P-249.3,Oily Network - GT-13,"Part 05-Oily (East GT13, Part 02 ,SFC, Valve chamber,09 lines )",P-249.3 (Valve Chamber 02.3 -> MH-7),3
+removed,GT-13-OILY-ValveChambers-VC-1,Oily Network - GT-13,Valve Chambers - Nourth out door (3.3),ValveChambers VC,18
+removed,GT-13-OILY-ValveChambers-VC-2,Oily Network - GT-13,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",ValveChambers VC,18
+removed,GT-13-OILY-ValveChambers-VC-3,Oily Network - GT-13,Valve Chambers - UAT (1.3 & 2.3),ValveChambers VC,18
 changed,HRSG-11-CHEM-G12-P-2.5,Chemical Network - HRSG-11,Chemical Zone G12,P-2.5 (open end -> CH-DP-179.5),4
 changed,HRSG-11-CHEM-G12-CH-DP-179.5,Chemical Network - HRSG-11,Chemical Zone G12,CH-DP-179.5,20
 changed,HRSG-12-CHEM-G12-P-2.4,Chemical Network - HRSG-12,Chemical Zone G12,P-2.4 (open end -> CH-DP-179.4),4
 changed,HRSG-12-CHEM-G12-CH-DP-179.4,Chemical Network - HRSG-12,Chemical Zone G12,CH-DP-179.4,20
 changed,HRSG-13-CHEM-G12-P-2.3,Chemical Network - HRSG-13,Chemical Zone G12,P-2.3 (CH-DP-179.3 -> CH-DP-180.3),4
-changed,HRSG-13-CHEM-G12-CH-DP-179.3,Chemical Network - HRSG-13,Chemical Zone G12,CH-DP-179.3,20
+changed,HRSG-13-CHEM-G12-MH-1.3,Chemical Network - HRSG-13,Chemical Zone G12,MH-1.3,19
+changed,HRSG-13-CHEM-G12-CH-DP-179.3,Chemical Network - HRSG-13,Chemical Zone G12,CH-DP-179.3,19
 changed,HRSG-13-CHEM-G13-CH-DP-180.3,Chemical Network - HRSG-13,Chemical Zone G13,CH-DP-180.3,20
+changed,Steam-CHEM-PB-CH-DP-83.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),CH-DP-83.1,20
+changed,Steam-CHEM-PB-CH-DP-84.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),CH-DP-84.1,20
+changed,Steam-CHEM-PB-P-56.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),P-56.1 (CH-DP-83.1 -> CH-DP-84.1),4
+changed,Steam-CHEM-PB-P-57.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),P-57.1 (CH-DP-84.1 -> open end),4
+changed,Steam-CHEM-PB-P-160.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),P-160.1 (CH-DP-204.1 -> open end),4
+changed,Steam-CHEM-PB-P-159.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),P-159.1 (CH-DP-203.1 -> CH-DP-204.1),4
+changed,Steam-CHEM-PB-P-161.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),P-161.1 (CH-DP-205.1 -> CH-DP-203.1),4
+changed,Steam-CHEM-PB-P-158.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),P-158.1 (CH-DP-202.1 -> CH-DP-203.1),4
+changed,Steam-CHEM-PB-CH-DP-204.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),CH-DP-204.1,20
+changed,Steam-CHEM-PB-CH-DP-205.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),CH-DP-205.1,20
+changed,Steam-CHEM-PB-CH-DP-203.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),CH-DP-203.1,20
+changed,Steam-CHEM-PB-CH-DP-202.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),CH-DP-202.1,20
+changed,Steam-CHEM-PB-P-157.1,Chemical Network - Steam,Chemical Pipe Bridge (Zone 03),P-157.1 (CH-DP-201.1 -> CH-DP-202.1),4
+changed,Steam-CHEM-CD-P-153.1,Chemical Network - Steam,Chemical Condensate (Zone 03),P-153.1 (CH-DP-197.1 -> CH-DP-198.1),4
+changed,Steam-CHEM-CD-P-154.1,Chemical Network - Steam,Chemical Condensate (Zone 03),P-154.1 (CH-DP-198.1 -> CH-DP-199.1),4
+changed,Steam-CHEM-CD-P-155.1,Chemical Network - Steam,Chemical Condensate (Zone 03),P-155.1 (CH-DP-199.1 -> CH-DP-200.1),4
+changed,Steam-CHEM-CD-CH-DP-200.1,Chemical Network - Steam,Chemical Condensate (Zone 03),CH-DP-200.1,20
+changed,Steam-CHEM-CD-P-156.1,Chemical Network - Steam,Chemical Condensate (Zone 03),P-156.1 (CH-DP-200.1 -> CH-DP-201.1),4
+changed,Steam-CHEM-CD-CH-DP-201.1,Chemical Network - Steam,Chemical Condensate (Zone 03),CH-DP-201.1,20
+changed,Steam-CHEM-CD-CH-DP-199.1,Chemical Network - Steam,Chemical Condensate (Zone 03),CH-DP-199.1,20
+changed,Steam-CHEM-CD-CH-DP-198.1,Chemical Network - Steam,Chemical Condensate (Zone 03),CH-DP-198.1,20
+changed,Steam-CHEM-CD-CH-DP-197.1,Chemical Network - Steam,Chemical Condensate (Zone 03),CH-DP-197.1,20
+added,GT-12-OILY-P05-P-277.4,Oily Network - GT-12,"Part 05-Oily (East GT12, Part 02 ,SFC, Valve chamber,09 lines )",P-277.4 (DP-OILY-92.4 -> DP-OILY-68),3
+added,GT-12-OILY-P08-MH-36,Oily Network - GT-12,"Part 08-Oily ((West GT12,Part 07, 05 lines)",MH-36,19
+added,GT-12-OILY-P08-DP-OILY-67,Oily Network - GT-12,"Part 08-Oily ((West GT12,Part 07, 05 lines)",DP-OILY-67,19
+added,GT-12-STORM-P01-P-nolabelBC-31toMH-1.1.4,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",P-(no label) BC-31 to MH-1.1.4 (BC-31 -> MH-1.1.4),4
+added,GT-12-STORM-P01-P-nolabelBC-34toMH-1.2.5,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",P-(no label) BC-34 to MH-1.2.5 (BC-34 -> MH-1.2.5),4
+added,GT-12-STORM-P01-BC-34,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",BC-34,20
+added,GT-12-STORM-P01-MH-1.1.4,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",MH-1.1.4,20
+added,GT-12-STORM-P01-MH-1.2.5,Storm networks - GT-12,"Part 01-Storm networks - (North GT13 ,2 Lines )",MH-1.2.5,20
+added,GT-11-OILY-P05-P-277.5,Oily Network - GT-11,"Part 05-Oily (East GT11, Part 02 ,SFC, Valve chamber,09 lines )",P-277.5 (DP-OILY-92.5 -> DP-OILY-67),3
+added,GT-11-OILY-P08-P-195.1,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",P-195.1 (MH-16.1 -> MH-17.1),3
+added,GT-11-OILY-P08-MH-15.1,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",MH-15.1,19
+added,GT-11-OILY-P08-MH-16.1,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",MH-16.1,19
+added,GT-11-OILY-P08-MH-17.1,Oily Network - GT-11,"Part 08-Oily ((West GT11,Part 07, 05 lines)",MH-17.1,19
+added,GT-11-STORM-P01-P-nolabelBC-37toMH-1.2.4,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",P-(no label) BC-37 to MH-1.2.4 (BC-37 -> MH-1.2.4),4
+added,GT-11-STORM-P01-P-nolabelBC-36toDitchCS-75,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",P-(no label) BC-36 to Ditch CS-75 (BC-36 -> Ditch CS-75),4
+added,GT-11-STORM-P01-MH-1.2.4,Storm networks - GT-11,"Part 01-Storm networks - (North GT13 ,2 Lines )",MH-1.2.4,20
+added,GT-13-OILY-ValveChambers-VC-03.3,Oily Network - GT-13,Valve Chambers - Nourth out door (3.3),Valve Chamber 03.3,18
+added,GT-13-OILY-ValveChambers-VC-01.3,Oily Network - GT-13,Valve Chambers - UAT (1.3 & 2.3),Valve Chamber 01.3,18
+added,GT-13-OILY-ValveChambers-VC-02.3,Oily Network - GT-13,Valve Chambers - UAT (1.3 & 2.3),Valve Chamber 02.3,18
+added,GT-13-OILY-ValveChambers-VC-13.3,Oily Network - GT-13,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 13.3,18
+added,GT-13-OILY-ValveChambers-VC-14.3,Oily Network - GT-13,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 14.3,18
+added,GT-13-OILY-ValveChambers-VC-15.3,Oily Network - GT-13,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 15.3,18
+added,GT-12-OILY-ValveChambers-VC-03.4,Oily Network - GT-12,Valve Chambers - Nourth out door (3.3),Valve Chamber 03.4,18
+added,GT-12-OILY-ValveChambers-VC-01.4,Oily Network - GT-12,Valve Chambers - UAT (1.3 & 2.3),Valve Chamber 01.4,18
+added,GT-12-OILY-ValveChambers-VC-02.4,Oily Network - GT-12,Valve Chambers - UAT (1.3 & 2.3),Valve Chamber 02.4,18
+added,GT-12-OILY-ValveChambers-VC-13.4,Oily Network - GT-12,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 13.4,18
+added,GT-12-OILY-ValveChambers-VC-14.4,Oily Network - GT-12,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 14.4,18
+added,GT-12-OILY-ValveChambers-VC-15.4,Oily Network - GT-12,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 15.4,18
+added,GT-11-OILY-ValveChambers-VC-03.5,Oily Network - GT-11,Valve Chambers - Nourth out door (3.3),Valve Chamber 03.5,18
+added,GT-11-OILY-ValveChambers-VC-01.5,Oily Network - GT-11,Valve Chambers - UAT (1.3 & 2.3),Valve Chamber 01.5,18
+added,GT-11-OILY-ValveChambers-VC-02.5,Oily Network - GT-11,Valve Chambers - UAT (1.3 & 2.3),Valve Chamber 02.5,18
+added,GT-11-OILY-ValveChambers-VC-13.5,Oily Network - GT-11,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 13.5,18
+added,GT-11-OILY-ValveChambers-VC-14.5,Oily Network - GT-11,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 14.5,18
+added,GT-11-OILY-ValveChambers-VC-15.5,Oily Network - GT-11,"Valve Chambers - Out UAT , GSUT (15 & 14 & 13)",Valve Chamber 15.5,18

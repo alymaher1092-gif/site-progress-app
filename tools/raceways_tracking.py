@@ -1,11 +1,14 @@
 """Refresh the progress of the Mourjan raceway elements (manholes / duct banks) in app/data/network.json
 from the raceways tracking workbook (sheet "Activity Tracker", one row per element x XER activity).
 
-Usage: python3 tools/raceways_tracking.py "<Raceways tracking .xlsx>" [--check]
+Usage: python3 tools/raceways_tracking.py "<Raceways tracking .xlsx>" [--add] [--check]
 
 Only the tracking-sheet progress of each element activity is replaced: Amount, Progress %, Actual Start and
 Actual Finish ([activity, amount, %, start, finish] in network.json). Elements, names, positions and links are
-kept. Rows of the sheet whose element / activity is not in network.json are listed, not added.
+kept. Rows of the sheet whose element / activity is not in network.json are listed, not added, unless:
+--add: elements that are new in the sheet are added (no map position yet: tools/layout_v45.py places them), and new
+activities of a known element are added to it. Only activities of app/data/activities.json are taken. An element's
+activities that are no longer in activities.json are dropped.
 --check: report the differences without writing. Writes tools/raceways-tracking-changes.csv.
 """
 import csv, json, os, sys
@@ -45,6 +48,22 @@ for e in N['elements']:
             log.append(['changed', e['k'], x[0], x[1:], v]); x[1:] = v
 for k in sheet.keys() - seen:
     log.append(['not in app', k[0], k[1], '', sheet[k]])
+if '--add' in sys.argv:
+    mine = {a['id'] for a in json.load(open(os.path.join(ROOT, 'activities.json')))['activities']}
+    byK = {e['k']: e for e in N['elements']}
+    for e in N['elements']:
+        if e['net'].startswith('Raceways'): e['a'] = [x for x in e['a'] if x[0] in mine]
+    for k in sheet:  # sheet order
+        if k in seen or k[1] not in mine: continue
+        e = byK.get(k[0])
+        if not e:
+            d = rows[k][0]
+            net = f"Raceways {str(d['Area']).strip()}"
+            e = byK[k[0]] = {'k': k[0], 'n': str(d['Element']).strip(), 'net': net, 'g': str(d['Group']).strip(), 't': str(d['Type']).strip(), 'a': []}
+            at = max([i for i, x in enumerate(N['elements']) if x['net'] == net] or [len(N['elements']) - 1])
+            N['elements'].insert(at + 1, e)
+            log.append(['element added', k[0], '', '', ''])
+        e['a'].append([k[1], *sheet[k]])
 if '--check' not in sys.argv:
     json.dump(N, open(NF, 'w'), separators=(',', ':'))
 with open(os.path.join(os.path.dirname(__file__), 'raceways-tracking-changes.csv'), 'w', newline='') as fh:

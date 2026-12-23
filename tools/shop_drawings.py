@@ -99,7 +99,7 @@ MAP = {'mrj': {
     'CIVIL WORKS -ROADS': [('Roads', None, None)],
     'BLOWDOWN PIPE LINE FROM COOLING TOWER TO OUTFALL': [],  # no blowdown line activities in the app list
     'GT Power Block Area': [],  # area-wide drawings (layouts / general), not one structure
-    'CEMS Shelter': [], 'Chemical Pump': [], 'Industrial Oil Pump Station': [], 'Mv Busduct Supports': [],
+    'CEMS Shelter': [], 'Chemical Pump': [], 'Industrial Oil Pump Station': [], 'Mv Busduct Supports': [('MV Busduct Supports', None, None)],
     'Gas Bottles Storage (Co2/Argon) & H2 generation plant': [], 'Storm 3way Catch basin': [],
 }, 'yanbu': {
     'Air Compressors Area': [('Compressed Air Building', None, None)],

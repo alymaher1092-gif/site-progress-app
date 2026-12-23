@@ -142,3 +142,19 @@ Starting status for recording progress in the app from 10-Dec. Sources (project 
   The same 6 days is in the delete policies (`supabase/schema.sql` section 10): change both together.
 - **All notes**: phone Updates tab › All voice notes, office Voice notes tab. Download all = one ZIP of the notes shown plus `Voice notes list.csv`.
 - **Concern**: columns `voice_path / voice_mime / voice_seconds` on `concerns`; not deleted automatically. The title is optional when a voice note is recorded.
+
+## Mourjan update of 23-Dec-2026 (schedule UP.04-10, layout v45, tracking sheet 43)
+Sources are in project files `progress-app/source/`. Rebuild in this order:
+1. `tools/tracker_mrj.py "<43-Tracking sheet.xlsx>" "<cleaned.xlsx>"`: brings the combined tracking workbook to the
+   sheet names and date formats the other tools read (`--buildings <csv>` lists its Buildings tab against P6).
+2. `tools/mrj_xer.py "<update .xer>"` → activities.json (construction works only; dewatering is left out).
+3. `tools/infra_tracking.py "<cleaned>" --data-date 2026-12-23`, then `tools/raceways_tracking.py "<cleaned>" --add`.
+4. `tools/layout_v45.py "<unzipped handoff folder>"` → layout.json, network.json positions, plans/cw.svg. 3D is ignored.
+   Every change is listed in `tools/layout-v45-changes.csv`.
+5. `tools/baseline_xer.py "<BL-4 .xer>" --update "<update .xer>"`: activities that are not in the baseline take the
+   update's own start and finish as planned dates (Aly, 23-Dec). Values of work come from the update for all activities.
+6. `tools/lookahead_handoff.py "<handoff>/lookahead_jan27.json" 2027-01`, `tools/shop_drawings.py`,
+   `tools/cad_template.py`, `tools/tracking_template.py "<cleaned>" "<cleaned>"`.
+
+**Older site updates**: an update recorded before the data date (P6 17-Dec, tracking sheet 23-Dec) gives way to the
+new base only when the base % is higher (`superseded` in js/project.js). Nothing is deleted from the server.

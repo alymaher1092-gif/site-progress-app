@@ -1,5 +1,5 @@
 import { store } from './store.js';
-import { PID, PROJECT, PROJECTS, dataUrl, lsKey, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
+import { PID, PROJECT, PROJECTS, dataUrl, lsKey, switchProject, visibleProjects, loadMyProjects, forgetMyProjects, superseded } from './project.js';
 import { compressPhoto } from './photos.js';
 import { renderDash, sar, baselineOf } from './dashboard.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
@@ -59,9 +59,9 @@ function elState(el, actId) {
   const base = el.a.find(x => x[0] === actId);
   let cur = { pct: base ? base[2] : 0, start: base?.[3] || null, finish: base?.[4] || null, at: null, source: 'tracking sheet', w: base ? base[1] : 0 };
   const r = state.remote.get(elKey(actId, el.k));
-  if (r) cur = { ...cur, pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team', rem: r.remaining_days ?? null };
+  if (r && !superseded(r, base?.[2], state.net.dataDate)) cur = { ...cur, pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team', rem: r.remaining_days ?? null };
   const l = state.localEl.get(elKey(actId, el.k));
-  if (l && (!cur.at || l.recorded_at > cur.at)) cur = { ...cur, pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced, rem: l.remaining_days ?? null };
+  if (l && (!cur.at || l.recorded_at > cur.at) && !(l.synced && superseded(l, base?.[2], state.net.dataDate))) cur = { ...cur, pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced, rem: l.remaining_days ?? null };
   cur.status = cur.finish || cur.pct >= 100 ? 'C' : (cur.start || cur.pct > 0 ? 'A' : 'N');
   return cur;
 }
@@ -86,9 +86,9 @@ function current(a) {
   if (state.net?.byAct.has(a.id)) return rollup(a);
   let cur = { pct: a.p, start: a.as, finish: a.af, at: null, source: 'P6' };
   const r = state.remote.get(a.id);
-  if (r) cur = { pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team', rem: r.remaining_days ?? null };
+  if (r && !superseded(r, a.p, state.dataDate)) cur = { pct: Number(r.pct_complete), start: r.actual_start, finish: r.actual_finish, at: r.recorded_at, source: r.recorded_by || 'team', rem: r.remaining_days ?? null };
   const l = state.local.get(a.id);
-  if (l && !l._el && (!cur.at || l.recorded_at > cur.at)) cur = { pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced, rem: l.remaining_days ?? null };
+  if (l && !l._el && (!cur.at || l.recorded_at > cur.at) && !(l.synced && superseded(l, a.p, state.dataDate))) cur = { pct: l.pct_complete, start: l.actual_start, finish: l.actual_finish, at: l.recorded_at, source: 'me', local: !l.synced, rem: l.remaining_days ?? null };
   cur.status = cur.finish || cur.pct >= 100 ? 'C' : (cur.start || cur.pct > 0 ? 'A' : 'N');
   return cur;
 }
@@ -478,7 +478,7 @@ async function importFromPhone() {
     if (!window.XLSX) await loadScript('vendor/xlsx.full.min.js');
     const { openImport } = await import('./p6import.js');
     openImport({ supa, userId: state.user.id, canApprove: true,
-      getCtx: async () => ({ actList: state.activities, acts: state.byId, net: state.net, entries: await allEntries(),
+      getCtx: async () => ({ actList: state.activities, acts: state.byId, dataDate: state.dataDate, net: state.net, entries: await allEntries(),
         tracking: await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []) }),
       onDone: () => runSync() });
   } catch (e) { info.textContent = 'Import failed: ' + e.message; }
@@ -495,7 +495,7 @@ async function exportFromPhone() {
     const { makeExporter } = await import('./p6export.js');
     info.textContent = 'Loading the tracking sheets…';
     const tracking = await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []);
-    const n = makeExporter({ entries, actList: state.activities, acts: state.byId, net: state.net, tracking,
+    const n = makeExporter({ entries, actList: state.activities, acts: state.byId, dataDate: state.dataDate, net: state.net, tracking,
       names: new Map((profs || []).map(p => [p.id, p.full_name || p.id.slice(0, 8)])) })
       .exportExcel({ upTo: $('#exCut').value, includePending: $('#exPend').checked, onlyChanged: $('#exChanged').checked });
     info.textContent = `${n} activit${n === 1 ? 'y' : 'ies'} exported from ${entries.length} updates.`;
@@ -1147,7 +1147,7 @@ async function loadMapData() {
     state.dnames = await fetch(dataUrl('dxf-names.json')).then(r => r.ok ? r.json() : null).catch(() => null);
     state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
-    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank)|Duct Banks and Manholes|Trench/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic)/i.test(b.name) ? 'i' : 'b';
+    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank|Handholes|Joint bay|Direct buried)|Duct Banks and Manholes|Trench/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic|^Circulating water \d)/i.test(b.name) ? 'i' : 'b';
     for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
   }
   return state.layout;

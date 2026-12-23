@@ -65,3 +65,7 @@ body.office .filters > button { border: 0; border-radius: 10px; padding: 9px 14p
 .office .topbar .projsel { width: auto; flex: 0 0 auto; margin: 0 auto 0 14px; min-height: 0; font: inherit; font-size: 14px; padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.12); color: #fff; }
 .projsel option { color: #193459; }
 .office .topbar { gap: 8px; }
+/* review: old % beside new, flagged updates */
+.chg { white-space: nowrap; color: var(--muted); } .chg b { color: var(--ink); font-size: 15px; }
+td .tag.over { white-space: nowrap; margin-top: 4px; }
+.bulk .btn.oddon { background: #fbe3e6; color: var(--accent); }

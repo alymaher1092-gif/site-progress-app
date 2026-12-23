@@ -17,7 +17,7 @@ A web app the site team adds to their phone's home screen (Android and iPhone) t
 
 Open `<your app address>/office.html` on a computer. Only users whose role is `reviewer` or `admin` can sign in.
 
-- **Review updates:** filter by status, area, building, trade, person and date. Approve or reject one by one or in bulk. View photos and the GPS position.
+- **Review updates:** filter by status, area, building, trade, person and date. Each row shows the % before the update beside the new one; a drop in % and a 100% without a photo are flagged, and **Only flagged** shows just those. Approve or reject one by one or in bulk. View photos and the GPS position.
 - **Progress summary:** completed, in progress and average % by area. Pick an area to see buildings, and a building to see trades.
 - **Export for P6:** Excel with the newest approved update per activity up to a cut-off date.
   - `TASK` sheet in P6 import layout: row 1 field names (`task_code`, `wbs_id`, `status_code`, `act_start_date`, `act_end_date`, `complete_pct`), row 2 titles.
@@ -74,7 +74,9 @@ Open `<your app address>/office.html` on a computer. Only users whose role is `r
 - **Infra networks** (5-Dec, from `19- Mech ... Site Coordination layout 25-11-2026.dxf`): then run `python3 tools/infra_dxf.py "<that dxf>"`. It draws the Storm, Oily, Chemical, Sea Water and Sewage pipe routes on the map and places infra elements that were missing or approximate: labelled valve chambers, sumps (by KKS) and manholes at their labels, and the unlabelled Oily Wastewater groups by matching each pipe's length and each chamber's type. The result list is `tools/infra-placement.csv`. Pipes are now drawn along their route.
   It also places the HRSG Chemical / Oily / Storm "Zone G11-G15" items: P6 names the side of the HRSG (G11, G12 East; G13, G14 South; G15 West) and the split of each side follows the HRSG raceway groups 11-15. A zone's pipes item shows all its pipe runs, its MH-CH item all its chambers; earthworks open from the zone's pipes.
   Since 5-Dec (Aly's "HRSG Area.pdf") a zone holds only the HRSG-network items that drawing shows (`tools/hrsg_area_labels.txt`), found by label on the DXF; site Storm Water items in the HRSG area stay with their own network.
-- **Tabs**: the app opens on Dashboard, then Activities, Map, Concerns, Updates.
+- **Tabs**: the app opens on My work, then Dashboard, Activities, Map, Concerns, Updates, Settings.
+- **My work** tab: the user's buildings (recorded on in the last 30 days, or ticked; kept on the phone per project) with what is due: in progress, or expected to have started by today, and not finished. Tap one to update all its due activities. **Where I am** opens the map and finds the nearest elements.
+- **Dashboard sections** are closed until opened; the summary on top shows the overall figure, the month's target and the three areas with the largest gap to plan (also on the office page).
 - **Activities filters**: new "Remaining" chip. When the building is INFRA, pick Network type (Chemical / Oily / Storm / Valve chambers), then Group, then the element. For Raceways, pick Group, then the manhole or duct bank.
 - **Areas of concern** tab: raise a concern with photos, tag the affected areas (and optionally buildings) or General (all buildings). Filter by area (general ones always show). The person who raised it or a reviewer can close it. The office page has an "Areas of concern" tab with Excel export. Database table `concerns` is in `supabase/schema.sql`.
 - **Dashboard** tab: overall value of work, actual vs planned to date (baseline Rev.05-BL-1, values from the Mourjan dashboard), by area; and the monthly lookahead target (actual vs planned to date vs month target, by area / engineer / trade, plus the activities furthest behind). Rebuild each month with `python3 tools/dashboard_data.py <Mourjan_Dashboard_Export folder> <lookahead.xlsx> "Dec -Lookahead"`.

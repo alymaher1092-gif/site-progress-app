@@ -19,7 +19,7 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
   const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
 
 const state = {
-  tab: 'dashboard',
+  tab: 'mywork',
   activities: [], byId: new Map(), dataDate: '',
   local: new Map(),   // activity_id -> latest local entry
   localEl: new Map(), // activity|element -> latest local element entry
@@ -532,8 +532,104 @@ function render() {
   else if (state.tab === 'map') renderMap();
   else if (state.tab === 'updates') renderUpdates();
   else if (state.tab === 'concerns') renderConcerns();
+  else if (state.tab === 'mywork') renderMyWork();
   else if (state.tab === 'dashboard') renderDashboard();
   else renderSettings();
+}
+
+// ---------- My work: the opening screen ----------
+// The user's buildings (P6 area + building): the ones they recorded progress on in the last 30 days, plus
+// the ones they ticked, minus the ones they unticked. The choice is kept on this phone, per project.
+const DAY = 86400000, MW_FRESH = 7, MW_RECENT = 30;
+const groupKey = a => `${a.a}|${a.b}`;
+function myPicks() { try { return { add: [], hide: [], ...JSON.parse(localStorage.getItem(lsKey('myBuildings')) || '{}') }; } catch { return { add: [], hide: [] }; } }
+function myBuildings(people) {
+  const picks = myPicks(), since = new Date(Date.now() - MW_RECENT * DAY).toISOString(), me = people?.[state.user?.id]?.name;
+  const keys = new Set(picks.add);
+  const seen = id => { const a = state.byId.get(id); if (a?.b) keys.add(groupKey(a)); };
+  for (const e of [...state.local.values(), ...state.localEl.values()]) if (e.recorded_at > since) seen(e.activity_id);
+  if (me) for (const r of state.remote.values()) if (r.recorded_by === me && r.recorded_at > since) seen(r.activity_id);
+  picks.hide.forEach(k => keys.delete(k));
+  return keys;
+}
+// Due = in progress, or expected to have started by today, and not finished.
+const isDue = (a, c) => c.status === 'A' || (c.status === 'N' && !!a.ps && a.ps <= todayISO());
+function workGroups(keys) {
+  const m = new Map([...keys].map(k => [k, { key: k, area: k.split('|')[0], name: k.split('|')[1], acts: [], due: [], stale: 0, left: 0, at: null }]));
+  const fresh = new Date(Date.now() - MW_FRESH * DAY).toISOString();
+  for (const a of state.activities) {
+    const g = m.get(groupKey(a)); if (!g) continue;
+    const c = current(a);
+    g.acts.push(a);
+    if (c.at && (!g.at || c.at > g.at)) g.at = c.at;
+    if (c.status === 'C') continue;
+    g.left++;
+    if (isDue(a, c)) { g.due.push(a); if (!c.at || c.at < fresh) g.stale++; }
+  }
+  return [...m.values()].filter(g => g.acts.length).sort((x, y) => y.stale - x.stale || y.due.length - x.due.length || natural(x.name, y.name));
+}
+function agoText(at) {
+  if (!at) return 'No site update yet';
+  const d = dayNum(todayISO()) - dayNum(new Date(new Date(at).getTime() - new Date(at).getTimezoneOffset() * 60000).toISOString().slice(0, 10));
+  return 'Last updated ' + (d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`);
+}
+async function renderMyWork() {
+  const { list, people } = await concernCtx();
+  if (state.tab !== 'mywork') return;
+  const groups = workGroups(myBuildings(people)), stale = groups.reduce((t, g) => t + g.stale, 0);
+  const over = list.filter(c => isOverdue(c) && isMine(c)).length;
+  $('#view').innerHTML = `<div class="mywork">
+    <h1>My work</h1>
+    <div class="two"><button type="button" class="btn primary" id="mwNear">📍 Where I am</button><button type="button" class="btn" id="mwFind">🔍 Find activity</button></div>
+    ${groups.length ? `<div class="two mwtiles">
+      <div class="card"><b>${stale.toLocaleString()}</b><span>due activit${stale === 1 ? 'y' : 'ies'} with no update in the last ${MW_FRESH} days</span></div>
+      <button type="button" class="card" id="mwCon"><b class="${over ? 'bad' : ''}">${over}</b><span>of my concerns overdue</span></button></div>` : ''}
+    <div class="mwhead"><h2>My buildings</h2>${groups.length ? '<button type="button" class="linkbtn" id="mwPick">Add or remove</button>' : ''}</div>
+    ${groups.length ? `<div class="list">${groups.map(g => `<button type="button" class="card mwb" data-g="${esc(g.key)}"><span><span class="name">${esc(g.name)}</span><span class="hint">${esc(g.area)} · ${agoText(g.at)}</span></span>
+        <span class="tag ${g.due.length ? 'A' : g.left ? 'N' : 'C'}">${g.due.length ? g.due.length + ' due' : g.left ? 'Nothing due' : 'Complete'}</span></button>`).join('')}</div>`
+      : `<div class="section"><div>Choose the buildings you follow, and what is due in them shows here. A building you record progress on is added by itself.</div><button type="button" class="btn primary block" id="mwPick">Choose my buildings</button></div>`}
+  </div>`;
+  $('#mwNear').onclick = () => { state.nearOnOpen = true; state.tab = 'map'; render(); };
+  $('#mwFind').onclick = () => { state.tab = 'activities'; render(); window.scrollTo(0, 0); $('#q')?.focus(); };
+  $('#mwCon')?.addEventListener('click', () => { state.cf = { area: '', status: 'mine' }; state.tab = 'concerns'; render(); });
+  $('#mwPick').onclick = () => openPickBuildings(people);
+  $('#view').querySelectorAll('[data-g]').forEach(b => b.onclick = () => openWorkGroup(groups.find(g => g.key === b.dataset.g)));
+}
+function openWorkGroup(g) {
+  const sheet = $('#sheet'), due = byStart(g.due), own = bulkActs(due), more = g.left - due.length, MAX = 60;
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(g.name)}</h2><div class="hint">${esc(g.area)} · ${due.length} due of ${g.left} remaining · ${agoText(g.at)}</div></div><button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body">${own.length ? `<div><button type="button" class="btn primary block" id="gBulk">✎ Update all due activities (${own.length})</button>${state.bulk?.get('g:' + g.key)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
+      <div class="list">${due.slice(0, MAX).map(a => activityCard(a)).join('') || '<div class="empty">Nothing is due here today.</div>'}</div>
+      ${g.left > Math.min(due.length, MAX) ? `<button type="button" class="btn block" id="gAll">Show all ${g.left.toLocaleString()} remaining${more > 0 ? `, ${more.toLocaleString()} not due yet` : ''}</button>` : ''}</div>`;
+  $('.close', sheet).onclick = () => sheet.close();
+  $('#gBulk', sheet)?.addEventListener('click', () => openBulk({ id: 'g:' + g.key, name: g.name }, due));
+  $('#gAll', sheet)?.addEventListener('click', () => { sheet.close(); Object.assign(state.f, { area: g.area, building: g.name, trade: '', net: '', grp: '', el: '', q: '', chip: 'rem' }); state.limit = PAGE; saveFilters(); state.tab = 'activities'; render(); window.scrollTo(0, 0); });
+  showSheet();
+}
+function openPickBuildings(people) {
+  const sheet = $('#sheet'), mine = myBuildings(people), areas = uniq(state.activities, 'a');
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>My buildings</h2><div class="hint">Tick the ones you follow. Kept on this phone.</div></div><button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body mwpick"><input type="search" id="mwQ" placeholder="Search building or area" autocomplete="off">
+      ${areas.map(ar => { const bs = uniq(state.activities.filter(a => a.a === ar), 'b'), n = bs.filter(b => mine.has(ar + '|' + b)).length;
+        return `<details class="bpick" ${n ? 'open' : ''}><summary><b>${esc(ar)}</b> <span class="hint">${bs.length} building${bs.length === 1 ? '' : 's'}</span></summary>${bs.map(b => `<label><input type="checkbox" data-mb="${esc(ar + '|' + b)}" ${mine.has(ar + '|' + b) ? 'checked' : ''}> <span>${esc(b)}</span></label>`).join('')}</details>`; }).join('')}
+      <div class="savebar"><button type="button" class="btn primary block" id="mwDone">Done</button></div></div>`;
+  const was = new Map([...sheet.querySelectorAll('details')].map(d => [d, d.open]));
+  $('#mwQ', sheet).oninput = e => {
+    const words = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    for (const [d, open] of was) {
+      let hit = 0;
+      d.querySelectorAll('label').forEach(l => { const ok = words.every(w => l.querySelector('input').dataset.mb.toLowerCase().includes(w)); l.hidden = !ok; if (ok) hit++; });
+      d.hidden = !hit; d.open = words.length ? hit > 0 : open || !!d.querySelector('input:checked');
+    }
+  };
+  sheet.querySelectorAll('[data-mb]').forEach(c => c.onchange = () => { // saved at once, so closing the panel any way keeps it
+    const p = myPicks(), k = c.dataset.mb;
+    p.add = p.add.filter(x => x !== k); p.hide = p.hide.filter(x => x !== k); (c.checked ? p.add : p.hide).push(k);
+    try { localStorage.setItem(lsKey('myBuildings'), JSON.stringify(p)); } catch { /* private mode */ }
+    renderMyWork();
+  });
+  $('.close', sheet).onclick = $('#mwDone', sheet).onclick = () => sheet.close();
+  showSheet();
 }
 
 // ---------- Dashboard (shared with the office page: js/dashboard.js) ----------
@@ -615,9 +711,8 @@ async function renderConcerns() {
 // Owner (a team member from the list, or any name, e.g. a subcontractor) and due date.
 function ownerDueFields(c, people = state._people || {}) {
   const names = Object.values(people).map(p => p.name).filter(Boolean).sort();
-  return `<div class="row2">
-      <label class="field">Owner <span class="hint">who must act</span><input id="cOwner" list="cPeople" maxlength="120" value="${esc(c.owner_name || '')}" placeholder="Name"></label>
-    </div><div class="row2">
+  return `<label class="field">Owner <span class="hint">who must act</span><input type="text" id="cOwner" list="cPeople" maxlength="120" value="${esc(c.owner_name || '')}" placeholder="Name"></label>
+    <div class="row2">
       <label class="field">Start date<input type="date" id="cStart" value="${esc(c.start_date || (c.created_at ? c.created_at.slice(0, 10) : todayISO()))}"></label>
       <label class="field">Due date<input type="date" id="cDue" value="${esc(c.due_date || '')}"></label>
     </div><datalist id="cPeople">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
@@ -634,9 +729,9 @@ function openConcernForm() {
   const photos = [];
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>New area of concern</h2><div class="hint">Saved on this phone, shared with the team at the next sync.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
-    <form class="body" id="cForm" novalidate>
+    <form class="body cform" id="cForm" novalidate>
       ${canRecord ? '<div class="field" style="display:grid;gap:6px"><button class="btn block" id="cRec" type="button">🎙 Record this concern as a voice note</button><div id="cVoice"></div></div>' : ''}
-      <label class="field"><span>Concern <span class="hint" id="cTitleHint"></span></span><input id="cTitle" maxlength="200" placeholder="e.g. Clash between duct bank and foundation"></label>
+      <label class="field"><span>Concern <span class="hint" id="cTitleHint"></span></span><input type="text" id="cTitle" maxlength="200" placeholder="e.g. Clash between duct bank and foundation"></label>
       <label class="field">Details <span class="hint">optional</span><textarea id="cDetails" placeholder="What is the problem, what is needed, who should act"></textarea></label>
       ${ownerDueFields({})}
       <div class="field" style="display:grid;gap:6px"><b style="font-size:14px">Affected area</b>
@@ -738,7 +833,7 @@ async function openConcern(c) {
       ${canClose && c.status === 'open' ? `<details class="bpick"><summary>Change owner, start or due date</summary>${ownerDueFields(c, people)}
         <button class="btn block" id="cAssign" type="button">Save owner and dates</button></details>` : ''}
       ${canClose ? (c.status === 'open'
-        ? `<label class="field">Closing note <span class="hint">optional</span><input id="cNote" placeholder="e.g. resolved by RFI-112"></label><button class="btn primary block" id="cToggle" type="button">Mark as closed</button>`
+        ? `<label class="field">Closing note <span class="hint">optional</span><input type="text" id="cNote" placeholder="e.g. resolved by RFI-112"></label><button class="btn primary block" id="cToggle" type="button">Mark as closed</button>`
         : '<button class="btn block" id="cToggle" type="button">Reopen</button>') : ''}
     </div>`;
   $('.close', sheet).onclick = () => sheet.close();
@@ -1039,7 +1134,7 @@ function laColorIds(ids) {
   const p = v.reduce((t, x) => t + x, 0) / v.length;
   return p >= 99.9 ? LA_COLORS[3][0] : p > 0 ? LA_COLORS[2][0] : LA_COLORS[1][0];
 }
-const isLA = () => state.mapMode === 'la';
+const isLA = () => state.tab === 'map' && (state.mapMode === 'la');
 const colorFor = b => isLA() ? laColorIds(b.ids) : colorForPct(buildingProgress(b));
 const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorForPct(netElProgress(el))) : colorFor(asPart(b, s)); };
 
@@ -1110,6 +1205,7 @@ async function renderMap() {
     state.mapMode = btn.dataset.mode; keepMapView(); renderMap();
   });
   if (state.calib) drawCalibBanner();
+  if (state.nearOnOpen) { state.nearOnOpen = false; nearMe(); } // opened with "Where I am" on My work
 }
 
 // Tapping a building lists the work still to do there (in progress or not started).

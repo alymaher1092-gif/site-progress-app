@@ -106,7 +106,7 @@ function qtyLine(t, u, Q) {
   if (u === 'Ton') return t;
   return null;
 }
-function dashOpen() { try { return JSON.parse(localStorage.getItem(lsKey('dashOpen')) || '{}'); } catch { return {}; } }
+function dashOpen() { try { return JSON.parse(localStorage.getItem(lsKey('dashOpen2')) || '{}'); } catch { return {}; } }
 
 // el: container. o = { D (dashboard.json), byId (Map id -> activity), pctOf(a), today, dataDate,
 //   source (text for "actual from ..."), view {split}, onOpen(id) }
@@ -175,21 +175,30 @@ export function renderDash(el, o) {
   const n1 = v => Math.round(v).toLocaleString();
   const bl = D.baseline || {};
 
+  const gapOf = t => t.total ? (t.plan - t.act) / t.total * 100 : 0; // points behind plan
+  const areaRows = dashRows(ov, r => r.a.a).sort((x, y) => gapOf(y) - gapOf(x)), late = areaRows.filter(t => gapOf(t) >= 0.1);
   const open = dashOpen();
-  const sec = (id, title, body) => `<details class="section dsec" data-sec="${id}" ${open[id] === false ? '' : 'open'}><summary><h3>${title}</h3></summary>${body}</details>`;
+  const sec = (id, title, body) => `<details class="section dsec" data-sec="${id}" ${open[id] ? 'open' : ''}><summary><h3>${title}</h3></summary>${body}</details>`;
   const kpi = (v, l, cls = '') => `<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
   el.innerHTML = `<div class="dash">
-    <div class="dtools"><span>As of ${fmtDate(today)}</span><button type="button" id="dExpand">Expand all</button><button type="button" id="dCollapse">Collapse all</button></div>
-    ${sec('overall', 'Overall progress (value of work)', `
-      <div class="hint">Planned from the baseline to ${fmtDate(today)}; actual from P6 ${fmtDate(o.dataDate)} plus ${esc(o.source)}.</div>
+    <div class="dtools"><span>As of ${fmtDate(today)}</span></div>
+    <div class="section"><h3>Overall progress (value of work)</h3>
       <div class="hero">
         <div class="hrow"><div><span>Actual</span><b>${pc(T.total ? T.act / T.total * 100 : 0)}</b></div>
           <div class="hright"><span class="spi ${spi >= 0.95 ? 'good' : 'bad'}">SPI ${spi.toFixed(2)}</span><span>Planned ${pc(T.total ? T.plan / T.total * 100 : 0)}</span></div></div>
         <div class="hbar"><i style="width:${Math.min(100, T.total ? T.act / T.total * 100 : 0)}%"></i><s style="left:${Math.min(99.5, T.total ? T.plan / T.total * 100 : 0)}%"></s></div>
         <div class="hfoot"><span>${sar(T.act)} earned of ${sar(T.total)}</span><span>${sar(T.plan)} planned</span></div>
       </div>
-      <div class="dkey" style="margin-top:8px"><span><i></i>On plan</span><span><i style="background:#d98b2b"></i>Behind plan</span><span><s></s>Planned to date</span></div>
-      ${dashRows(ov, r => r.a.a).map(t => barRow(t, '%')).join('')}`)}
+      ${la.length ? `<div class="drow"><div class="top"><b>${esc(monthName)} target</b><span><em>${pc(LT.total ? LT.act / LT.total * 100 : 0)}</em> achieved · ${pc(LT.total ? LT.plan / LT.total * 100 : 0)} planned by today</span></div>
+        <div class="dbar"><i style="width:${Math.min(100, LT.total ? LT.act / LT.total * 100 : 0)}%"></i><s style="left:${Math.min(99.5, LT.total ? LT.plan / LT.total * 100 : 0)}%"></s></div></div>` : ''}
+      <div class="qhead">Areas furthest behind</div>
+      ${late.slice(0, 3).map(t => barRow(t, '%')).join('') || '<div class="hint">No area is behind its plan.</div>'}
+      <div class="dkey"><span><i></i>On plan</span><span><i style="background:#d98b2b"></i>Behind plan</span><span><s></s>Planned to date</span></div>
+    </div>
+    <div class="dtools"><span>More details</span><button type="button" id="dExpand">Expand all</button><button type="button" id="dCollapse">Collapse all</button></div>
+    ${sec('areas', 'All areas', `
+      <div class="hint">Furthest behind first. Planned from the baseline to ${fmtDate(today)}; actual from P6 ${fmtDate(o.dataDate)} plus ${esc(o.source)}.</div>
+      ${areaRows.map(t => barRow(t, '%')).join('')}`)}
     ${sec('scurve', 'Progress curve: baseline against current schedule', `
       <div class="hint">Baseline ${esc(bl.baseline_name || '')}${bl.fallback_count ? ` (${bl.fallback_count} re-coded activities still from ${esc(bl.fallback_name || 'the previous baseline')})` : ''}.</div>
       ${sCurve(D, byId, pctOf, today)}`)}
@@ -218,7 +227,7 @@ export function renderDash(el, o) {
         <div class="meta"><span class="tag A">${sar(r.plan - r.act)} behind</span><span>target ${sar(r.total)}</span><span>finish ${fmtDate(r.fi)}</span></div></button>` : '').join('') || '<div class="empty">Nothing is behind the plan yet.</div>'}</div>`)}
   </div>`;
   const q = s => el.querySelectorAll(s);
-  const saveOpen = () => { const s = {}; q('[data-sec]').forEach(d => { s[d.dataset.sec] = d.open; }); try { localStorage.setItem(lsKey('dashOpen'), JSON.stringify(s)); } catch { /* private mode */ } };
+  const saveOpen = () => { const s = {}; q('[data-sec]').forEach(d => { s[d.dataset.sec] = d.open; }); try { localStorage.setItem(lsKey('dashOpen2'), JSON.stringify(s)); } catch { /* private mode */ } };
   q('[data-sec]').forEach(d => d.addEventListener('toggle', saveOpen));
   el.querySelector('#dExpand').onclick = () => { q('[data-sec]').forEach(d => { d.open = true; }); saveOpen(); };
   el.querySelector('#dCollapse').onclick = () => { q('[data-sec]').forEach(d => { d.open = false; }); saveOpen(); };

@@ -7,6 +7,7 @@ import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } 
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 import { stepOf } from './steps.js';
+import { makeBackdate } from './backdate.js';
 import { satelliteKey, SAT_CREDIT } from './satellite.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -34,7 +35,7 @@ const state = {
 };
 
 function loadFilters() {
-  const base = { area: '', building: '', trade: '', net: '', grp: '', el: '', q: '', chip: 'due' };
+  const base = { area: '', building: '', trade: '', net: '', grp: '', el: '', q: '', chip: 'due', kind: '' };
   try { return { ...base, ...JSON.parse(localStorage.getItem(lsKey('filters')) || '{}') }; }
   catch { return base; }
 }
@@ -167,10 +168,46 @@ function chipOk(a, el = null) {
   if (chip === 'behind') return !!blOf(a, c.pct)?.behind;
   return c.status === chip;
 }
+// Buildings / Raceways / Infra works, as on the site map: from the map outlines and networks an activity belongs to,
+// otherwise from its P6 building.
+const KINDS = [['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']];
+function kindOk(a) {
+  const k = state.f.kind;
+  if (!k) return true;
+  if (!state.kinds) {
+    if (!state.layout) return true; // the map data is still loading; the list is drawn again when it is here
+    state.kinds = new Map();
+    const add = (id, x) => { if (!state.kinds.has(id)) state.kinds.set(id, new Set()); state.kinds.get(id).add(x); };
+    for (const b of state.layout.buildings) for (const id of b.ids) add(id, b.kind);
+    for (const e of state.net.elements) for (const x of e.a) add(x[0], e.kind);
+  }
+  const own = state.kinds.get(a.id);
+  if (own) return own.has(k);
+  return k === (/raceway|trench|duct ?bank|manhole/i.test(a.b) ? 'r' : a.a === 'Infrastructure' || /^infra|network|circulating water-|sump|septic|storm/i.test(a.b) ? 'i' : 'b');
+}
+// The area and works chosen on the map become the filters of the Activities tab. A map area is matched to the P6 area
+// most of its activities have, and to the P6 building too where two map areas share one P6 area (cooling towers 10 and 20).
+function mapAreaFilter(name) {
+  const L = state.layout, ar = L.areas.find(x => x.name === name);
+  if (!ar) return { area: '', building: '' };
+  const most = (list, key) => { const n = new Map(); for (const a of list) n.set(a[key], (n.get(a[key]) || 0) + 1); return [...n].sort((x, y) => y[1] - x[1])[0]?.[0] || ''; };
+  const actsOf = n => L.buildings.filter(b => b.area === n).flatMap(b => b.ids).map(id => state.byId.get(id)).filter(Boolean);
+  let acts = actsOf(name);
+  if (!acts.length) { // an area that only frames a part of the site
+    const [x0, y0, x1, y1] = ar.bounds;
+    acts = L.buildings.filter(b => { const x = (b.bb[0] + b.bb[2]) / 2, y = (b.bb[1] + b.bb[3]) / 2; return x > x0 && x < x1 && y > y0 && y < y1; }).flatMap(b => b.ids).map(id => state.byId.get(id)).filter(Boolean);
+  }
+  const area = most(acts, 'a'), shared = L.areas.some(x => x.name !== name && most(actsOf(x.name), 'a') === area);
+  return { area, building: area && shared && new Set(acts.map(a => a.b)).size === 1 ? acts[0].b : '' };
+}
+function mapToFilters() {
+  Object.assign(state.f, mapAreaFilter(state.mapArea), { kind: state.mapKind || '', trade: '', net: '', grp: '', el: '', q: '' });
+  state.limit = PAGE; saveFilters();
+}
 function netFilterSets() {
   const { area, building, trade, net, grp } = state.f;
   if (!building) return null;
-  const acts = state.activities.filter(a => (!area || a.a === area) && a.b === building && (!trade || a.t === trade));
+  const acts = state.activities.filter(a => (!area || a.a === area) && a.b === building && (!trade || a.t === trade) && kindOk(a));
   const byId = new Set(acts.map(a => a.id));
   const els = netScope(acts).filter(el => el.a.some(x => byId.has(x[0]) && chipOk(state.byId.get(x[0]), el)));
   if (!els.length) return null;
@@ -192,6 +229,7 @@ function filtered() {
     if (area && a.a !== area) return false;
     if (building && a.b !== building) return false;
     if (trade && a.t !== trade) return false;
+    if (!kindOk(a)) return false;
     if (allowed && !allowed.has(a.id)) return false;
     if (words.length) {
       const hay = (a.id + ' ' + a.n + ' ' + a.w).toLowerCase();
@@ -225,7 +263,8 @@ function activityCard(a, el = null) {
 
 function renderActivities() {
   const f = state.f;
-  const pool = f.chip === 'all' ? state.activities : state.activities.filter(a => chipOk(a));
+  if (f.kind && !state.layout && !state.kindTried) { state.kindTried = true; loadMapData().then(() => { if (state.tab === 'activities') render(); }).catch(() => {}); }
+  const pool = state.activities.filter(a => kindOk(a) && chipOk(a));
   const keep = (list, k) => f[k] && !list.includes(f[k]) ? [...list, f[k]].sort() : list; // keep a chosen value visible
   const inArea = f.area ? pool.filter(a => a.a === f.area) : pool;
   const inBuilding = f.building ? inArea.filter(a => a.b === f.building) : inArea;
@@ -234,7 +273,7 @@ function renderActivities() {
   const nf = netFilterSets();
   const isRw = nf && nf.types.every(t => t === 'Manholes' || t === 'Duct banks');
   const el = f.el ? state.net.byKey.get(f.el) : null;
-  const nActive = ['area', 'building', 'trade', 'net', 'grp', 'el'].filter(k => f[k]).length;
+  const nActive = ['area', 'kind', 'building', 'trade', 'net', 'grp', 'el'].filter(k => f[k]).length;
   const netHtml = !nf ? '' : `<div class="row">
       ${nf.types.length > 1 ? `<select id="fNet"><option value="">${isRw ? 'Manholes & duct banks' : 'All network types'}</option>${nf.types.map(t => `<option ${t === f.net ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       <select id="fGrp"><option value="">All groups</option>${nf.groups.map(g => `<option value="${esc(g)}" ${g === f.grp ? 'selected' : ''}>${esc(groupLabel(g))}</option>`).join('')}</select>
@@ -243,8 +282,9 @@ function renderActivities() {
   $('#view').innerHTML = `
     <div class="filters">
       <div class="qrow"><input type="search" id="q" placeholder="Search activity ID or name" value="${esc(f.q)}" autocomplete="off">${voiceSupported ? '<button type="button" class="btn mic" id="vFind" aria-label="Speak the progress">🎤</button>' : ''}</div>
-      <details class="fpanel" ${state.fOpen ? 'open' : ''}><summary><span>Area, building, trade</span>${nActive ? `<span class="fcount">${nActive} set</span>` : ''}<span class="fsel">${esc([f.area, f.building, f.trade].filter(Boolean).join(' › ') || 'All')}</span></summary>
-      <div class="fbody"><select id="fArea">${options(keep(uniq(pool, 'a'), 'area'), f.area, 'All areas')}</select>
+      <details class="fpanel" ${state.fOpen ? 'open' : ''}><summary><span>Area, building, trade</span>${nActive ? `<span class="fcount">${nActive} set</span>` : ''}<span class="fsel">${esc([f.area, f.kind && KINDS.find(k => k[0] === f.kind)?.[1], f.building, f.trade].filter(Boolean).join(' › ') || 'All')}</span></summary>
+      <div class="fbody"><div class="row"><select id="fArea">${options(keep(uniq(pool, 'a'), 'area'), f.area, 'All areas')}</select>
+        <select id="fKind" aria-label="Works">${KINDS.map(([k, l]) => `<option value="${k}" ${k === f.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="row">
         <select id="fBuilding">${options(keep(uniq(inArea, 'b'), 'building'), f.building, 'All buildings')}</select>
         <select id="fTrade">${options(keep(uniq(inBuilding, 't'), 'trade'), f.trade, 'All trades')}</select>
@@ -259,6 +299,7 @@ function renderActivities() {
 
   const set = (k, v, reset = []) => { if (k !== 'chip') state.fOpen = true; f[k] = v; reset.forEach(r => f[r] = ''); state.limit = PAGE; saveFilters(); render(); };
   $('#fArea').onchange = e => set('area', e.target.value, ['building', 'trade', 'net', 'grp', 'el']);
+  $('#fKind').onchange = e => set('kind', e.target.value, ['building', 'trade', 'net', 'grp', 'el']);
   $('#fBuilding').onchange = e => set('building', e.target.value, ['trade', 'net', 'grp', 'el']);
   $('#fTrade').onchange = e => set('trade', e.target.value, ['net', 'grp', 'el']);
   $('#fNet')?.addEventListener('change', e => set('net', e.target.value, ['grp', 'el']));
@@ -270,7 +311,7 @@ function renderActivities() {
   $('#more')?.addEventListener('click', () => { state.limit += PAGE; render(); });
   $('#vFind')?.addEventListener('click', e => voiceFind(e.currentTarget));
   $('.fpanel')?.addEventListener('toggle', e => { state.fOpen = e.target.open; });
-  $('#fClear')?.addEventListener('click', () => set('area', '', ['building', 'trade', 'net', 'grp', 'el']));
+  $('#fClear')?.addEventListener('click', () => set('area', '', ['kind', 'building', 'trade', 'net', 'grp', 'el']));
 }
 
 // ---------- Voice: "manhole MH-12 forty percent started yesterday" ----------
@@ -603,8 +644,8 @@ function openWorkGroup(g) {
       <div class="list">${due.slice(0, MAX).map(a => activityCard(a)).join('') || '<div class="empty">Nothing is due here today.</div>'}</div>
       ${g.left > Math.min(due.length, MAX) ? `<button type="button" class="btn block" id="gAll">Show all ${g.left.toLocaleString()} remaining${more > 0 ? `, ${more.toLocaleString()} not due yet` : ''}</button>` : ''}</div>`;
   $('.close', sheet).onclick = () => sheet.close();
-  $('#gBulk', sheet)?.addEventListener('click', () => openBulk({ id: 'g:' + g.key, name: g.name }, due));
-  $('#gAll', sheet)?.addEventListener('click', () => { sheet.close(); Object.assign(state.f, { area: g.area, building: g.name, trade: '', net: '', grp: '', el: '', q: '', chip: 'rem' }); state.limit = PAGE; saveFilters(); state.tab = 'activities'; render(); window.scrollTo(0, 0); });
+  $('#gBulk', sheet)?.addEventListener('click', () => openBulk({ id: 'g:' + g.key, name: g.name }, due, null, state.activities.filter(a => a.a === g.area && a.b === g.name)));
+  $('#gAll', sheet)?.addEventListener('click', () => { sheet.close(); Object.assign(state.f, { area: g.area, building: g.name, trade: '', net: '', grp: '', el: '', q: '', chip: 'rem', kind: '' }); state.limit = PAGE; saveFilters(); state.tab = 'activities'; render(); window.scrollTo(0, 0); });
   showSheet();
 }
 function openPickBuildings(people) {
@@ -1144,12 +1185,13 @@ async function loadMapData() {
   if (!state.layout) {
     const lr = await fetch(dataUrl('layout.json'));
     if (!lr.ok) return null; // project without a map yet
-    state.layout = await lr.json();
+    const L = await lr.json();
     state.dnames = await fetch(dataUrl('dxf-names.json')).then(r => r.ok ? r.json() : null).catch(() => null);
-    state.drawnEls = new Set(state.layout.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
+    state.drawnEls = new Set(L.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
-    for (const b of state.layout.buildings) b.kind = /^(Manholes|Duct bank|Handholes|Joint bay|Direct buried)|Duct Banks and Manholes|Trench/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic|^Circulating water \d)/i.test(b.name) ? 'i' : 'b';
+    for (const b of L.buildings) b.kind = /^(Manholes|Duct bank|Handholes|Joint bay|Direct buried)|Duct Banks and Manholes|Trench/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic|^Circulating water \d)/i.test(b.name) ? 'i' : 'b';
     for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
+    state.layout = L;
   }
   return state.layout;
 }
@@ -1162,7 +1204,7 @@ async function renderMap() {
   $('#view').innerHTML = `<div class="map-wrap ${isLA() ? 'la' : ''}" id="mapWrap">
     <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')]].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.filter(x => !x.plan).map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
-    <div class="map-areas map-kinds" id="mapKinds">${[['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']].filter(([k]) => !k || L.buildings.some(b => b.kind === k) || state.net.elements.some(e => e.kind === k)).map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="map-areas map-kinds" id="mapKinds">${KINDS.filter(([k]) => !k || L.buildings.some(b => b.kind === k) || state.net.elements.some(e => e.kind === k)).map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
     <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
@@ -1188,6 +1230,7 @@ async function renderMap() {
     state.mapKind = btn.dataset.kind;
     $('#mapKinds').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
     state.mapView.show(state.mapKind);
+    mapToFilters();
   });
   window.__mapView = state.mapView; // handy for testing
   window.__calTap = (x, y) => state.calib?.onTap?.(x, y);
@@ -1196,6 +1239,7 @@ async function renderMap() {
     $('#mapAreas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
     const ar = L.areas.find(x => x.name === btn.dataset.area);
     state.mapView.fit(ar ? ar.bounds : L.bounds);
+    mapToFilters();
   });
   $('#nearMe').onclick = nearMe;
   $('#pickBtn').onclick = startPicking;
@@ -1312,7 +1356,9 @@ function laListHtml(acts) {
 
 // ---------- Whole building on one screen ----------
 // Every remaining activity of a building, or of one manhole / duct bank / pipe (el), with % buttons, saved together. Dates follow the %:
-// above 0% fills the start, 100% fills the finish, both with the "Work done on" date at the top.
+// above 0% fills the start, 100% fills the finish, from the "Work done on" date at the top. An activity marked Done with no
+// recorded start gets one counted back with its baseline duration, and the earlier activities nobody updated get suggested
+// dates counted back from it (backdate.js). A suggestion is saved only after OK (rows: ok), and can be left out (rows: no).
 // A recorded start stays, and either date can be changed per activity. Changes not saved yet are kept while the
 // app stays open (state.bulk: building id or element key -> { day, rows: activity id -> what the user changed }).
 const progressOf = (a, el) => el ? elState(el, a.id) : current(a);
@@ -1325,10 +1371,11 @@ function bulkActs(acts, el = null) {
   if (el) return byStart(acts.filter(a => elState(el, a.id).status !== 'C'), el);
   return byStart(acts.filter(a => !state.net?.byAct.has(a.id) && current(a).status !== 'C' && (!isLA() || laIndex()?.has(a.id))));
 }
-function bulkValues(a, r = {}, day, el = null) {
-  const c = progressOf(a, el), pct = r.pct ?? c.pct;
-  const start = r.start !== undefined ? r.start : c.start || (pct > 0 ? day : null);
-  const finish = pct < 100 ? null : r.finish !== undefined ? r.finish : c.finish || day;
+function bulkValues(a, r = {}, day, el = null, sug = null, startFor = null) {
+  const c = progressOf(a, el), pct = r.pct ?? (r.ok && sug ? 100 : c.pct);
+  const finish = pct < 100 ? null : r.finish !== undefined ? r.finish : c.finish || sug?.finish || day;
+  const touched = r.ok || r.pct != null || r.finish !== undefined || r.note || r.photos?.length;
+  const start = r.start !== undefined ? r.start : c.start || (touched && pct > 0 ? sug?.start || (pct >= 100 && finish && startFor?.(finish)) || day : null);
   const today = todayISO();
   const changed = Number(pct) !== Number(c.pct) || (start || null) !== (c.start || null) || (finish || null) !== (c.finish || null) || !!r.note?.trim() || !!r.photos?.length;
   const problem = !changed ? '' :
@@ -1346,42 +1393,88 @@ async function putBulkEntry(a, el, { c, pct, start, finish }, { note, photos = [
     remaining_days: pct >= 100 ? null : c.rem ?? null, note: (note || '').trim(), photo_count: photos.length,
     lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null, recorded_at: now, synced: false, user_email: state.user?.email || null });
 }
-function openBulk(b, all, el = null) {
-  const acts = bulkActs(all, el), nNet = el ? 0 : all.filter(a => state.net?.byAct.has(a.id) && current(a).status !== 'C').length;
+// Links and baseline durations for the suggested dates, fetched once.
+const loadBackdate = () => state.backP || (state.backP = fetch(dataUrl('links.json')).then(r => { if (!r.ok) throw new Error('links'); return r.json(); }).then(makeBackdate).catch(() => { state.backP = null; return null; }));
+// all: the activities to list; scope: every activity of the structure, for the suggested dates
+function openBulk(b, all, el = null, scope = all) {
+  const own = bulkActs(all, el), listed = new Set(own);
+  // Earlier activities that are not in this list (not due, or not in this month's lookahead) show only when they get a date.
+  const acts = byStart([...own, ...scope.filter(a => !listed.has(a) && (el || !state.net?.byAct.has(a.id)) && progressOf(a, el).status !== 'C')], el);
+  const inScope = new Map(scope.filter(a => el || !state.net?.byAct.has(a.id)).map(a => [a.id, a]));
+  const nNet = el ? 0 : all.filter(a => state.net?.byAct.has(a.id) && current(a).status !== 'C').length;
   const drafts = state.bulk || (state.bulk = new Map());
   const D = drafts.get(b.id) || { day: todayISO(), rows: new Map() };
   drafts.set(b.id, D);
-  let posP = null, saving = false;
-  const val = a => bulkValues(a, D.rows.get(a.id), D.day, el);
+  let posP = null, saving = false, back = null, sugs = new Map();
+  const share = id => el ? state.net.byAct.get(id)?.length || 1 : 1;
+  const own1 = (a, sug) => bulkValues(a, D.rows.get(a.id), D.day, el, sug, back && (f => back.startFor(a.id, f, share(a.id))));
+  const val = a => own1(a, sugs.get(a.id));
+  const pending = a => { const r = D.rows.get(a.id); return sugs.has(a.id) && !r?.no && !r?.ok && r?.pct == null; };
+  // What the count back sees for each activity: what is recorded or marked here, otherwise the suggestion.
+  const node = (id, sug) => {
+    const a = inScope.get(id);
+    if (!a) return sug ? { done: true, ...sug } : { done: false };
+    const c = progressOf(a, el), v = own1(a, sug), r = D.rows.get(id);
+    if (c.status === 'C') return { done: true, start: c.start || sug?.start, finish: c.finish || sug?.finish };
+    if (r?.ok || r?.pct != null) return { done: v.pct >= 100 && !v.problem, start: v.start, finish: v.finish };
+    return sug ? { done: true, ...fit(sug, c) } : { done: false };
+  };
+  const fit = (sug, c) => c.start ? { ...sug, start: c.start, finish: sug.finish < c.start ? c.start : sug.finish } : sug; // a recorded start stays
+  const recount = () => {
+    if (!back) return;
+    const m = back.suggest(inScope.keys(), node, { share, through: id => el && state.byId.has(id) && !state.net.byAct.has(id), today: todayISO() });
+    sugs = new Map(acts.filter(a => m.has(a.id)).map(a => [a.id, fit(m.get(a.id), progressOf(a, el))]));
+  };
+  // An earlier activity that finished on or after this one's counted start: worth a look before OK.
+  const clash = a => {
+    const v = val(a), r = D.rows.get(a.id), sug = sugs.get(a.id), start = pending(a) ? sug.start : v.start;
+    if (!back || !start || v.c.start || r?.start !== undefined || !(pending(a) || v.pct >= 100)) return '';
+    for (const { p, type } of back.preds(a.id)) {
+      const q = type === 'FS' && inScope.get(p), n = q && node(p, sugs.get(p));
+      if (n?.done && n.finish >= start) return `${q.n.split('#')[0].trim()} finished on ${fmtDate(n.finish)}, after this start.`;
+    }
+    return '';
+  };
   const sheet = $('#sheet');
-  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2><div class="hint">${el ? `${esc(el.t)} · ${esc(el.g)}<br>` : isLA() ? "This month's lookahead: " : ''}${acts.length} remaining activit${acts.length === 1 ? 'y' : 'ies'}. Tap the % for each, then save once.</div></div>
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2><div class="hint">${el ? `${esc(el.t)} · ${esc(el.g)}<br>` : isLA() ? "This month's lookahead: " : ''}${own.length} remaining activit${own.length === 1 ? 'y' : 'ies'}. Tap the % for each, then save once.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body bulk-up">
-      <label class="bday"><span><b>Work done on</b><span class="hint">Fills the start and finish dates below</span></span><input type="date" id="bDay" value="${esc(D.day)}" max="${todayISO()}"></label>
+      <label class="bday"><span><b>Work done on</b><span class="hint">Finish date for Done, start date for work under way</span></span><input type="date" id="bDay" value="${esc(D.day)}" max="${todayISO()}"></label>
       <div class="list">${acts.map(a => `<div class="card" data-row="${esc(a.id)}">
         <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="hint">${startText(a, el)}</span><span class="name">${esc(el ? a.n.split('#')[0] : a.n)}</span></button><div class="bnow"></div>
+        <div class="bsug" hidden><div class="bsdates"></div><div class="bsbtn"><button type="button" class="btn primary" data-ok>OK</button><button type="button" class="btn" data-change>Change</button><button type="button" class="btn" data-no>Leave out</button></div></div>
         <div class="bpct">${[0, 25, 50, 75, 100].map(p => `<button type="button" data-p="${p}">${p === 100 ? 'Done' : p + '%'}</button>`).join('')}</div>
         <div class="bopen" hidden><div class="bmore"><label>%<input type="number" data-f="pct" min="0" max="100" step="0.5" inputmode="decimal"></label>
             <label data-w="start">Start<input type="date" data-f="start" max="${todayISO()}"></label><label data-w="finish">Finish<input type="date" data-f="finish" max="${todayISO()}"></label></div>
           <div class="bextra"><input type="text" data-f="note" placeholder="Note (optional)" aria-label="Note" maxlength="500"><label class="btn"><span class="bcam">📷</span><input type="file" data-cam accept="image/*" aria-label="Add photo"></label></div>
           <button type="button" class="linkbtn" data-undo>Undo this change</button></div>
-        <div class="err" hidden></div></div>`).join('')}</div>
+        <button type="button" class="linkbtn" data-use hidden></button><div class="bwarn" hidden></div><div class="err" hidden></div></div>`).join('')}</div>
       ${nNet ? `<div class="hint">${nNet} network activit${nNet === 1 ? 'y is' : 'ies are'} not listed here, because each manhole, duct bank and pipe has its own progress. Tap it on the map to update its activities.</div>` : ''}
-      <div class="savebar"><div class="err" id="bErr"></div><button class="btn primary block" id="bSave" type="button"></button></div>
+      <div class="savebar"><div class="err" id="bErr"></div><div class="bsall" id="bSug" hidden><button type="button" class="linkbtn" id="bSee"></button><button type="button" class="btn" id="bOkAll">OK to all</button></div>
+        <button class="btn primary block" id="bSave" type="button"></button></div>
     </div>`;
   const rowEl = id => sheet.querySelector(`[data-row="${CSS.escape(id)}"]`);
   // The row's fields stay in place and are only shown, hidden or refilled, so a tap that also ends typing is never lost.
   const drawRow = a => {
     const row = rowEl(a.id), r = D.rows.get(a.id) || {}, v = val(a), q = sel => row.querySelector(sel);
-    q('.btop').setAttribute('aria-expanded', String(v.changed || !!r.open));
+    const sug = sugs.get(a.id), wait = pending(a), show = r.open || v.changed && !(wait && !r.open);
+    row.hidden = !listed.has(a) && !sug && !v.changed;
+    row.classList.toggle('sug', wait);
+    q('.bsug').hidden = !wait || r.open; q('.bpct').hidden = wait && !r.open;
+    if (wait) q('.bsdates').innerHTML = `<b>${v.c.start ? `Started ${fmtDate(sug.start)}, finish` : `${fmtDate(sug.start)} →`} ${fmtDate(sug.finish)}</b><span class="hint">${v.c.start ? 'Finish' : `${sug.days} working day${sug.days === 1 ? '' : 's'}`} counted back from ${esc((state.byId.get(sug.after)?.n || 'the next activity').split('#')[0].trim())}</span>`;
+    q('[data-use]').hidden = !(sug && r.no && !v.changed);
+    if (sug) q('[data-use]').textContent = `Use the suggested dates: ${fmtDate(sug.start)} → ${fmtDate(sug.finish)}`;
+    const w = clash(a); q('.bwarn').hidden = !w; q('.bwarn').textContent = w;
+    q('.btop').setAttribute('aria-expanded', String(!!show));
     q('.bnow').classList.toggle('ch', v.changed);
-    q('.bnow').innerHTML = Number(v.pct) !== Number(v.c.pct) ? `${Math.round(v.c.pct)}% → <b>${Number(v.pct)}%</b>` : `${Math.round(v.c.pct)}% now`;
+    q('.bnow').innerHTML = wait ? '<span class="tag local">Suggested</span>' : Number(v.pct) !== Number(v.c.pct) ? `${Math.round(v.c.pct)}% → <b>${Number(v.pct)}%</b>` : `${Math.round(v.c.pct)}% now`;
     row.querySelectorAll('[data-p]').forEach(b => { const hit = Number(b.dataset.p) === Number(v.pct) && v.pct !== '';
       b.classList.toggle('on', hit && r.pct != null); b.classList.toggle('was', hit && r.pct == null); b.setAttribute('aria-pressed', String(hit)); });
-    q('.bopen').hidden = !(v.changed || r.open);
+    q('.bopen').hidden = !show;
     const fill = (f, x) => { const inp = q(`[data-f="${f}"]`); if (inp.value !== String(x)) inp.value = x; };
-    fill('pct', v.pct); fill('start', v.start || ''); fill('finish', v.finish || ''); fill('note', r.note || '');
-    q('[data-w="start"]').hidden = !(v.pct > 0 || v.start); q('[data-w="finish"]').hidden = !(v.pct >= 100);
+    const x = wait ? { pct: 100, start: sug.start, finish: sug.finish } : v;
+    fill('pct', x.pct); fill('start', x.start || ''); fill('finish', x.finish || ''); fill('note', r.note || '');
+    q('[data-w="start"]').hidden = !(x.pct > 0 || x.start); q('[data-w="finish"]').hidden = !(x.pct >= 100);
     q('.bcam').textContent = r.photos?.length ? `📷 ${r.photos.length}` : '📷';
     q('[data-undo]').hidden = !v.changed;
     q('.err').textContent = v.problem; q('.err').hidden = !v.problem;
@@ -1391,16 +1484,28 @@ function openBulk(b, all, el = null) {
     $('#bSave', sheet).textContent = n ? `Save ${n} update${n === 1 ? '' : 's'}` : 'Nothing changed yet';
     $('#bSave', sheet).disabled = !n || saving;
     $('#bErr', sheet).textContent = '';
+    const m = acts.filter(pending).length;
+    $('#bSug', sheet).hidden = !m; $('#bSee', sheet).textContent = `${m} suggested date${m === 1 ? '' : 's'} to check`;
+  };
+  // One change can move the dates counted back from it, above and below: redraw all, and keep the tapped row where it is.
+  const drawAll = a => {
+    const row = a && rowEl(a.id), at = row?.getBoundingClientRect().top;
+    recount(); acts.forEach(drawRow); drawSave();
+    if (row) sheet.scrollTop += row.getBoundingClientRect().top - at;
   };
   const tidy = () => { for (const a of acts) if (!val(a).changed) D.rows.delete(a.id); if (!D.rows.size) drafts.delete(b.id); };
-  const edit = (a, f) => { const r = D.rows.get(a.id) || {}; Object.assign(r, f); D.rows.set(a.id, r); posP = posP || getPosition(); drawRow(a); drawSave(); };
+  const edit = (a, f) => { const r = D.rows.get(a.id) || {}; if (pending(a)) r.ok = true; Object.assign(r, f); D.rows.set(a.id, r); posP = posP || getPosition(); drawAll(a); };
   const target = e => { const row = e.target.closest('[data-row]'); return row && state.byId.get(row.dataset.row); };
   const list = $('.list', sheet);
   list.onclick = e => {
     const a = target(e); if (!a || saving) return;
     const p = e.target.closest('[data-p]');
     if (p) return edit(a, { pct: Number(p.dataset.p) });
-    if (e.target.closest('[data-undo]')) { D.rows.delete(a.id); drawRow(a); return drawSave(); }
+    if (e.target.closest('[data-undo]')) { D.rows.delete(a.id); return drawAll(a); }
+    if (e.target.closest('[data-ok]')) return edit(a, {});
+    if (e.target.closest('[data-use]')) return edit(a, { no: false, ok: true });
+    if (e.target.closest('[data-no]')) { D.rows.set(a.id, { no: true }); return drawAll(a); }
+    if (e.target.closest('[data-change]')) { D.rows.set(a.id, { ...D.rows.get(a.id), open: true }); return drawAll(a); }
     if (e.target.closest('[data-more]') && !val(a).changed) { const r = D.rows.get(a.id) || {}; if (r.open) D.rows.delete(a.id); else D.rows.set(a.id, { ...r, open: true }); drawRow(a); }
   };
   list.onchange = async e => {
@@ -1418,7 +1523,9 @@ function openBulk(b, all, el = null) {
     const a = target(e), f = e.target.dataset.f; if (!a || saving || (f !== 'pct' && f !== 'note')) return;
     edit(a, { [f]: f === 'note' ? e.target.value : e.target.value === '' ? '' : Number(e.target.value) });
   };
-  $('#bDay', sheet).onchange = e => { D.day = e.target.value && e.target.value <= todayISO() ? e.target.value : todayISO(); e.target.value = D.day; acts.forEach(drawRow); drawSave(); };
+  $('#bDay', sheet).onchange = e => { D.day = e.target.value && e.target.value <= todayISO() ? e.target.value : todayISO(); e.target.value = D.day; drawAll(); };
+  $('#bOkAll', sheet).onclick = () => { if (saving) return; for (const a of acts.filter(pending)) D.rows.set(a.id, { ...D.rows.get(a.id), ok: true }); posP = posP || getPosition(); drawAll(); };
+  $('#bSee', sheet).onclick = () => rowEl(acts.find(pending)?.id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   $('.close', sheet).onclick = () => {
     const n = acts.filter(a => val(a).changed).length;
     tidy(); if (n) toast(`${n} change${n === 1 ? ' is' : 's are'} not saved yet. Open ${el ? el.n : 'this building'} again to save.`);
@@ -1429,6 +1536,7 @@ function openBulk(b, all, el = null) {
     const bad = pick.find(x => x.problem);
     if (bad) { $('#bErr', sheet).textContent = 'Check the activity marked in red.'; rowEl(bad.a.id).scrollIntoView({ block: 'center' }); return; }
     if (!pick.length || saving) return;
+    const skipped = acts.filter(pending).length;
     saving = true; $('#bSave', sheet).disabled = true; $('#bSave', sheet).textContent = 'Saving…';
     try {
       const pos = await (posP || getPosition()), now = new Date().toISOString();
@@ -1437,13 +1545,14 @@ function openBulk(b, all, el = null) {
         D.rows.delete(a.id); // saved: a retry after a failure must not save it twice
       }
       await loadLocal(); tidy(); sheet.close(); refreshSyncButton(); keepMapView(); render();
-      toast(`Saved ${pick.length} update${pick.length === 1 ? '' : 's'} on this phone. They upload at the next sync.`);
+      toast(`Saved ${pick.length} update${pick.length === 1 ? '' : 's'} on this phone. ${skipped ? `${skipped} suggested date${skipped === 1 ? ' was' : 's were'} not saved: open this screen again to check ${skipped === 1 ? 'it' : 'them'}.` : 'They upload at the next sync.'}`);
     } catch (err) {
-      saving = false; await loadLocal(); acts.forEach(drawRow); drawSave();
+      saving = false; await loadLocal(); drawAll();
       $('#bErr', sheet).textContent = 'Could not save everything: ' + (err?.message || 'storage error') + '. Tap Save to try again.';
     }
   };
-  acts.forEach(drawRow); drawSave();
+  drawAll();
+  loadBackdate().then(x => { if (!x || saving || !sheet.contains(list)) return; back = x; drawAll(); });
   showSheet();
 }
 

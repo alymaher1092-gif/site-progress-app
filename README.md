@@ -155,6 +155,7 @@ Sources are in project files `progress-app/source/`. Rebuild in this order:
    update's own start and finish as planned dates (Aly, 23-Dec). Values of work come from the update for all activities.
 6. `tools/lookahead_handoff.py "<handoff>/lookahead_jan27.json" 2027-01`, `tools/shop_drawings.py`,
    `tools/cad_template.py`, `tools/tracking_template.py "<cleaned>" "<cleaned>"`.
+7. `tools/links.py mrj "<update .xer>" "<BL-4 .xer>"` → links.json (suggested dates, below).
 
 **Older site updates**: an update recorded before the data date (P6 17-Dec, tracking sheet 23-Dec) gives way to the
 new base only when the base % is higher (`superseded` in js/project.js). Nothing is deleted from the server.
@@ -165,3 +166,19 @@ Site map › **Select several**: tap manholes, duct banks, pipes or buildings, t
 - The same step is found in each structure by its activity name: `app/js/steps.js` drops the structure part of the name and
   evens out spelling. When a new schedule brings new wording, add it there.
 - A recorded start is kept. A structure already above the new % is left out unless it is ticked.
+
+## Suggested dates for earlier activities (23-Dec-2026)
+On **Update all activities**, marking an activity Done (or one already done) suggests dates for the earlier activities of
+the same structure that have no finish yet (`app/js/backdate.js`). Nothing is saved until **OK** on the row or **OK to all**.
+- Order: the P6 links of the current update, inside the structure only. Duration: baseline (the update's own for activities
+  not in the baseline). Days: each activity's P6 calendar, so Fridays and holidays are skipped.
+- Recorded dates stay. A started activity keeps its start and gets a finish only. The activity marked Done gets its start
+  counted back too, when it has none.
+- A P6 activity shared by several manholes or pipes: one of them takes its share of the duration (rounded up), and steps
+  that P6 overlaps across the group (start-start with finish-finish) follow each other.
+- After a new P6 update: `python3 tools/links.py mrj|yanbu "<update .xer>" "<baseline .xer>"`.
+
+## Map filters in the Activities tab (23-Dec-2026)
+Choosing an area or Buildings / Raceways / Infra works on the site map sets the same filters in the Activities tab
+(`mapToFilters` in js/app.js), and clears its building, trade, group and search. Changes made in Activities stay until the next choice
+on the map. Cooling towers 10 and 20 share one P6 area, so their P6 building is set as well.

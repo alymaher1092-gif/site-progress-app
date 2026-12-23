@@ -373,6 +373,12 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .bulk-up .linkbtn { padding: 4px 0; }
 .bextra { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .bextra .btn { cursor: pointer; } .bextra .btn input { display: none; }
+.bulk-up .card.sug { outline: 2px dashed var(--brand); outline-offset: -2px; }
+.bsug { display: grid; gap: 8px; } .bsdates { font-size: 15px; } .bsdates .hint { display: block; }
+.bsbtn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .bsbtn .btn { min-height: 44px; padding: 0 6px; }
+.bwarn { font-size: 13px; font-weight: 600; color: var(--warn); }
+.bsall { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; } .bsall .btn { min-height: 40px; padding: 0 16px; }
+@media (prefers-color-scheme: dark) { .bulk-up .card.sug { outline-color: #6f90c0; } }
 .sheet .bulk-up { padding-bottom: 0; } .bulk-up .savebar { bottom: 0; margin-bottom: 0; }
 /* My work */
 .mywork { display: grid; gap: 12px; } .mywork h1 { font-size: 21px; margin: 2px 0 0; } .mywork h2 { font-size: 16px; margin: 0; }

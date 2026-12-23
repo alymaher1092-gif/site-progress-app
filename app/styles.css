@@ -404,3 +404,13 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .multi-up .mt { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line, #d0d7de); font-size: 14px; min-height: 44px; }
 .multi-up .mt input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--brand); } .multi-up .mt .hint { display: block; } .multi-up .mt .bad { color: var(--bad); }
 .multi-up .mt.off b { color: var(--muted); font-weight: 500; }
+/* map: status without some activities */
+.map-areas.map-out { top: 122px; } .map-areas.map-out[hidden], .map-legend [hidden] { display: none; }
+.map-out button { padding: 4px 10px; font-size: 12px; min-height: 30px; } .map-out #outOpen.on { background: var(--accent); color: #fff; max-width: calc(100% - 44px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet .outpick { padding-bottom: 0; } .outpick [hidden] { display: none !important; } .outpick input[type=search] { min-height: 46px; font-size: 16px; }
+.outpick input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--brand); }
+.outpick summary, .outpick label { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 0; border-top: 1px solid var(--line); cursor: pointer; list-style: none; }
+.outpick summary::-webkit-details-marker { display: none; } .outpick summary::after { content: '▾'; color: var(--muted); } .outpick details[open] > summary::after { content: '▴'; }
+.outpick summary b, .outpick label span:not(.hint) { flex: 1; min-width: 0; } .outpick label { padding-left: 34px; font-size: 14px; } .outpick .hint { flex: none; }
+.outpick .savebar { display: grid; grid-template-columns: auto 1fr; gap: 8px; bottom: 0; margin-bottom: 0; }
+@media (prefers-color-scheme: dark) { .outpick input[type=checkbox] { accent-color: #6f90c0; } }

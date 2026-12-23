@@ -2,6 +2,7 @@ import { PID, PROJECT, PROJECTS, dataUrl, switchProject, visibleProjects, loadMy
 import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
 import { VOICE_BUCKET, concernFileName, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
+import { loadPhotos, renderPhotoList } from './photolist.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
 const cfg = window.APP_CONFIG || {};
 const configured = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -213,6 +214,17 @@ async function renderVoice() {
     hasLocal: i => got.has(i.id), projectName: PROJECT.name, toast, hint: `Building notes are deleted after ${NOTE_DAYS} days; concern notes are kept. Notes appear here after the phone that recorded them has synced.` });
 }
 
+// ---------- Photos taken from the map, with the structure's name on them ----------
+async function renderPhotos() {
+  $('#view').innerHTML = '<div class="empty">Loading photos…</div>';
+  let photos;
+  try { photos = await loadPhotos(supa, { local: false }); }
+  catch (e) { if (S.tab === 'photos') $('#view').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (S.tab !== 'photos') return;
+  renderPhotoList($('#view'), { photos, view: S.plView || (S.plView = {}), supa, uid: S.user?.id, nameOf: id => S.names.get(id) || '', projectName: PROJECT.name, toast, zipMax: 500,
+    hint: 'Photos appear here after the phone that took them has synced.', onDeleted: () => { renderPhotos(); toast('Photo deleted.'); } });
+}
+
 async function playVoice(c) {
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><h2>${esc(c.title)}</h2><button class="close" type="button">×</button></div>
@@ -361,7 +373,7 @@ function render() {
   document.querySelectorAll('#otabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
   const rv = document.querySelector('#otabs [data-tab="review"]'), np = S.entries.filter(e => e.review_status === 'pending').length;
   if (rv) rv.innerHTML = 'Review updates' + (np ? ` <span class="badge">${np}</span>` : '');
-  if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else if (S.tab === 'voice') renderVoice(); else renderExport();
+  if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else if (S.tab === 'voice') renderVoice(); else if (S.tab === 'photos') renderPhotos(); else renderExport();
 }
 
 function renderLogin(msg = '') {

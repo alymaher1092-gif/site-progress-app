@@ -1,5 +1,6 @@
 import { store } from './store.js';
 import { PID } from './project.js';
+import { uploadPhotos } from './photolist.js';
 import { VOICE_BUCKET, concernPath, syncVoiceNotes } from './voicenote.js';
 
 const cfg = window.APP_CONFIG || {};
@@ -18,7 +19,8 @@ export async function lastSyncAt() {
 export async function pendingCount() {
   return (await store.all('entries')).filter(e => !e.synced).length
     + (await store.all('concerns')).filter(c => c.dirty).length
-    + (await store.all('voice')).filter(n => n.dirty).length;
+    + (await store.all('voice')).filter(n => n.dirty).length
+    + (await store.all('lphotos')).length;
 }
 
 export async function isAutoSyncDue() {
@@ -150,9 +152,10 @@ export function syncNow(onProgress = () => {}) {
     await store.putMany('remote', latest.map(r => ({ ...r, key: r.element_id ? `${r.activity_id}|${r.element_id}` : r.activity_id })));
     const at = new Date().toISOString();
     await store.put('meta', at, 'lastSyncAt');
-    // Last, so a problem with a voice note never holds back progress updates.
+    // Last, so a problem with a photo or voice note never holds back progress updates.
     let warning = '';
-    try { onProgress('Syncing voice notes'); await syncVoiceNotes(supa, uid); } catch (e) { warning = e.message; }
+    try { onProgress('Uploading photos'); await uploadPhotos(supa, uid); } catch (e) { warning = e.message; }
+    try { onProgress('Syncing voice notes'); await syncVoiceNotes(supa, uid); } catch (e) { warning = warning || e.message; }
     return { uploaded: done, at, warning };
   })().finally(() => { running = null; });
   return running;

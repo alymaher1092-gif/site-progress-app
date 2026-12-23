@@ -280,3 +280,45 @@ create policy "own or expired voice files are deleted" on storage.objects for de
   using (bucket_id = 'voice-notes' and (storage.foldername(name))[3] = 'buildings'
     and exists (select 1 from public.voice_notes v where v.path = storage.objects.name
       and (v.user_id = auth.uid() or v.recorded_at < now() - interval '6 days')));
+
+-- 11. Labelled photos (23-Dec-2026) --------------------------------------------
+-- A photo taken from the site map with "Activity - Structure - Area" written under it (app/js/photolabel.js, photolist.js).
+-- Kept until its photographer deletes it. Files: labelled-photos/<project>/<user id>/<id>.jpg and <id>-s.jpg (small, for the list)
+create table if not exists public.labelled_photos (
+  id             uuid primary key,                      -- generated on the phone
+  project        text not null,
+  name           text not null,                         -- structure on the map
+  area           text,
+  activity       text,
+  path           text not null,
+  user_id        uuid not null default auth.uid() references auth.users,
+  taken_at       timestamptz not null,
+  synced_at      timestamptz not null default now()
+);
+create index if not exists labelled_photos_project_idx on public.labelled_photos (project, taken_at desc);
+alter table public.labelled_photos enable row level security;
+grant select, insert, delete on public.labelled_photos to authenticated;
+
+drop policy if exists "team sees labelled photos" on public.labelled_photos;
+create policy "team sees labelled photos" on public.labelled_photos for select to authenticated using (public.can_see(project));
+drop policy if exists "users add own labelled photos" on public.labelled_photos;
+create policy "users add own labelled photos" on public.labelled_photos for insert to authenticated
+  with check (user_id = auth.uid() and public.can_see(project) and path = project || '/' || auth.uid()::text || '/' || id::text || '.jpg');
+drop policy if exists "users delete own labelled photos" on public.labelled_photos;
+create policy "users delete own labelled photos" on public.labelled_photos for delete to authenticated
+  using (user_id = auth.uid() and public.can_see(project));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('labelled-photos', 'labelled-photos', false, 5242880, array['image/jpeg'])
+on conflict (id) do nothing;
+
+drop policy if exists "team sees labelled photo files" on storage.objects;
+create policy "team sees labelled photo files" on storage.objects for select to authenticated
+  using (bucket_id = 'labelled-photos' and public.can_see((storage.foldername(name))[1]));
+drop policy if exists "users upload own labelled photo files" on storage.objects;
+create policy "users upload own labelled photo files" on storage.objects for insert to authenticated
+  with check (bucket_id = 'labelled-photos' and public.can_see((storage.foldername(name))[1])
+    and (storage.foldername(name))[2] = auth.uid()::text);
+drop policy if exists "users delete own labelled photo files" on storage.objects;
+create policy "users delete own labelled photo files" on storage.objects for delete to authenticated
+  using (bucket_id = 'labelled-photos' and (storage.foldername(name))[2] = auth.uid()::text);

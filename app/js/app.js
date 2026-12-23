@@ -7,6 +7,7 @@ import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } 
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 import { openPhotoLabel } from './photolabel.js';
+import { loadPhotos, renderPhotoList } from './photolist.js';
 import { stepOf, workType, WORK_TYPES } from './steps.js';
 import { makeBackdate } from './backdate.js';
 import { satelliteKey, SAT_CREDIT } from './satellite.js';
@@ -377,20 +378,32 @@ function applyVoice(sheet, v, setPct) {
 }
 
 // Updates tab: my progress updates, or every voice note the team recorded.
-const updSwitch = () => `<div class="chips" style="margin-bottom:12px"><button type="button" data-uv="" class="${state.updView ? '' : 'on'}">My updates</button><button type="button" data-uv="voice" class="${state.updView ? 'on' : ''}">🎙 All voice notes</button></div>`;
+const updSwitch = () => `<div class="chips" style="margin-bottom:12px"><button type="button" data-uv="" class="${state.updView ? '' : 'on'}">My updates</button><button type="button" data-uv="voice" class="${state.updView === 'voice' ? 'on' : ''}">🎙 Voice notes</button><button type="button" data-uv="photos" class="${state.updView === 'photos' ? 'on' : ''}">📷 Photos</button></div>`;
 const bindUpdSwitch = () => $('#view').querySelectorAll('[data-uv]').forEach(b => b.onclick = () => { state.updView = b.dataset.uv; render(); });
 async function renderVoiceNotes() {
   const [notes, { list, people }, last] = await Promise.all([store.all('voice'), concernCtx(), lastSyncAt()]);
   const items = voiceItems(notes, list, id => people[id || state.user?.id]?.name || (!id || id === state.user?.id ? 'me' : 'team'));
   const local = new Set();
   for (const i of items) if (await store.get('audio', i.id)) local.add(i.id);
-  if (state.tab !== 'updates' || !state.updView) return;
+  if (state.tab !== 'updates' || state.updView !== 'voice') return;
   $('#view').innerHTML = `${updSwitch()}<div id="vAll"></div>`;
   bindUpdSwitch();
   renderVoiceList($('#vAll'), { items, view: state.vlView || (state.vlView = {}), src: i => getAudio(supa, i.id, i.path), hasLocal: i => local.has(i.id), projectName: PROJECT.name, toast,
     hint: `As of the last sync (${fmtTime(last)}). Building notes are deleted after ${NOTE_DAYS} days; concern notes are kept.` });
 }
+async function renderPhotos() {
+  $('#view').innerHTML = `${updSwitch()}<div id="pAll"><div class="empty">Loading photos…</div></div>`;
+  bindUpdSwitch();
+  const people = state._people || {};
+  let photos, problem = '';
+  try { photos = await loadPhotos(state.user ? supa : null); } catch (e) { problem = e.message; photos = await loadPhotos(null); }
+  if (state.tab !== 'updates' || state.updView !== 'photos') return;
+  renderPhotoList($('#pAll'), { photos, view: state.plView || (state.plView = {}), supa, uid: state.user?.id, nameOf: id => id === state.user?.id ? 'me' : people[id]?.name || 'team', projectName: PROJECT.name, toast, zipMax: 200,
+    hint: problem || (navigator.onLine ? 'Photos taken from the map by the whole team.' : 'No internet connection: only the photos waiting on this phone are shown.'),
+    onDeleted: () => { refreshSyncButton(); renderPhotos(); toast('Photo deleted.'); } });
+}
 async function renderUpdates() {
+  if (state.updView === 'photos') return renderPhotos();
   if (state.updView) return renderVoiceNotes();
   const entries = (await store.all('entries')).sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
   const pending = entries.filter(e => !e.synced);
@@ -1106,7 +1119,7 @@ function bindPhoto(sheet, { area, name, left, all, el = null }) {
   $('#bPhoto', sheet).onchange = async e => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
-    try { await openPhotoLabel(file, { area, name, activities: [...left, ...byStart(all.filter(a => !left.includes(a)), el)].map(a => a.n), toast }); }
+    try { await openPhotoLabel(file, { id: uuid(), area, name, activities: [...left, ...byStart(all.filter(a => !left.includes(a)), el)].map(a => a.n), toast, onKept: refreshSyncButton }); }
     catch { toast('Could not read that photo'); }
   };
 }

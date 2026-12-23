@@ -1,6 +1,7 @@
 // Site map: the coordination layout with the structures linked to P6 activities,
 // the user's GPS position, and an on-site calibration from 2 or more points.
 import { store } from './store.js';
+import { createSatellite } from './satellite.js';
 
 const M_PER_DEG_LAT = 110574;
 const M_PER_DEG_LNG_EQ = 111320;
@@ -132,8 +133,8 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   container.innerHTML = '';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('class', 'map-svg');
-  svg.innerHTML = `
-    ${areas.filter(im => im.href).map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}
+  svg.innerHTML = `<g id="sat"></g><g id="plans">
+    ${areas.filter(im => im.href).map(im => `<image href="${im.href}" x="${im.bounds[0] - X0}" y="${Y1 - im.bounds[3]}" width="${im.bounds[2] - im.bounds[0]}" height="${im.bounds[3] - im.bounds[1]}" preserveAspectRatio="none"/>`).join('')}</g>
     <g id="lines">${lines.map(l => `<polyline data-k="i" points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
     <g id="els"></g><g id="labels"></g><g id="net"></g><g id="dnames">${dnames ? [
       ...(dnames.c || []).map(([x, y, n]) => `<text x="${(x - X0).toFixed(2)}" y="${(Y1 - y + 1.25).toFixed(2)}" font-size=".45" text-anchor="middle" class="map-dname">${n.replace(/[<&>]/g, '')}</text>`),
@@ -143,6 +144,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gLab = svg.querySelector('#labels'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
 
   let vb = start ? { x: start[0] - X0, y: sy(start[3]), w: start[2] - start[0], h: start[3] - start[1] } : { x: 0, y: 0, w: W, h: Y1 - Y0 };
+  let sat = null; // satellite background, when switched on
   let fitTo = start ? { w: vb.w, h: vb.h } : null;
   const apply = () => {
     const r = container.getBoundingClientRect();
@@ -156,6 +158,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     } else if (vb.w / vb.h > aspect) vb.h = vb.w / aspect; else vb.w = vb.h * aspect;
     svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
     const px = vb.w / r.width; // metres per screen pixel
+    sat?.update([vb.x + X0, Y1 - vb.y - vb.h, vb.x + X0 + vb.w, Y1 - vb.y], px / Math.min(window.devicePixelRatio || 1, 2));
     svg.style.setProperty('--px', px);
     gLab.style.display = px < 0.12 ? '' : 'none';
     gNet.style.display = px < 0.9 ? '' : 'none';
@@ -272,6 +275,12 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     fit(bb) { vb = { x: bb[0] - X0, y: sy(bb[3]), w: bb[2] - bb[0], h: bb[3] - bb[1] }; fitTo = { w: vb.w, h: vb.h }; apply(); },
     view() { return [vb.x + X0, Y1 - vb.y - vb.h, vb.x + X0 + vb.w, Y1 - vb.y]; },
     pins(list) { gPins.innerHTML = list.map(p => `<circle cx="${p.x - X0}" cy="${sy(p.y)}" r="${Math.max(vb.w / 70, 0.8)}" class="pin"/><text x="${p.x - X0}" y="${sy(p.y) - vb.w / 40}" text-anchor="middle" class="pin-label" font-size="${vb.w / 30}">${p.label}</text>`).join(''); },
+    // cal: the project's GPS calibration, or null to switch the satellite background off
+    satellite(cal, onError) {
+      sat?.remove(); sat = null;
+      svg.classList.toggle('sat', !!cal);
+      if (cal) { sat = createSatellite(svg.querySelector('#sat'), { cal, toView: (x, y) => [x - X0, sy(y)], onError }); apply(); }
+    },
     show(kind) { if (kind) svg.dataset.show = kind; else delete svg.dataset.show; },
     highlight(id, si) { highlightB(id, si); if (id == null) hlNet(null); },
   };

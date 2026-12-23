@@ -6,7 +6,7 @@ import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
-import { stepOf } from './steps.js';
+import { stepOf, workType, WORK_TYPES } from './steps.js';
 import { makeBackdate } from './backdate.js';
 import { satelliteKey, SAT_CREDIT } from './satellite.js';
 
@@ -1107,7 +1107,7 @@ function openNetElement(el, at = null) {
   const zname = `${el.g} (${el.net.split(' - ').pop()})`;
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${piece ? esc(piece.n || piece.kind) : esc(el.n)}</h2>
       ${piece ? `<div class="hint"><b>${piece.kind} in ${esc(zname)}.</b> The tracking sheet tracks this zone's ${piece.kind === 'Pipe' ? 'pipes' : 'manholes and chambers'} as one item, so the progress below is for all of them together.</div>` : ''}
-      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z && !piece ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div></div>
+      <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z && !piece ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => netElProgress(el, o)))}</div>
     <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">${acts.length ? `<div class="ebulk"><button type="button" class="btn primary block" id="eBulk">✎ Update all activities (${acts.length})</button>${state.bulk?.get(el.k)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
       <div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
@@ -1132,8 +1132,8 @@ function openNetElement(el, at = null) {
   bindElCards(sheet);
   showSheet(state.tab === 'map');
 }
-function netElProgress(el) {
-  const parts = el.a.filter(x => state.byId.has(x[0])).map(x => ({ w: x[1], s: elState(el, x[0]) }));
+function netElProgress(el, out = null) { // out: activities left out of the status, see "Status without some activities"
+  const parts = el.a.filter(x => state.byId.has(x[0]) && !out?.has(stepKey(x[0]))).map(x => ({ w: x[1], s: elState(el, x[0]) }));
   if (!parts.length) return null;
   const allZero = parts.every(p => !p.w), W = parts.reduce((t, p) => t + (allZero ? 1 : p.w), 0);
   return parts.reduce((t, p) => t + (allZero ? 1 : p.w) * Math.min(100, p.s.pct), 0) / W;
@@ -1150,8 +1150,8 @@ function colorForPct(p) {
 const PROGRESS_COLORS = [[0, '#9aa5b1', 'Not started'], [1, '#f0a640', 'Started'], [50, '#e0c341', 'Over half'], [100, '#2e9e5b', 'Complete']];
 // A shape with its own P6 links (from Aly's link drawings) opens as its own part of the building.
 const asPart = (b, s) => s && s.ids ? { ...b, name: `${b.name} · ${s.part}`, ids: s.ids, shapes: [s], whole: b, range: s.range, part_note: s.note } : b;
-function buildingProgress(b) {
-  const list = b.ids.map(id => state.byId.get(id)).filter(Boolean);
+function buildingProgress(b, out = null) {
+  const list = b.ids.map(id => state.byId.get(id)).filter(a => a && !out?.has(stepKey(a.id)));
   if (!list.length) return null;
   const p = list.reduce((s, a) => s + Math.min(100, current(a).pct), 0) / list.length;
   // a shape that stands for a share of its building's progress (Yanbu septic tanks: Tank 1 = first 50%, Tank 2 = the rest)
@@ -1177,8 +1177,106 @@ function laColorIds(ids) {
   return p >= 99.9 ? LA_COLORS[3][0] : p > 0 ? LA_COLORS[2][0] : LA_COLORS[1][0];
 }
 const isLA = () => state.tab === 'map' && (state.mapMode === 'la');
-const colorFor = b => isLA() ? laColorIds(b.ids) : colorForPct(buildingProgress(b));
-const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorForPct(netElProgress(el))) : colorFor(asPart(b, s)); };
+const colorFor = b => isLA() ? laColorIds(b.ids) : colorOf(o => buildingProgress(b, o));
+const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorOf(o => netElProgress(el, o))) : colorFor(asPart(b, s)); };
+
+// ---------- Status without some activities ----------
+// state.mapOut holds the work steps (steps.js) left out when the map works out a status, so that a manhole missing only
+// its ladder shows as complete. It changes the map colours only, and is not remembered after the app is closed.
+const OUT_COLOR = '#d5dae1'; // every activity of the structure is left out
+const mapOut = () => state.mapOut?.size ? state.mapOut : null;
+function stepKey(id) {
+  state._steps ??= new Map();
+  if (!state._steps.has(id)) state._steps.set(id, stepOf(state.byId.get(id).n).key);
+  return state._steps.get(id);
+}
+function colorOf(progress) {
+  const out = mapOut(), p = progress(out);
+  return p == null && out && progress(null) != null ? OUT_COLOR : colorForPct(p);
+}
+// Every step found on the map, by work type: how many of its activities are not finished yet.
+function mapStepGroups() {
+  const ids = new Set([...state.layout.buildings.flatMap(b => [...b.ids, ...b.shapes.flatMap(s => s.ids || [])]), ...state.net.elements.flatMap(e => e.a.map(x => x[0]))]);
+  const steps = new Map();
+  for (const id of ids) {
+    const a = state.byId.get(id);
+    if (!a) continue;
+    const { key, label } = stepOf(a.n);
+    if (!steps.has(key)) steps.set(key, { key, labels: new Map(), left: 0 });
+    const st = steps.get(key);
+    st.labels.set(label, (st.labels.get(label) || 0) + 1);
+    if (current(a).status !== 'C') st.left++;
+  }
+  const groups = new Map(WORK_TYPES.map(t => [t, []]));
+  for (const st of steps.values()) { st.label = [...st.labels].sort((x, y) => y[1] - x[1])[0][0]; groups.get(workType(st.label)).push(st); }
+  return [...groups].filter(([, l]) => l.length).map(([name, l]) => ({ name, steps: l.sort((x, y) => y.left - x.left || natural(x.label, y.label)), left: l.reduce((t, s) => t + s.left, 0) }));
+}
+function outNames(out, groups = mapStepGroups()) {
+  return groups.flatMap(g => { const on = g.steps.filter(s => out.has(s.key)); return on.length === g.steps.length ? [g.name] : on.map(s => s.label); });
+}
+// Structures that are complete only because of the activities left out, among the works shown (Buildings / Raceways / Infra).
+function moreComplete(out) {
+  const kind = state.mapKind || '', full = p => p != null && p >= 99.9;
+  const gain = f => !full(f(null)) && full(f(out));
+  let n = state.net.elements.filter(e => (!kind || e.kind === kind) && gain(o => netElProgress(e, o))).length;
+  for (const b of state.layout.buildings) {
+    if ((kind && b.kind !== kind) || b.ids.some(id => state.net.byAct.has(id))) continue; // a network outline: its elements are counted
+    const parts = b.shapes.filter(s => s.ids).map(s => asPart(b, s));
+    n += (parts.length ? parts : [b]).filter(x => gain(o => buildingProgress(x, o))).length;
+  }
+  return n;
+}
+const moreText = n => `${n} more complete`;
+function drawOutBar() {
+  const bar = $('#mapOut');
+  if (!bar) return;
+  const out = mapOut(), names = out ? outNames(out) : [];
+  bar.hidden = isLA() || !!state.calib;
+  bar.innerHTML = `<button type="button" id="outOpen" class="${out ? 'on' : ''}">${out ? `Without ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` + ${names.length - 2}` : ''} · ${moreText(moreComplete(out))}` : 'Status without…'}</button>${out ? '<button type="button" id="outClear" aria-label="Count all activities again">×</button>' : ''}`;
+  $('#outOpen').onclick = openMapOut;
+  $('#outClear')?.addEventListener('click', () => setMapOut(new Set()));
+  const lg = $('#outLegend'); if (lg) lg.hidden = !out;
+}
+function setMapOut(out) { state.mapOut = out; state.mapView?.redraw(); drawOutBar(); }
+function openMapOut() {
+  const groups = mapStepGroups(), out = new Set(state.mapOut || []), sheet = $('#sheet');
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Status without…</h2><div class="hint">Tick the activities to leave out. The map then shows each structure as if they were not there. Recorded progress does not change.</div></div>
+      <button class="close" type="button" aria-label="Close">×</button></div>
+    <div class="body outpick"><input type="search" id="outQ" placeholder="Search, e.g. ladder" aria-label="Search activities">
+      <div>${groups.map((g, i) => `<details data-g="${i}"><summary><input type="checkbox" data-all="${i}" aria-label="${esc(g.name)}"><b>${esc(g.name)}</b><span class="hint">${g.left ? g.left + ' left' : 'all done'}</span></summary>
+        ${g.steps.map(s => `<label data-l="${esc((g.name + ' ' + s.label).toLowerCase())}"><input type="checkbox" data-step="${esc(s.key)}"><span>${esc(s.label)}</span><span class="hint">${s.left ? s.left + ' left' : 'done'}</span></label>`).join('')}</details>`).join('')}</div>
+      <div class="empty" id="outNone" hidden>No activity with this name on the map.</div>
+      <div class="savebar"><button class="btn" id="outNoneOf" type="button">Clear</button><button class="btn primary" id="outGo" type="button"></button></div></div>`;
+  const draw = () => {
+    sheet.querySelectorAll('[data-step]').forEach(c => { c.checked = out.has(c.dataset.step); });
+    groups.forEach((g, i) => { const c = sheet.querySelector(`[data-all="${i}"]`), n = g.steps.filter(s => out.has(s.key)).length; c.checked = n === g.steps.length; c.indeterminate = n > 0 && !c.checked; });
+    $('#outGo', sheet).textContent = out.size ? `Show on map · ${moreText(moreComplete(out))}` : 'Show all activities';
+    $('#outNoneOf', sheet).disabled = !out.size;
+  };
+  sheet.querySelectorAll('[data-step]').forEach(c => c.onchange = () => { c.checked ? out.add(c.dataset.step) : out.delete(c.dataset.step); draw(); });
+  sheet.querySelectorAll('[data-all]').forEach(c => c.onchange = () => { for (const s of groups[c.dataset.all].steps) c.checked ? out.add(s.key) : out.delete(s.key); draw(); });
+  $('#outQ', sheet).oninput = e => {
+    const words = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let any = false;
+    sheet.querySelectorAll('[data-g]').forEach(d => {
+      let n = 0;
+      d.querySelectorAll('[data-l]').forEach(l => { l.hidden = !words.every(w => l.dataset.l.includes(w)); if (!l.hidden) n++; });
+      d.hidden = !n; d.open = words.length > 0 && n > 0; if (n) any = true;
+    });
+    $('#outNone', sheet).hidden = any;
+  };
+  $('#outNoneOf', sheet).onclick = () => { out.clear(); draw(); };
+  $('#outGo', sheet).onclick = () => { sheet.close(); setMapOut(out); };
+  $('.close', sheet).onclick = () => sheet.close();
+  draw(); showSheet();
+}
+// The same figure on a structure opened from the map, so that its colour is explained.
+function outNote(progress) {
+  const out = state.tab === 'map' && !isLA() && mapOut();
+  if (!out) return '';
+  const p = progress(out);
+  return `<b>${p == null ? 'Only has activities left out' : `${p >= 99.9 ? 'Complete' : Math.floor(p) + '%'}`}</b>${p == null ? '' : ' without'}: ${esc(outNames(out).join(', '))}`;
+}
 
 async function loadMapData() {
   await loadDashData().catch(() => {});
@@ -1205,9 +1303,10 @@ async function renderMap() {
     <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')]].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.filter(x => !x.plan).map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
     <div class="map-areas map-kinds" id="mapKinds">${KINDS.filter(([k]) => !k || L.buildings.some(b => b.kind === k) || state.net.elements.some(e => e.kind === k)).map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="map-areas map-out" id="mapOut"></div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
-    <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
+    <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + `<div id="outLegend" hidden><i style="background:${OUT_COLOR}"></i>Only left-out work</div>`}</div>
     <div class="map-credit" id="mapCredit" hidden>${esc(SAT_CREDIT)}</div>
     <div class="map-pick" id="mapPick" hidden></div>
     <div class="map-tools"><button class="btn" id="pickBtn" type="button">Select several</button>${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
@@ -1218,7 +1317,7 @@ async function renderMap() {
     bounds: [L.bounds[0], Math.min(L.bounds[1], ...L.areas.map(x => x.bounds[1])), L.bounds[2], Math.max(L.bounds[3], ...L.areas.map(x => x.bounds[3]))],
     buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape, dnames: state.dnames,
     start: state.mapView0 || (area ? area.bounds : L.bounds),
-    network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorForPct(netElProgress(el)),
+    network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorOf(o => netElProgress(el, o)),
     onTapNet: (el, x, y) => state.multi ? pickStructure({ el }) : openNetElement(el, x == null ? null : [x, y]),
     onTapShape: (b, s) => { if (state.multi) return pickStructure(s.el && state.net.byKey.has(s.el) ? { el: state.net.byKey.get(s.el) } : { b, s }); state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s)); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
@@ -1230,6 +1329,7 @@ async function renderMap() {
     state.mapKind = btn.dataset.kind;
     $('#mapKinds').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
     state.mapView.show(state.mapKind);
+    drawOutBar();
     mapToFilters();
   });
   window.__mapView = state.mapView; // handy for testing
@@ -1244,6 +1344,7 @@ async function renderMap() {
   $('#nearMe').onclick = nearMe;
   $('#pickBtn').onclick = startPicking;
   drawPickBar();
+  drawOutBar();
   if ($('#satBtn')) {
     $('#satBtn').onclick = () => { const on = !satOn(); try { localStorage.setItem(lsKey('satellite'), on ? '1' : ''); } catch { /* private mode */ } state.satOn = on; applySatellite(true); };
     applySatellite(false);
@@ -1280,7 +1381,7 @@ function openBuilding(b) {
     <div class="body">
       <dl class="facts">
         <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> ${b.range ? `(${b.part_note || `${b.range[0]}–${b.range[1]}% of the activities' average`})` : `average of ${acts.length} activities`}
-          <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div></dd>
+          <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, p || 0)}%"></i></div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => buildingProgress(b, o)))}</dd>
         <dt>Status</dt><dd><span class="tag C">${n('C')} completed</span> <span class="tag A">${n('A')} in progress</span> <span class="tag N">${n('N')} not started</span>${late ? ` <span class="tag local">${late} past planned finish</span>` : ''}</dd>
         <dt>Expected</dt><dd>${fmtDate(ps[0])} → ${fmtDate(pf[pf.length - 1])}</dd>
         <dt>Actual start</dt><dd>${fmtDate(starts[0])}</dd>

@@ -182,3 +182,10 @@ the same structure that have no finish yet (`app/js/backdate.js`). Nothing is sa
 Choosing an area or Buildings / Raceways / Infra works on the site map sets the same filters in the Activities tab
 (`mapToFilters` in js/app.js), and clears its building, trade, group and search. Changes made in Activities stay until the next choice
 on the map. Cooling towers 10 and 20 share one P6 area, so their P6 building is set as well.
+
+## Status without some activities (23-Dec-2026)
+Site map › **Status without…**: tick work types (Ladder, Backfilling, ...) or single activities and the map colours every
+building, manhole, duct bank and pipe as if they were not there, e.g. a manhole missing only its ladder turns green. Display
+only: recorded progress, dashboard and exports do not change, and it is off again when the app is reopened.
+- Activities are matched by name (`stepOf` in `app/js/steps.js`) and listed under work types (`workType`, same file). New wording
+  in a new schedule that lands under "Other" gets its word added there.

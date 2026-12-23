@@ -343,3 +343,5 @@ details.dsec > summary h3 { font-size: 15px; }
 body.office .vlist .vnote { grid-template-columns: minmax(0, 1fr) minmax(280px, 420px); align-items: center; }
 .vtools { display: grid; gap: 10px; margin-bottom: 10px; }
 body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
+.vlist .facts { margin: 4px 0 0; }
+.vlist .facts dd { overflow-wrap: anywhere; }

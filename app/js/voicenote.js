@@ -18,7 +18,7 @@ export const fmtLen = s => `${Math.floor((s || 0) / 60)}:${String(Math.round(s |
 const TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
 const extOf = mime => /mp4|m4a|aac/.test(mime || '') ? 'm4a' : /ogg/.test(mime || '') ? 'ogg' : 'webm';
 
-// "GT-13 Pump House 2026-12-23 08-30.m4a"
+// label + date and time of the recording
 export function voiceFileName(label, at, mime) {
   const d = new Date(new Date(at).getTime() - new Date(at).getTimezoneOffset() * 60000).toISOString();
   const clean = String(label).replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 100);
@@ -174,14 +174,23 @@ export async function syncVoiceNotes(supa, uid) {
 }
 
 // ---------- List of every voice note (phone Updates tab, office Voice notes tab) ----------
-// One shape for both kinds: { id, kind, title, place, by, at, seconds, mime, path, left, file }
-const concernScope = c => c.general ? 'General (all buildings)' : [...(c.areas || []), ...(c.buildings || []).map(b => b.split('|')[1] || b)].join(' · ');
+// One shape for both kinds; area, building and the concern fields are shown in the list, the Excel list and the file name.
+const areaName = a => a === 'HV' ? 'High Voltage' : a || '';
+const day = d => d ? new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+const concernBuildings = c => c.general ? '' : (c.buildings || []).map(b => b.split('|')[1] || b).join(', ');
+const concernAreas = c => c.general ? 'General (all buildings)' : (c.areas || []).map(areaName).join(', ');
+// "Pump House - Steam 2026-12-23 08-30.m4a", "Concern - Pump House - GT-13 Area 2026-12-23 08-30.m4a"
+const join = (...x) => x.filter(Boolean).join(' - ');
+export const noteFileName = n => voiceFileName(join(n.building_name, areaName(n.area)), n.recorded_at, n.mime);
+export const concernFileName = c => voiceFileName(join('Concern', concernBuildings(c).slice(0, 60), concernAreas(c)), c.created_at, c.voice_mime);
 export function voiceItems(notes, concerns, nameOf) {
   return [
-    ...notes.filter(n => !n.deleted && n.recorded_at > cutoffISO()).map(n => ({ id: n.id, kind: 'Building', title: n.building_name, place: n.area || '', by: nameOf(n.user_id),
-      at: n.recorded_at, seconds: n.seconds, mime: n.mime, path: n.path, left: daysLeft(n), file: voiceFileName(n.building_name, n.recorded_at, n.mime) })),
-    ...concerns.filter(c => c.voice_seconds).map(c => ({ id: c.id, kind: 'Concern', title: c.title, place: concernScope(c), by: nameOf(c.user_id),
-      at: c.created_at, seconds: c.voice_seconds, mime: c.voice_mime, path: c.voice_path, left: null, file: voiceFileName(`Concern ${concernScope(c)}`, c.created_at, c.voice_mime) })),
+    ...notes.filter(n => !n.deleted && n.recorded_at > cutoffISO()).map(n => ({ id: n.id, kind: 'Building', title: n.building_name, area: areaName(n.area), building: n.building_name,
+      by: nameOf(n.user_id), at: n.recorded_at, seconds: n.seconds, mime: n.mime, path: n.path,
+      until: new Date(new Date(n.recorded_at).getTime() + NOTE_DAYS * DAY).toISOString(), file: noteFileName(n) })),
+    ...concerns.filter(c => c.voice_seconds).map(c => ({ id: c.id, kind: 'Concern', title: c.title, area: concernAreas(c), building: concernBuildings(c),
+      details: c.details || '', status: c.status === 'closed' ? 'Closed' : 'Open', owner: c.owner_name || (c.owner_id && nameOf(c.owner_id)) || '', due: c.due_date || '',
+      by: nameOf(c.user_id), at: c.created_at, seconds: c.voice_seconds, mime: c.voice_mime, path: c.voice_path, until: null, file: concernFileName(c) })),
   ].sort((x, y) => y.at.localeCompare(x.at));
 }
 
@@ -198,7 +207,8 @@ export function renderVoiceList(host, { items, view, src, hasLocal = () => false
       <div class="count">${shown.length} voice note${shown.length === 1 ? '' : 's'} · ${fmtLen(total)} in total</div>
       <div class="hint" style="margin:0 2px 8px">${h(hint)}</div>
       <div class="list vlist">${shown.map((i, n) => `<div class="card vnote"><div><div class="ctop"><span class="id">${when(i.at)}</span><span class="tag">${i.kind}</span></div>
-          <div class="name">${h(i.title)}</div><div class="meta"><span>${h(i.place)}</span><span>${h(i.by)}</span><span>${fmtLen(i.seconds)}</span>${i.left ? `<span>${i.left} day${i.left === 1 ? '' : 's'} left</span>` : ''}</div></div>
+          <div class="name">${h(i.title)}</div><dl class="facts">${[['Area', i.area], ['Building', i.kind === 'Concern' && i.building], ['Details', i.details], ['Status', i.status], ['Owner', i.owner], ['Due', day(i.due)],
+            ['Recorded by', i.by], ['Length', fmtLen(i.seconds)], ['Deleted on', day(i.until)]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd dir="auto">${h(v)}</dd>`).join('')}</dl></div>
           <div data-vi="${n}"></div></div>`).join('') || '<div class="empty">No voice notes here yet.</div>'}</div>`;
     host.querySelectorAll('[data-vk]').forEach(b => b.onclick = () => { view.kind = b.dataset.vk; draw(); });
     host.querySelectorAll('[data-vi]').forEach(d => { const i = shown[Number(d.dataset.vi)];
@@ -206,7 +216,7 @@ export function renderVoiceList(host, { items, view, src, hasLocal = () => false
     host.querySelector('[data-all]').onclick = async e => {
       const b = e.currentTarget, label = b.textContent; b.disabled = true;
       try {
-        const { zip, failed } = await zipVoiceNotes(shown, src, n => { b.textContent = `Collecting ${n} of ${shown.length}…`; });
+        const { zip, failed } = await zipVoiceNotes(shown, src, projectName, n => { b.textContent = `Collecting ${n} of ${shown.length}…`; });
         const name = voiceFileName(`${projectName} voice notes`, new Date().toISOString(), '').replace(/\.\w+$/, '.zip');
         if (failed) toast(`${failed} voice note${failed > 1 ? 's' : ''} could not be loaded and ${failed > 1 ? 'are' : 'is'} not in the ZIP.`);
         if (isIOS()) { // the share sheet only opens straight after a tap, so ask for one more
@@ -222,7 +232,7 @@ export function renderVoiceList(host, { items, view, src, hasLocal = () => false
   draw();
 }
 
-async function zipVoiceNotes(items, src, onProgress) {
+async function zipVoiceNotes(items, src, projectName, onProgress) {
   const blobs = new Array(items.length).fill(null), queue = items.map((_, i) => i);
   let n = 0;
   const worker = async () => { while (queue.length) { const i = queue.shift(); try { blobs[i] = await src(items[i]); } catch { /* counted below */ } onProgress(++n); } };
@@ -232,12 +242,12 @@ async function zipVoiceNotes(items, src, onProgress) {
   if (failed === items.length) throw new Error(navigator.onLine ? 'The voice notes could not be loaded. Please try again.' : 'No internet connection. The voice notes download when you are online.');
   const used = new Set(), files = [];
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
-  const rows = [['Recorded', 'Type', 'Building / concern', 'Area / affects', 'Recorded by', 'Length', 'Days left', 'File']];
+  const rows = [['Recorded', 'Project', 'Type', 'Area', 'Building', 'Concern', 'Details', 'Status', 'Owner', 'Due date', 'Recorded by', 'Length', 'Deleted on', 'File']];
   for (const [i, it] of items.entries()) {
     let name = it.file;
     for (let k = 2; used.has(name.toLowerCase()); k++) name = it.file.replace(/(\.\w+)$/, ` (${k})$1`);
     if (blobs[i]) { used.add(name.toLowerCase()); files.push({ name, data: new Uint8Array(await blobs[i].arrayBuffer()), at: it.at }); }
-    rows.push([when(it.at), it.kind, it.title, it.place, it.by, fmtLen(it.seconds), it.left ?? '', blobs[i] ? name : 'could not be loaded']);
+    rows.push([when(it.at), projectName, it.kind, it.area, it.building, it.kind === 'Concern' ? it.title : '', it.details, it.status, it.owner, day(it.due), it.by, fmtLen(it.seconds), day(it.until), blobs[i] ? name : 'could not be loaded']);
   }
   files.unshift({ name: 'Voice notes list.csv', data: new TextEncoder().encode('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')), at: new Date().toISOString() });
   return { zip: makeZip(files), failed };

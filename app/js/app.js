@@ -4,7 +4,7 @@ import { compressPhoto } from './photos.js';
 import { renderDash, sar, baselineOf } from './dashboard.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
-import { canRecord, recordVoice, mountPlayer, getAudio, voiceFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
+import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -742,7 +742,7 @@ async function openConcern(c) {
     </div>`;
   $('.close', sheet).onclick = () => sheet.close();
   if (c.voice_seconds) mountPlayer($('#cVoice', sheet), { has: Boolean(await store.get('audio', c.id)), src: () => getAudio(supa, c.id, c.voice_path),
-    name: voiceFileName(`Concern ${scopeText(c)}`, c.created_at, c.voice_mime), seconds: c.voice_seconds, onError: toast });
+    name: concernFileName(c), seconds: c.voice_seconds, onError: toast });
   // photos: local ones before sync, otherwise from the server when online
   const host = $('#cPhotos', sheet);
   if (c.isNew) for (let i = 0; i < (c.photo_count || 0); i++) { const b = await store.get('photos', `c:${c.id}/${i}`); if (b) host.insertAdjacentHTML('beforeend', `<figure><img src="${URL.createObjectURL(b)}" alt=""></figure>`); }
@@ -1167,7 +1167,7 @@ async function drawBuildingNotes(b) {
         ${n.building_name !== b.name ? `<span>${esc(n.building_name)}</span>` : ''}<span>${daysLeft(n)} day${daysLeft(n) === 1 ? '' : 's'} left</span>${n.dirty ? '<span class="tag local">Not synced</span>' : ''}</div>
       <div data-vp="${esc(n.id)}"></div>${mine(n) ? `<button type="button" class="linkbtn" data-vdel="${esc(n.id)}">Delete</button>` : ''}</div>`).join('')}`;
   notes.forEach((n, i) => mountPlayer(host.querySelector(`[data-vp="${n.id}"]`), { has: has[i], src: () => getAudio(supa, n.id, n.path),
-    name: voiceFileName(n.building_name, n.recorded_at, n.mime), seconds: n.seconds, onError: toast }));
+    name: noteFileName(n), seconds: n.seconds, onError: toast }));
   $('#vnRec', host)?.addEventListener('click', async e => {
     const btn = e.currentTarget; btn.disabled = true;
     try {

@@ -19,9 +19,9 @@ const TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opu
 const extOf = mime => /mp4|m4a|aac/.test(mime || '') ? 'm4a' : /ogg/.test(mime || '') ? 'ogg' : 'webm';
 
 // label + date and time of the recording
-export function voiceFileName(label, at, mime) {
+export function voiceFileName(label, at, mime, max = 100) {
   const d = new Date(new Date(at).getTime() - new Date(at).getTimezoneOffset() * 60000).toISOString();
-  const clean = String(label).replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const clean = String(label).replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, max);
   return `${clean} ${d.slice(0, 10)} ${d.slice(11, 16).replace(':', '-')}.${extOf(mime)}`;
 }
 export const buildingPath = (uid, n) => `${PID}/${uid}/buildings/${n.id}.${extOf(n.mime)}`;
@@ -106,7 +106,7 @@ export function mountPlayer(host, { has, src, name, seconds, onError }) {
     b.disabled = false;
   };
 }
-const isIOS = () => Boolean(/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare);
+export const isIOS = () => Boolean(/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare);
 // iPhone: the share sheet ("Save to Files", WhatsApp...) keeps the file name. Elsewhere: a normal download.
 // Returns false when the user closed the share sheet without choosing anything.
 export async function saveFile(blob, name) {
@@ -234,27 +234,31 @@ export function renderVoiceList(host, { items, view, src, hasLocal = () => false
   draw();
 }
 
-async function zipVoiceNotes(items, src, projectName, onProgress) {
+const zipVoiceNotes = (items, src, projectName, onProgress) => buildZip(items, src, onProgress, { what: 'voice notes', list: 'Voice notes list.csv',
+  head: ['Recorded', 'Project', 'Type', 'Area', 'Building', 'Concern', 'Details', 'Status', 'Owner', 'Due date', 'Recorded by', 'Length', 'Deleted on'],
+  row: it => [when(it.at), projectName, it.kind, it.area, it.building, it.kind === 'Concern' ? it.title : '', it.details, it.status, it.owner, day(it.due), it.by, fmtLen(it.seconds), day(it.until)] });
+// One ZIP of files plus an Excel-readable list of them. items: { file, at }; src(item) returns the file's content.
+export async function buildZip(items, src, onProgress, { what, list, head, row }) {
   const blobs = new Array(items.length).fill(null), queue = items.map((_, i) => i);
   let n = 0;
   const worker = async () => { while (queue.length) { const i = queue.shift(); try { blobs[i] = await src(items[i]); } catch { /* counted below */ } onProgress(++n); } };
   onProgress(0);
   await Promise.all([worker(), worker(), worker(), worker()]);
   const failed = blobs.filter(b => !b).length;
-  if (failed === items.length) throw new Error(navigator.onLine ? 'The voice notes could not be loaded. Please try again.' : 'No internet connection. The voice notes download when you are online.');
+  if (failed === items.length) throw new Error(navigator.onLine ? `The ${what} could not be loaded. Please try again.` : `No internet connection. The ${what} download when you are online.`);
   const used = new Set(), files = [];
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
-  const rows = [['Recorded', 'Project', 'Type', 'Area', 'Building', 'Concern', 'Details', 'Status', 'Owner', 'Due date', 'Recorded by', 'Length', 'Deleted on', 'File']];
+  const rows = [[...head, 'File']];
   for (const [i, it] of items.entries()) {
     let name = it.file;
     for (let k = 2; used.has(name.toLowerCase()); k++) name = it.file.replace(/(\.\w+)$/, ` (${k})$1`);
     if (blobs[i]) { used.add(name.toLowerCase()); files.push({ name, data: new Uint8Array(await blobs[i].arrayBuffer()), at: it.at }); }
-    rows.push([when(it.at), projectName, it.kind, it.area, it.building, it.kind === 'Concern' ? it.title : '', it.details, it.status, it.owner, day(it.due), it.by, fmtLen(it.seconds), day(it.until), blobs[i] ? name : 'could not be loaded']);
+    rows.push([...row(it), blobs[i] ? name : 'could not be loaded']);
   }
-  files.unshift({ name: 'Voice notes list.csv', data: new TextEncoder().encode('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')), at: new Date().toISOString() });
+  files.unshift({ name: list, data: new TextEncoder().encode('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')), at: new Date().toISOString() });
   return { zip: makeZip(files), failed };
 }
-// Plain ZIP without compression (recordings are compressed already).
+// Plain ZIP without compression (recordings and photos are compressed already).
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 function makeZip(files) {
   const parts = [], dir = [];

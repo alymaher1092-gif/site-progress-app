@@ -1,5 +1,6 @@
 import { store } from './store.js';
 import { PID } from './project.js';
+import { VOICE_BUCKET, concernPath, syncVoiceNotes } from './voicenote.js';
 
 const cfg = window.APP_CONFIG || {};
 export const isConfigured = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
@@ -16,7 +17,8 @@ export async function lastSyncAt() {
 
 export async function pendingCount() {
   return (await store.all('entries')).filter(e => !e.synced).length
-    + (await store.all('concerns')).filter(c => c.dirty).length;
+    + (await store.all('concerns')).filter(c => c.dirty).length
+    + (await store.all('voice')).filter(n => n.dirty).length;
 }
 
 export async function isAutoSyncDue() {
@@ -93,10 +95,17 @@ export function syncNow(onProgress = () => {}) {
           }
           paths.push(path);
         }
+        const voice = c.voice_seconds ? await store.get('audio', c.id) : null;
+        if (voice) {
+          c.voice_path = concernPath(uid, c);
+          const { error } = await supa.storage.from(VOICE_BUCKET).upload(c.voice_path, voice, { contentType: c.voice_mime, upsert: false });
+          if (error && !/exists|duplicate/i.test(error.message)) throw new Error(`Voice note upload failed: ${error.message}`);
+        }
         const { error } = await supa.from('concerns').upsert({
           id: c.id, title: c.title, details: c.details || null, general: !!c.general, areas: c.areas || [], buildings: c.buildings || [],
           photo_paths: paths, project: PID, lat: c.lat ?? null, lng: c.lng ?? null, user_id: uid, created_at: c.created_at,
           owner_name: c.owner_name || null, owner_id: c.owner_id || null, due_date: c.due_date || null, start_date: c.start_date || null,
+          ...(voice ? { voice_path: c.voice_path, voice_mime: c.voice_mime, voice_seconds: c.voice_seconds } : {}),
         }, { onConflict: 'id', ignoreDuplicates: true });
         if (error) throw new Error(`Saving concern failed: ${error.message}`);
         for (let i = 0; i < (c.photo_count || 0); i++) await store.del('photos', `c:${c.id}/${i}`);
@@ -141,7 +150,10 @@ export function syncNow(onProgress = () => {}) {
     await store.putMany('remote', latest.map(r => ({ ...r, key: r.element_id ? `${r.activity_id}|${r.element_id}` : r.activity_id })));
     const at = new Date().toISOString();
     await store.put('meta', at, 'lastSyncAt');
-    return { uploaded: done, at };
+    // Last, so a problem with a voice note never holds back progress updates.
+    let warning = '';
+    try { onProgress('Syncing voice notes'); await syncVoiceNotes(supa, uid); } catch (e) { warning = e.message; }
+    return { uploaded: done, at, warning };
   })().finally(() => { running = null; });
   return running;
 }

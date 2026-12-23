@@ -345,3 +345,10 @@ body.office .vlist .vnote { grid-template-columns: minmax(0, 1fr) minmax(280px, 
 body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .vlist .facts { margin: 4px 0 0; }
 .vlist .facts dd { overflow-wrap: anywhere; }
+/* map: satellite background */
+.map-tools .btn#satBtn.on { background: var(--accent); color: #fff; }
+.map-svg.sat { background: #3b4238; }
+.map-svg.sat #plans { opacity: .55; }
+.map-svg.sat #els polygon:not(.hl) { fill-opacity: .2; stroke-width: 2; }
+.map-credit { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; font-size: 9px; line-height: 12px; padding: 0 6px; background: rgba(255,255,255,.75); color: #14243b; text-align: center; }
+.map-credit[hidden] { display: none; }

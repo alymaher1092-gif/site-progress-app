@@ -6,6 +6,7 @@ import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
+import { satelliteKey, SAT_CREDIT } from './satellite.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1067,7 +1068,8 @@ async function renderMap() {
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
     <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('')}</div>
-    <div class="map-tools"><button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
+    <div class="map-credit" id="mapCredit" hidden>${esc(SAT_CREDIT)}</div>
+    <div class="map-tools">${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
   </div>`;
   const top = document.querySelector('.topbar').getBoundingClientRect().height + ($('#banner').hidden ? 0 : $('#banner').getBoundingClientRect().height);
   $('#mapWrap').style.setProperty('--top', top + 'px');
@@ -1097,6 +1099,10 @@ async function renderMap() {
     state.mapView.fit(ar ? ar.bounds : L.bounds);
   });
   $('#nearMe').onclick = nearMe;
+  if ($('#satBtn')) {
+    $('#satBtn').onclick = () => { const on = !satOn(); try { localStorage.setItem(lsKey('satellite'), on ? '1' : ''); } catch { /* private mode */ } state.satOn = on; applySatellite(true); };
+    applySatellite(false);
+  }
   $('#mapMode').querySelectorAll('[data-mode]').forEach(btn => btn.onclick = async () => {
     if (btn.dataset.mode === 'la' && !state.dash) { try { await loadDashData(); } catch { return toast('The lookahead is not loaded yet. Try again online.'); } }
     state.mapMode = btn.dataset.mode; keepMapView(); renderMap();
@@ -1273,6 +1279,21 @@ function showVoicePlan(b, own, text, res, how, why) {
   showSheet();
 }
 const keepMapView = () => { if (state.mapView) state.mapView0 = state.mapView.view(); };
+
+// Satellite background: on or off is remembered on this phone. It needs signal and a calibrated map.
+const satOn = () => { if (state.satOn == null) { try { state.satOn = localStorage.getItem(lsKey('satellite')) === '1'; } catch { state.satOn = false; } } return state.satOn; };
+async function applySatellite(tapped) {
+  const view = state.mapView, cal = satOn() ? await getCalibration() : null;
+  if (view !== state.mapView || !$('#satBtn')) return; // the map was redrawn meanwhile
+  if (satOn() && !cal) {
+    state.satOn = false; try { localStorage.removeItem(lsKey('satellite')); } catch { /* private mode */ }
+    if (tapped) toast('Satellite needs a calibrated map. Go to Settings > Calibrate map.');
+  }
+  let told = false;
+  view.satellite(cal, () => { if (told) return; told = true; toast(navigator.onLine ? 'The satellite picture could not be loaded.' : 'No signal. The satellite picture needs internet.'); });
+  $('#satBtn').classList.toggle('on', !!cal); $('#satBtn').setAttribute('aria-pressed', String(!!cal));
+  $('#mapCredit').hidden = !cal;
+}
 
 async function nearMe() {
   const cal = await getCalibration();

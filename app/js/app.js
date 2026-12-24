@@ -298,11 +298,19 @@ function showOn(row) {
 }
 // Completed work the IR log has nothing for. A network activity counts when one of its elements is complete without an IR.
 const irDone = c => c.pct >= 99.95; // a finish date alone (0% with a finish left over from a correction) is not enough
+// Work whose IRs are not counted (Aly, 24-Dec): backfilling of buildings and raceways, and excavation of the Gas Turbine and HRSG buildings.
+const IR_NO_EXC = /^(Gas Turbine and Generator|Heat Recovery Steam Generator)$/i; // P6 building
+const irLeftOut = (a, el, ir) => ir?.step === 'Backfilling' ? (el ? /^Raceways/i.test(el.net) : !kindsOf(a).has('i'))
+  : ir?.step === 'Excavation' && !el && IR_NO_EXC.test(a.b);
+function irFor(a, el = null) { // the IR result that counts for the filter and the map colours
+  const ir = state.irs.of(a.id, el?.k);
+  return irLeftOut(a, el, ir) ? null : ir;
+}
 function noIr(a, el = null, c = null) {
   if (!state.irs) return false;
-  if (el) return state.irs.missing(a.id, el.k) && irDone(c || elState(el, a.id));
+  if (el) return irFor(a, el)?.state === 'none' && irDone(c || elState(el, a.id));
   if (state.net?.byAct.has(a.id)) return state.net.byAct.get(a.id).some(e => noIr(a, e));
-  return state.irs.missing(a.id) && irDone(c || current(a));
+  return irFor(a)?.state === 'none' && irDone(c || current(a));
 }
 // The status chip (Due now, Remaining, ...) also narrows every drop list.
 function chipOk(a, el = null) {
@@ -319,19 +327,17 @@ function chipOk(a, el = null) {
 // Buildings / Raceways / Infra works, as on the site map: from the map outlines and networks an activity belongs to,
 // otherwise from its P6 building.
 const KINDS = [['', 'All works'], ['b', 'Buildings'], ['r', 'Raceways'], ['i', 'Infra works']];
-function kindOk(a) {
-  const k = state.f.kind;
-  if (!k) return true;
-  if (!state.kinds) {
-    if (!state.layout) return true; // the map data is still loading; the list is drawn again when it is here
+function kindsOf(a) {
+  if (!state.kinds && state.layout) {
     state.kinds = new Map();
     const add = (id, x) => { if (!state.kinds.has(id)) state.kinds.set(id, new Set()); state.kinds.get(id).add(x); };
     for (const b of state.layout.buildings) for (const id of b.ids) add(id, b.kind);
     for (const e of state.net.elements) for (const x of e.a) add(x[0], e.kind);
   }
-  const own = state.kinds.get(a.id);
-  if (own) return own.has(k);
-  return k === (/raceway|trench|duct ?bank|manhole/i.test(a.b) ? 'r' : a.a === 'Infrastructure' || /^infra|network|circulating water-|sump|septic|storm/i.test(a.b) ? 'i' : 'b');
+  return state.kinds?.get(a.id) || new Set([/raceway|trench|duct ?bank|manhole/i.test(a.b) ? 'r' : a.a === 'Infrastructure' || /^infra|network|circulating water-|sump|septic|storm/i.test(a.b) ? 'i' : 'b']);
+}
+function kindOk(a, k = state.f.kind) {
+  return !k || !state.layout || kindsOf(a).has(k); // without the map data yet: everything; the list is drawn again when it is here
 }
 // The area and works chosen on the map become the filters of the Activities tab. A map area is matched to the P6 area
 // most of its activities have, and to the P6 building too where two map areas share one P6 area (cooling towers 10 and 20).
@@ -397,7 +403,7 @@ const blOf = (a, pct) => state.dash ? baselineOf(state.dash, a, asOf(), pct) : n
 function irCardTag(a, el, c) {
   if (!state.irs || !irDone(c) && !(state.net?.byAct.has(a.id) && !el) || !(isIR() || state.tab === 'activities' && state.f.chip === 'noir')) return '';
   const parts = !el && state.net?.byAct.get(a.id);
-  if (!parts) return irTag(state.irs.of(a.id, el?.k));
+  if (!parts) return irTag(irFor(a, el));
   const n = parts.filter(e => noIr(a, e)).length;
   return n ? `<span class="tag noir">${n} of ${parts.length} without IR</span>` : '';
 }
@@ -1259,7 +1265,7 @@ function openActivity(id, elId = null) {
           return `<dt>Planned</dt><dd>${fmtDate(bl.bs)} → ${fmtDate(bl.bf)}${bl.slip > 0 ? ` <span class="tag slip">finish +${bl.slip} d</span>` : bl.slip < 0 ? ` <span class="tag C">${-bl.slip} d early</span>` : ''}</dd>
           <dt>${asOf() === todayISO() ? 'Planned today' : 'Planned to date'}</dt><dd>${Math.round(bl.pl)}% planned by ${asOf() === todayISO() ? 'today' : fmtDate(asOf())}${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
           ${bl.mp ? `<dt>Manpower</dt><dd>${bl.mp} ${bl.mp === 1 ? 'person' : 'people'} per day on average <span class="hint">(baseline labour hours ÷ duration)</span></dd>` : ''}`; })()}
-        ${state.irs ? irFacts(state.irs.of(a.id, el?.k), irDone(c), state.irs.log, { esc, fmtDate }) : ''}
+        ${state.irs ? irFacts(state.irs.of(a.id, el?.k), irDone(c), state.irs.log, { esc, fmtDate, leftOut: irLeftOut(a, el, state.irs.of(a.id, el?.k)) }) : ''}
         <dt>Now</dt><dd><span class="tag ${c.status}">${STATUS[c.status]} · ${Math.round(c.pct)}%</span>
           <span class="hint">${c.source === 'P6' ? 'from P6 ' + fmtDate(state.dataDate) : c.source === 'tracking sheet' ? 'from tracking sheet ' + fmtDate(state.net.dataDate) : 'updated ' + fmtTime(c.at) + ' by ' + esc(c.source)}</span></dd>
         ${el ? `<dt>Network</dt><dd>${esc(el.net)} · ${esc(el.g)}</dd>` : ''}
@@ -1525,9 +1531,9 @@ function laColorIds(ids) {
 const isLA = () => state.tab === 'map' && (state.mapMode === 'la');
 // IRs mode: completed work against the IR log.
 const isIR = () => state.tab === 'map' && state.mapMode === 'ir' && !!state.irs;
-const irListEl = el => el.a.filter(x => state.byId.has(x[0]) && irDone(elState(el, x[0]))).map(x => state.irs.of(x[0], el.k));
+const irListEl = el => el.a.filter(x => state.byId.has(x[0]) && irDone(elState(el, x[0]))).map(x => irFor(state.byId.get(x[0]), el));
 const irList = ids => ids.map(id => state.byId.get(id)).filter(Boolean).flatMap(a => state.net.byAct.has(a.id)
-  ? state.net.byAct.get(a.id).filter(el => irDone(elState(el, a.id))).map(el => state.irs.of(a.id, el.k)) : irDone(current(a)) ? [state.irs.of(a.id)] : []);
+  ? state.net.byAct.get(a.id).filter(el => irDone(elState(el, a.id))).map(el => irFor(a, el)) : irDone(current(a)) ? [irFor(a)] : []);
 // Weekly round mode: covered this week or not; "only left" fades what is covered.
 const isWk = () => state.tab === 'map' && state.mapMode === 'wk';
 const WK_COLORS = [['#d9534f', 'Not checked yet'], ['#2e9e5b', '✓ Covered this week'], ['#dfe3e9', 'Nothing due this week']];
@@ -1636,7 +1642,7 @@ function drawOutBar() {
 function irGaps(a, kind) {
   const els = state.net.byAct.get(a.id);
   if (els) return els.filter(e => (!kind || e.kind === kind) && noIr(a, e)).length;
-  return kindOk(a) && noIr(a) ? 1 : 0;
+  return kindOk(a, kind) && noIr(a) ? 1 : 0;
 }
 function setMapOut(out) { state.mapOut = out; state.mapView?.redraw(); drawOutBar(); }
 function openMapOut() {
@@ -1772,9 +1778,9 @@ function groupItems(acts) {
 function irGapList(acts, el = null) {
   const done = acts.filter(a => irDone(el ? elState(el, a.id) : current(a)) || !el && state.net.byAct.has(a.id));
   const isNet = a => !el && state.net.byAct.has(a.id);
-  const gap = done.filter(a => noIr(a, el)), rest = done.filter(a => !isNet(a) && ['check', 'open'].includes(state.irs.of(a.id, el?.k)?.state));
+  const gap = done.filter(a => noIr(a, el)), rest = done.filter(a => !isNet(a) && ['check', 'open'].includes(irFor(a, el)?.state));
   const part = (t, l) => l.length ? `<b style="font-size:15px">${t} (${l.length})</b><div class="list">${l.map(a => activityCard(a, el)).join('')}</div>` : '';
-  return (part('Completed without IR', gap) + part('IR not closed or to check', rest) || '<div class="hint">No completed activity here is without an IR.</div>') + `<div class="hint">IR log up to ${fmtDate(state.irs.log)}. Steps the log never covers (curing, scaffolding, polyethylene...) are left out.</div>`;
+  return (part('Completed without IR', gap) + part('IR not closed or to check', rest) || '<div class="hint">No completed activity here is without an IR.</div>') + `<div class="hint">IR log up to ${fmtDate(state.irs.log)}. Steps the log never covers (curing, scaffolding, polyethylene...) are left out, and so are backfilling of buildings and raceways and excavation of the Gas Turbine and HRSG buildings.</div>`;
 }
 function openBuilding(b, at = null) { // at: the outline that was tapped
   const acts = b.ids.map(id => state.byId.get(id)).filter(Boolean);

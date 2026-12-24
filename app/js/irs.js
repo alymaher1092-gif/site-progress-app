@@ -10,17 +10,19 @@ export function makeIrs(data) {
     const x = data.items[elKey ? `${actId}|${elKey}` : actId];
     return x ? { step: data.steps[x[0]], state: data.states[x[1]], irs: x.slice(2).map(i => { const [no, st, date, type] = data.irs[i]; return { no, st, date, type }; }).reverse() } : null;
   };
-  return { log: data.log, of, missing: (actId, elKey = null) => data.items[elKey ? `${actId}|${elKey}` : actId]?.[1] === 0 };
+  return { log: data.log, of };
 }
 export const irTag = ir => ir ? `<span class="tag ${TAGS[ir.state][0]}">${TAGS[ir.state][1]}</span>` : '';
 
 // The IR rows on the details of one activity.
-export function irFacts(ir, done, log, { esc, fmtDate }) {
+export function irFacts(ir, done, log, { esc, fmtDate, leftOut = false }) {
   if (!ir) return '';
   const note = { none: done ? 'Complete, but the IR log has no inspection request for it.' : 'None in the IR log yet.',
     check: 'These IRs are for the same work, but the log does not say clearly that they cover this item. Please check.', open: 'Not closed yet.', ok: '' }[ir.state];
-  return `<dt>IRs</dt><dd>${done || ir.state !== 'none' ? irTag(ir) : ''}${note ? `<div class="hint">${note}</div>` : ''}
+  const tag = !(leftOut && ir.state === 'none') && (done || ir.state !== 'none');
+  return `<dt>IRs</dt><dd>${tag ? irTag(ir) : ''}${note ? `<div class="hint">${note}</div>` : ''}
     ${ir.irs.map(x => `<div class="irrow"><b>${esc(x.no)}</b><span class="hint">${esc(x.type)} · ${fmtDate(x.date)} · ${STATE[x.st] || x.st}</span></div>`).join('')}
+    ${leftOut ? `<div class="hint">${ir.step} is not counted in the IR status here.</div>` : ''}
     <div class="hint">IR log up to ${fmtDate(log)}</div></dd>`;
 }
 

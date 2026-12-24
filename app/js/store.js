@@ -2,7 +2,7 @@
 // so the app works with no signal and nothing is lost before sync.
 import { PID } from './project.js';
 const DB_NAME = PID === 'mrj' ? 'site-progress' : `site-progress-${PID}`;
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 let dbPromise;
 
 function open() {
@@ -15,6 +15,8 @@ function open() {
         if (ev.oldVersion < 4) { db.createObjectStore('voice', { keyPath: 'id' }); db.createObjectStore('audio'); }
         // v5: labelled photos waiting to sync (the pictures are in 'photos', key lp:<id>)
         if (ev.oldVersion < 5) db.createObjectStore('lphotos', { keyPath: 'id' });
+        // v6: "No change" checks of the weekly round
+        if (ev.oldVersion < 6) db.createObjectStore('visits', { keyPath: 'id' });
         if (ev.oldVersion >= 1) {
           if (ev.oldVersion < 2) {
             // v2: remote progress is keyed per activity and element
@@ -63,6 +65,12 @@ export const store = {
   get: (name, key) => tx(name, 'readonly', s => req2p(s.get(key))),
   del: (name, key) => tx(name, 'readwrite', s => req2p(s.delete(key))),
   all: name => tx(name, 'readonly', s => req2p(s.getAll())),
+  // Reads and rewrites one record in the same transaction; fn returns the new record, or nothing to leave it.
+  update: (name, key, fn) => tx(name, 'readwrite', async s => {
+    const x = await req2p(s.get(key)), y = x && fn(x);
+    if (y) await req2p(s.put(y));
+    return y;
+  }),
   clear: name => tx(name, 'readwrite', s => req2p(s.clear())),
   putMany: (name, values) => tx(name, 'readwrite', s => Promise.all(values.map(v => req2p(s.put(v))))),
 };

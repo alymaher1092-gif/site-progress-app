@@ -207,3 +207,13 @@ It also sets the planned % on activities. Exports, due lists and overdue concern
 - Actual by month: P6 and the updates keep only the latest %, so each activity's (or network element's) % is spread evenly from
   its actual start to its actual finish, or to the day the % was recorded while it is open (`piece`). Checked against the P6 data
   held at 26-Nov and 3-Dec (activities outside the networks): within about 1 point.
+
+## Easier updates (24-Dec-2026)
+
+- **Upload after every save** (`push` in `app/js/app.js`): when there is internet, what was saved uploads at once, quietly. A failed upload is tried again within a minute, when the signal returns and when the app is opened. The team's progress still downloads once a day or with Sync now.
+- **Saving does not wait for GPS**: the position is added in the background, before the upload.
+- **Undo last save**: a button in the message after saving, and in Updates for 24 hours. All records of one Save share a `save_id` on the phone. Updates already uploaded are taken back from the server (needs internet), except those the office has already reviewed.
+- **Sent back by the office**: rejected updates no longer count on the phone that recorded them; they are listed with the reason in Updates and on My work until corrected or dismissed.
+- **Weekly round** (`app/js/round.js`): structures with work under way or due to start by the end of the week. Covered = an update in the week, or **No change** (table `site_visits`). Shown on My work, on the map (Weekly round), and on the office page. The week starts on `WEEK_START` in `app/config.js` (6 = Saturday).
+- **Quick confirm** (`app/js/confirm.js`): asks about activities expected to have started or finished by today. Done uses the expected finish date unless changed. Not yet counts as checked for the week and the question returns the next week.
+- Database: section 13 of `supabase/schema.sql`.

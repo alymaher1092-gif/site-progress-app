@@ -2,6 +2,7 @@ import { store } from './store.js';
 import { PID } from './project.js';
 import { loadDataDate } from './datadate.js';
 import { uploadPhotos } from './photolist.js';
+import { weekOf } from './round.js';
 import { VOICE_BUCKET, concernPath, syncVoiceNotes } from './voicenote.js';
 
 const cfg = window.APP_CONFIG || {};
@@ -21,6 +22,7 @@ export async function pendingCount() {
   return (await store.all('entries')).filter(e => !e.synced).length
     + (await store.all('concerns')).filter(c => c.dirty).length
     + (await store.all('voice')).filter(n => n.dirty).length
+    + (await store.all('visits')).filter(v => v.dirty).length
     + (await store.all('lphotos')).length;
 }
 
@@ -33,7 +35,8 @@ export async function isAutoSyncDue() {
 // Uploads every unsynced entry with its photos, then downloads the team's
 // latest progress. Safe to run again after a failure: entry ids are made on
 // the phone, so a retry never creates duplicates.
-export function syncNow(onProgress = () => {}) {
+// pushOnly (after each save): uploads what is waiting and reads which updates the office sent back, without the team's progress.
+export function syncNow(onProgress = () => {}, { pushOnly = false } = {}) {
   if (running) return running;
   running = (async () => {
     if (!isConfigured) throw new Error('Demo mode: no server is set up yet.');
@@ -74,11 +77,10 @@ export function syncNow(onProgress = () => {}) {
         recorded_at: entry.recorded_at,
         project: PID,
       };
+      await store.update('entries', entry.id, x => ({ ...x, tried: true })); // from here on it may be on the server (see undo in app.js)
       const { error } = await supa.from('progress_entries').upsert(row, { onConflict: 'id', ignoreDuplicates: true });
       if (error) throw new Error(`Saving failed: ${error.message}`);
-      entry.synced = true;
-      entry.synced_at = new Date().toISOString();
-      await store.put('entries', entry);
+      await store.update('entries', entry.id, x => ({ ...x, synced: true, synced_at: new Date().toISOString() }));
       for (let i = 0; i < (entry.photo_count || 0); i++) await store.del('photos', `${entry.id}/${i}`);
       done++;
     }
@@ -124,6 +126,15 @@ export function syncNow(onProgress = () => {}) {
       }
       await store.put('concerns', { ...c, dirty: false, isNew: false, statusChanged: false, assignChanged: false });
     }
+    if (pushOnly) {
+      let warning = '';
+      const step = async fn => { try { await fn(); } catch (e) { warning = warning || e.message; } };
+      await step(() => uploadVisits(uid));
+      await step(() => loadRejected(uid));
+      if ((await store.all('lphotos')).length) await step(() => uploadPhotos(supa, uid));
+      if ((await store.all('voice')).some(n => n.dirty)) await step(() => syncVoiceNotes(supa, uid));
+      return { uploaded: done, warning };
+    }
     const { data: team, error: cErr } = await supa.from('concerns').select('*').eq('project', PID).order('created_at', { ascending: false }).limit(2000);
     if (cErr) throw new Error(`Download failed: ${cErr.message}`);
     const stillDirty = new Set((await store.all('concerns')).filter(c => c.dirty).map(c => c.id));
@@ -156,9 +167,69 @@ export function syncNow(onProgress = () => {}) {
     await store.put('meta', at, 'lastSyncAt');
     // Last, so a problem with a photo or voice note never holds back progress updates.
     let warning = '';
-    try { onProgress('Uploading photos'); await uploadPhotos(supa, uid); } catch (e) { warning = e.message; }
+    try { await uploadVisits(uid); await loadVisits(); await loadRejected(uid); } catch (e) { warning = e.message; }
+    try { onProgress('Uploading photos'); await uploadPhotos(supa, uid); } catch (e) { warning = warning || e.message; }
     try { onProgress('Syncing voice notes'); await syncVoiceNotes(supa, uid); } catch (e) { warning = warning || e.message; }
     return { uploaded: done, at, warning };
   })().finally(() => { running = null; });
   return running;
+}
+
+// Weekly round: "No change" checks. The week before is kept too, so the list is right just after the week turns.
+async function uploadVisits(uid) {
+  const mine = (await store.all('visits')).filter(v => v.dirty);
+  for (let i = 0; i < mine.length; i += 200) {
+    const part = mine.slice(i, i + 200);
+    for (const v of part) await store.update('visits', v.id, x => ({ ...x, tried: true }));
+    const { error } = await supa.from('site_visits').upsert(part.map(v => ({ id: v.id, project: PID, structure: v.structure, name: v.name, area: v.area || null,
+      user_id: uid, visited_at: v.visited_at })), { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw new Error(`Saving the weekly round failed: ${error.message}`);
+    for (const v of part) await store.update('visits', v.id, x => ({ ...x, dirty: false, user_id: uid }));
+  }
+}
+async function loadVisits() {
+  const rows = [], since = weekOf(new Date(), 1).from.toISOString();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supa.from('site_visits').select('id, structure, name, area, user_id, visited_at').eq('project', PID).gte('visited_at', since)
+      .order('visited_at').order('id').range(from, from + 999);
+    if (error) throw new Error(`Weekly round: ${error.message}`);
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  const ids = new Set(rows.map(r => r.id));
+  for (const v of await store.all('visits')) if (!v.dirty && !ids.has(v.id)) await store.del('visits', v.id);
+  // save_id stays on this phone's own checks, for undo
+  const own = new Map((await store.all('visits')).map(v => [v.id, v]));
+  await store.putMany('visits', rows.map(r => ({ ...own.get(r.id), ...r, dirty: false })));
+}
+
+// My updates that the office rejected, with the reason, newest first.
+async function loadRejected(uid) {
+  const { data, error } = await supa.from('progress_entries').select('id, activity_id, element_id, pct_complete, actual_start, actual_finish, recorded_at, review_note, reviewed_at, reviewed_by')
+    .eq('project', PID).eq('user_id', uid).eq('review_status', 'rejected').order('recorded_at', { ascending: false }).limit(1000);
+  if (error) throw new Error(`Reading the office review failed: ${error.message}`);
+  await store.put('meta', data, 'rejected');
+}
+export async function checkRejected() {
+  if (running || !isConfigured || !navigator.onLine) return false;
+  const { data: { session } } = await supa.auth.getSession();
+  if (!session) return false;
+  await loadRejected(session.user.id);
+  return true;
+}
+
+// Takes updates and round checks back from the server. The office may have reviewed some of them already: those stay.
+// Returns the ids that are gone from the server.
+export async function removeSent(table, ids) {
+  const gone = new Set();
+  for (let i = 0; i < ids.length; i += 100) {
+    const part = ids.slice(i, i + 100);
+    const { error } = await supa.from(table).delete().in('id', part);
+    if (error) throw new Error(error.message);
+    const { data: left, error: e2 } = await supa.from(table).select('id').in('id', part);
+    if (e2) throw new Error(e2.message);
+    const stay = new Set(left.map(r => r.id));
+    part.forEach(id => { if (!stay.has(id)) gone.add(id); });
+  }
+  return gone;
 }

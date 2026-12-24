@@ -344,3 +344,34 @@ drop policy if exists "reviewers change project settings" on public.project_sett
 create policy "reviewers change project settings" on public.project_settings for update to authenticated
   using (public.is_reviewer() and public.can_see(project))
   with check (public.is_reviewer() and public.can_see(project) and updated_by = auth.uid());
+
+-- 13. Weekly round and undo (24-Dec-2026) ----------------------------------------
+-- "No change this week" on a structure (app/js/round.js). Structures with an update need no row here.
+create table if not exists public.site_visits (
+  id          uuid primary key,                      -- generated on the phone
+  project     text not null,
+  structure   text not null,                         -- key of the structure: b:<building>, p:<building>:<part>, e:<element>, g:<area|building>
+  name        text not null,
+  area        text,
+  user_id     uuid not null default auth.uid() references auth.users,
+  visited_at  timestamptz not null,
+  synced_at   timestamptz not null default now()
+);
+create index if not exists site_visits_project_idx on public.site_visits (project, visited_at desc);
+alter table public.site_visits enable row level security;
+grant select, insert, delete on public.site_visits to authenticated;
+
+drop policy if exists "team reads site visits" on public.site_visits;
+create policy "team reads site visits" on public.site_visits for select to authenticated using (public.can_see(project));
+drop policy if exists "users add own site visits" on public.site_visits;
+create policy "users add own site visits" on public.site_visits for insert to authenticated
+  with check (user_id = auth.uid() and public.can_see(project));
+drop policy if exists "users undo own site visits" on public.site_visits;
+create policy "users undo own site visits" on public.site_visits for delete to authenticated
+  using (user_id = auth.uid() and public.can_see(project) and synced_at > now() - interval '24 hours');
+
+-- Undo last save: a user takes back their own update within 24 hours, as long as the office has not reviewed it.
+grant delete on public.progress_entries to authenticated;
+drop policy if exists "users undo own new progress" on public.progress_entries;
+create policy "users undo own new progress" on public.progress_entries for delete to authenticated
+  using (user_id = auth.uid() and review_status = 'pending' and public.can_see(project) and synced_at > now() - interval '24 hours');

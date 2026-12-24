@@ -223,3 +223,9 @@ While the site map is open the phone's position is followed and drawn as a blue 
 - **Weekly round** (`app/js/round.js`): structures with work under way or due to start by the end of the week. Covered = an update in the week, or **No change** (table `site_visits`). Shown on My work, on the map (Weekly round), and on the office page. The week starts on `WEEK_START` in `app/config.js` (6 = Saturday).
 - **Quick confirm** (`app/js/confirm.js`): asks about activities expected to have started or finished by today. Done uses the expected finish date unless changed. Not yet counts as checked for the week and the question returns the next week.
 - Database: section 13 of `supabase/schema.sql`.
+
+## Remaining / Completed filter while updating (24-Dec-2026)
+
+**Update all activities** has a filter at the top: **Remaining** (opens first), **Completed** and **All**, each with its count.
+Tap a completed activity to correct its % or dates. Changes made under one filter stay when switching, and Save takes them all.
+For several structures or a network group, **Completed** lists each finished step with its structures and dates, to read only.

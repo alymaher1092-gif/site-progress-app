@@ -484,3 +484,8 @@ body.office .sheet:has(.ddate) { max-width: 460px; }
 .mk { transform: scale(var(--px)); pointer-events: none; } .mk circle { fill: #1e7b45; stroke: #fff; stroke-width: 1.5; } .mk path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mn .mk circle { r: 6.5px; } #marks { pointer-events: none; } #marks.nob .mb, #marks.non .mn { display: none; }
 .map-out #wkLeft.on { background: var(--accent); color: #fff; }
+/* Remaining / Completed filter of the update screens, in the head so it stays in view */
+.sheet .head:has(.updf) { flex-wrap: wrap; z-index: 2; } .sheet .head:has(.updf) > div:first-child { flex: 1 1 0 !important; min-width: 0; }
+.updf { flex: 1 0 100%; } .chips.updf button { min-height: 44px; flex: 1 1 auto; padding: 7px 8px; }
+.mside { display: grid; gap: 14px; } .mdone summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; cursor: pointer; } .mdone summary .name { margin: 0; } .mdone summary .tag { flex: none; }
+.bulk-up .card.mdone { display: block; } .mdr { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-size: 14px; } .mdr .hint { display: block; }

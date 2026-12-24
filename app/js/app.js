@@ -1774,6 +1774,7 @@ function openBuilding(b, at = null) { // at: the outline that was tapped
     state.groups ??= new Map();
     const M = state.groups.get(b.id) || { day: todayISO(), rows: new Map(), group: b };
     M.items = new Map(items.map(el => ['e:' + el.k, { el }]));
+    M.finished = [...new Set(acts.flatMap(a => state.net.byAct.get(a.id) || []))].filter(el => !items.includes(el)).map(el => ({ el }));
     state.groups.set(b.id, M); keepMapView(); openMulti(M);
   });
   bindRound(sheet, rit);
@@ -1851,8 +1852,9 @@ function bulkActs(acts, el = null) {
 }
 function bulkValues(a, r = {}, day, el = null, sug = null, startFor = null) {
   const c = progressOf(a, el), pct = r.pct ?? (r.ok && sug ? 100 : c.pct);
-  const finish = pct < 100 ? null : r.finish !== undefined ? r.finish : c.finish || sug?.finish || day;
-  const touched = r.ok || r.pct != null || r.finish !== undefined || r.note || r.photos?.length;
+  const touched = r.ok || r.pct != null || r.start !== undefined || r.finish !== undefined || r.note || r.photos?.length;
+  // A completed activity stays as recorded (even with no finish date, or a finish below 100%) until the user touches it.
+  const finish = c.status === 'C' && !touched ? c.finish : pct < 100 ? null : r.finish !== undefined ? r.finish : c.finish || sug?.finish || day;
   const start = r.start !== undefined ? r.start : c.start || (touched && pct > 0 ? sug?.start || (pct >= 100 && finish && startFor?.(finish)) || day : null);
   const today = todayISO();
   const changed = Number(pct) !== Number(c.pct) || (start || null) !== (c.start || null) || (finish || null) !== (c.finish || null) || !!r.note?.trim() || !!r.photos?.length;
@@ -1868,17 +1870,27 @@ const putBulkEntry = (save, a, el, { c, pct, start, finish }, { note, photos = [
   actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct), remaining_days: pct >= 100 ? null : c.rem ?? null, note }, photos);
 // Links and baseline durations for the suggested dates, fetched once.
 const loadBackdate = () => state.backP || (state.backP = fetch(dataUrl('links.json')).then(r => { if (!r.ok) throw new Error('links'); return r.json(); }).then(makeBackdate).catch(() => { state.backP = null; return null; }));
+// The filter at the top of the update screens: [key, label, count] each. on(key) runs when one is tapped.
+const updFilterHtml = (opts, now) => `<div class="chips updf" role="group" aria-label="Show">${opts.map(([k, l, n]) => `<button type="button" data-show="${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}">${l} (${n})</button>`).join('')}</div>`;
+function bindUpdFilter(sheet, on) {
+  const btns = [...sheet.querySelectorAll('[data-show]')];
+  const set = k => { btns.forEach(b => { b.classList.toggle('on', b.dataset.show === k); b.setAttribute('aria-pressed', String(b.dataset.show === k)); }); on(k); };
+  btns.forEach(b => b.onclick = () => { set(b.dataset.show); sheet.scrollTop = 0; });
+  return set;
+}
 // all: the activities to list; scope: every activity of the structure, for the suggested dates
 function openBulk(b, all, el = null, scope = all) {
   const own = bulkActs(all, el), listed = new Set(own);
+  // Completed ones wait behind the filter, where a wrong % or date can still be corrected.
+  const done = new Set(scope.filter(a => progressOf(a, el).status === 'C' && (el || !state.net?.byAct.has(a.id) && (!isLA() || laIndex()?.has(a.id)))));
   // Earlier activities that are not in this list (not due, or not in this month's lookahead) show only when they get a date.
-  const acts = byStart([...own, ...scope.filter(a => !listed.has(a) && (el || !state.net?.byAct.has(a.id)) && progressOf(a, el).status !== 'C')], el);
+  const acts = byStart([...own, ...scope.filter(a => !listed.has(a) && (el || !state.net?.byAct.has(a.id)) && progressOf(a, el).status !== 'C'), ...done], el);
   const inScope = new Map(scope.filter(a => el || !state.net?.byAct.has(a.id)).map(a => [a.id, a]));
   const nNet = el ? 0 : all.filter(a => state.net?.byAct.has(a.id) && current(a).status !== 'C').length;
   const drafts = state.bulk || (state.bulk = new Map());
   const D = drafts.get(b.id) || { day: todayISO(), rows: new Map() };
   drafts.set(b.id, D);
-  let posP = null, saving = false, back = null, sugs = new Map();
+  let posP = null, saving = false, back = null, sugs = new Map(), show = 'rem';
   const save = newSave();
   const share = id => el ? state.net.byAct.get(id)?.length || 1 : 1;
   const own1 = (a, sug) => bulkValues(a, D.rows.get(a.id), D.day, el, sug, back && (f => back.startFor(a.id, f, share(a.id))));
@@ -1889,7 +1901,7 @@ function openBulk(b, all, el = null, scope = all) {
     const a = inScope.get(id);
     if (!a) return sug ? { done: true, ...sug } : { done: false };
     const c = progressOf(a, el), v = own1(a, sug), r = D.rows.get(id);
-    if (c.status === 'C') return { done: true, start: c.start || sug?.start, finish: c.finish || sug?.finish };
+    if (c.status === 'C') return { done: !v.changed || v.pct >= 100, start: v.start || sug?.start, finish: v.finish || sug?.finish };
     if (r?.ok || r?.pct != null) return { done: v.pct >= 100 && !v.problem, start: v.start, finish: v.finish };
     return sug ? { done: true, ...fit(sug, c) } : { done: false };
   };
@@ -1897,7 +1909,7 @@ function openBulk(b, all, el = null, scope = all) {
   const recount = () => {
     if (!back) return;
     const m = back.suggest(inScope.keys(), node, { share, through: id => el && state.byId.has(id) && !state.net.byAct.has(id), today: todayISO() });
-    sugs = new Map(acts.filter(a => m.has(a.id)).map(a => [a.id, fit(m.get(a.id), progressOf(a, el))]));
+    sugs = new Map(acts.filter(a => m.has(a.id) && !done.has(a)).map(a => [a.id, fit(m.get(a.id), progressOf(a, el))]));
   };
   // An earlier activity that finished on or after this one's counted start: worth a look before OK.
   const clash = a => {
@@ -1911,11 +1923,11 @@ function openBulk(b, all, el = null, scope = all) {
   };
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(b.name)}</h2><div class="hint">${el ? `${esc(el.t)} · ${esc(el.g)}<br>` : isLA() ? "This month's lookahead: " : ''}${own.length} remaining activit${own.length === 1 ? 'y' : 'ies'}. Tap the % for each, then save once.</div></div>
-      <button class="close" type="button" aria-label="Close">×</button></div>
+      <button class="close" type="button" aria-label="Close">×</button>${updFilterHtml([['rem', 'Remaining', own.length], ['done', 'Completed', done.size], ['all', 'All', own.length + done.size]], show)}</div>
     <div class="body bulk-up">
       <label class="bday"><span><b>Work done on</b><span class="hint">Finish date for Done, start date for work under way</span></span><input type="date" id="bDay" value="${esc(D.day)}" max="${todayISO()}"></label>
       <div class="list">${acts.map(a => `<div class="card" data-row="${esc(a.id)}">
-        <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="hint">${startText(a, el)}</span><span class="name">${esc(el ? a.n.split('#')[0] : a.n)}</span></button><div class="bnow"></div>
+        <button type="button" class="btop" data-more><span class="id">${esc(a.id)}</span><span class="hint">${done.has(a) ? `${fmtDate(progressOf(a, el).start)} → ${fmtDate(progressOf(a, el).finish)}` : startText(a, el)}</span><span class="name">${esc(el ? a.n.split('#')[0] : a.n)}</span></button><div class="bnow"></div>
         <div class="bsug" hidden><div class="bsdates"></div><div class="bsbtn"><button type="button" class="btn primary" data-ok>OK</button><button type="button" class="btn" data-change>Change</button><button type="button" class="btn" data-no>Leave out</button></div></div>
         <div class="bpct">${[0, 25, 50, 75, 100].map(p => `<button type="button" data-p="${p}">${p === 100 ? 'Done' : p + '%'}</button>`).join('')}</div>
         <div class="bopen" hidden><div class="bmore"><label>%<input type="number" data-f="pct" min="0" max="100" step="0.5" inputmode="decimal"></label>
@@ -1923,6 +1935,7 @@ function openBulk(b, all, el = null, scope = all) {
           <div class="bextra"><input type="text" data-f="note" placeholder="Note (optional)" aria-label="Note" maxlength="500"><label class="btn"><span class="bcam">📷</span><input type="file" data-cam accept="image/*" aria-label="Add photo"></label></div>
           <button type="button" class="linkbtn" data-undo>Undo this change</button></div>
         <button type="button" class="linkbtn" data-use hidden></button><div class="bwarn" hidden></div><div class="err" hidden></div></div>`).join('')}</div>
+      <div class="empty" id="bNone" hidden></div>
       ${nNet ? `<div class="hint">${nNet} network activit${nNet === 1 ? 'y is' : 'ies are'} not listed here, because each manhole, duct bank and pipe has its own progress. Tap it on the map to update its activities.</div>` : ''}
       <div class="savebar"><div class="err" id="bErr"></div><div class="bsall" id="bSug" hidden><button type="button" class="linkbtn" id="bSee"></button><button type="button" class="btn" id="bOkAll">OK to all</button></div>
         <button class="btn primary block" id="bSave" type="button"></button></div>
@@ -1931,20 +1944,20 @@ function openBulk(b, all, el = null, scope = all) {
   // The row's fields stay in place and are only shown, hidden or refilled, so a tap that also ends typing is never lost.
   const drawRow = a => {
     const row = rowEl(a.id), r = D.rows.get(a.id) || {}, v = val(a), q = sel => row.querySelector(sel);
-    const sug = sugs.get(a.id), wait = pending(a), show = r.open || v.changed && !(wait && !r.open);
-    row.hidden = !listed.has(a) && !sug && !v.changed;
+    const sug = sugs.get(a.id), wait = pending(a), open = r.open || v.changed && !(wait && !r.open);
+    row.hidden = done.has(a) ? show === 'rem' : show === 'done' || !listed.has(a) && !sug && !v.changed;
     row.classList.toggle('sug', wait);
-    q('.bsug').hidden = !wait || r.open; q('.bpct').hidden = wait && !r.open;
+    q('.bsug').hidden = !wait || r.open; q('.bpct').hidden = (wait || done.has(a)) && !open;
     if (wait) q('.bsdates').innerHTML = `<b>${v.c.start ? `Started ${fmtDate(sug.start)}, finish` : `${fmtDate(sug.start)} →`} ${fmtDate(sug.finish)}</b><span class="hint">${v.c.start ? 'Finish' : `${sug.days} working day${sug.days === 1 ? '' : 's'}`} counted back from ${esc((state.byId.get(sug.after)?.n || 'the next activity').split('#')[0].trim())}</span>`;
     q('[data-use]').hidden = !(sug && r.no && !v.changed);
     if (sug) q('[data-use]').textContent = `Use the suggested dates: ${fmtDate(sug.start)} → ${fmtDate(sug.finish)}`;
     const w = clash(a); q('.bwarn').hidden = !w; q('.bwarn').textContent = w;
-    q('.btop').setAttribute('aria-expanded', String(!!show));
+    q('.btop').setAttribute('aria-expanded', String(!!open));
     q('.bnow').classList.toggle('ch', v.changed);
-    q('.bnow').innerHTML = wait ? '<span class="tag local">Suggested</span>' : Number(v.pct) !== Number(v.c.pct) ? `${Math.round(v.c.pct)}% → <b>${Number(v.pct)}%</b>` : `${Math.round(v.c.pct)}% now`;
+    q('.bnow').innerHTML = wait ? '<span class="tag local">Suggested</span>' : Number(v.pct) !== Number(v.c.pct) ? `${Math.round(v.c.pct)}% → <b>${Number(v.pct)}%</b>` : done.has(a) ? '<span class="tag C">Completed</span>' : `${Math.round(v.c.pct)}% now`;
     row.querySelectorAll('[data-p]').forEach(b => { const hit = Number(b.dataset.p) === Number(v.pct) && v.pct !== '';
       b.classList.toggle('on', hit && r.pct != null); b.classList.toggle('was', hit && r.pct == null); b.setAttribute('aria-pressed', String(hit)); });
-    q('.bopen').hidden = !show;
+    q('.bopen').hidden = !open;
     const fill = (f, x) => { const inp = q(`[data-f="${f}"]`); if (inp.value !== String(x)) inp.value = x; };
     const x = wait ? { pct: 100, start: sug.start, finish: sug.finish } : v;
     fill('pct', x.pct); fill('start', x.start || ''); fill('finish', x.finish || ''); fill('note', r.note || '');
@@ -1961,10 +1974,16 @@ function openBulk(b, all, el = null, scope = all) {
     const m = acts.filter(pending).length;
     $('#bSug', sheet).hidden = !m; $('#bSee', sheet).textContent = `${m} suggested date${m === 1 ? '' : 's'} to check`;
   };
+  const drawNone = () => {
+    $('#bNone', sheet).hidden = acts.some(a => !rowEl(a.id).hidden);
+    $('#bNone', sheet).textContent = show === 'done' ? 'Nothing is completed here yet.' : 'Nothing is left to do here.';
+  };
+  const setShow = bindUpdFilter(sheet, k => { show = k; acts.forEach(drawRow); drawNone(); });
+  const reveal = (a, how) => { if (rowEl(a.id).hidden) setShow('all'); rowEl(a.id).scrollIntoView(how); };
   // One change can move the dates counted back from it, above and below: redraw all, and keep the tapped row where it is.
   const drawAll = a => {
     const row = a && rowEl(a.id), at = row?.getBoundingClientRect().top;
-    recount(); acts.forEach(drawRow); drawSave();
+    recount(); acts.forEach(drawRow); drawNone(); drawSave();
     if (row) sheet.scrollTop += row.getBoundingClientRect().top - at;
   };
   const tidy = () => { for (const a of acts) if (!val(a).changed) D.rows.delete(a.id); if (!D.rows.size) drafts.delete(b.id); };
@@ -1999,7 +2018,7 @@ function openBulk(b, all, el = null, scope = all) {
   };
   $('#bDay', sheet).onchange = e => { D.day = e.target.value && e.target.value <= todayISO() ? e.target.value : todayISO(); e.target.value = D.day; drawAll(); };
   $('#bOkAll', sheet).onclick = () => { if (saving) return; for (const a of acts.filter(pending)) D.rows.set(a.id, { ...D.rows.get(a.id), ok: true }); posP = posP || getPosition(); drawAll(); };
-  $('#bSee', sheet).onclick = () => rowEl(acts.find(pending)?.id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  $('#bSee', sheet).onclick = () => { const a = acts.find(pending); if (a) reveal(a, { block: 'center', behavior: 'smooth' }); };
   $('.close', sheet).onclick = () => {
     const n = acts.filter(a => val(a).changed).length;
     tidy(); if (n) toast(`${n} change${n === 1 ? ' is' : 's are'} not saved yet. Open ${el ? el.n : 'this building'} again to save.`);
@@ -2008,7 +2027,7 @@ function openBulk(b, all, el = null, scope = all) {
   $('#bSave', sheet).onclick = async () => {
     const pick = acts.map(a => ({ a, r: D.rows.get(a.id) || {}, ...val(a) })).filter(x => x.changed);
     const bad = pick.find(x => x.problem);
-    if (bad) { $('#bErr', sheet).textContent = 'Check the activity marked in red.'; rowEl(bad.a.id).scrollIntoView({ block: 'center' }); return; }
+    if (bad) { $('#bErr', sheet).textContent = 'Check the activity marked in red.'; reveal(bad.a, { block: 'center' }); return; }
     if (!pick.length || saving) return;
     const skipped = acts.filter(pending).length;
     saving = true; $('#bSave', sheet).disabled = true; $('#bSave', sheet).textContent = 'Saving…';
@@ -2028,6 +2047,7 @@ function openBulk(b, all, el = null, scope = all) {
   drawAll();
   loadBackdate().then(x => { if (!x || saving || !sheet.contains(list)) return; back = x; drawAll(); });
   showSheet();
+  sheet.scrollTop = 0; // not where the panel before it was scrolled to
 }
 
 // ---------- Several structures, one update ----------
@@ -2092,9 +2112,25 @@ function multiSteps(items) {
   const mean = st => st.at.reduce((t, x) => t + x, 0) / st.at.length;
   return [...steps.values()].filter(st => st.targets.length).sort((x, y) => mean(x) - mean(y));
 }
+// The completed side of the same screen: step -> the structures where it is done. Group items with nothing left (M.finished) count too.
+function doneSteps(items) {
+  const steps = new Map(), seen = new Set();
+  for (const it of items) for (const a of byStart(pickActs(it).filter(a => it.el || !state.net.byAct.has(a.id)), it.el)) {
+    const c = progressOf(a, it.el), k = `${a.id}|${it.el?.k || ''}`;
+    if (c.status !== 'C' || seen.has(k)) continue;
+    seen.add(k);
+    const { key, label } = stepOf(a.n);
+    if (!steps.has(key)) steps.set(key, { label, at: c.start || '9999', rows: [] });
+    const st = steps.get(key);
+    st.rows.push({ a, c, name: pickName(it) });
+    if (c.start && c.start < st.at) st.at = c.start;
+  }
+  return [...steps.values()].sort((x, y) => x.at.localeCompare(y.at));
+}
 function openMulti(M = state.multi) { // the structures selected on the map, or the items of one group (M.group)
   const items = [...M.items.values()], steps = multiSteps(items), byKey = new Map(steps.map(s => [s.key, s]));
   const common = steps.filter(s => s.its.size === items.length), some = steps.filter(s => s.its.size < items.length);
+  const finished = doneSteps([...items, ...(M.finished || [])]);
   const saved = new Set(), save = newSave();
   let posP = null, saving = false;
   // What the step's shared % and dates do to one structure. A recorded start stays; one already at or above the % is left out unless ticked.
@@ -2116,13 +2152,18 @@ function openMulti(M = state.multi) { // the structures selected on the map, or 
       <div class="err" hidden></div></div>`;
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${M.group ? esc(M.group.name) : `Update ${items.length} structure${items.length === 1 ? '' : 's'}`}</h2><div class="hint">${esc(items.slice(0, 6).map(pickName).join(', '))}${items.length > 6 ? ` and ${items.length - 6} more` : ''}</div></div>
-      <button class="close" type="button" aria-label="Close">×</button></div>
+      <button class="close" type="button" aria-label="Close">×</button>${updFilterHtml([['rem', 'Remaining', steps.length], ['done', 'Completed', finished.length]], 'rem')}</div>
     <div class="body bulk-up multi-up">
+      <div class="mside" id="mDone" hidden>${finished.length ? `<div class="hint">To correct one of these, tap that structure on the map and open its own update screen.</div><div class="list">${finished.map(st => { const n = new Set(st.rows.map(x => x.name)).size;
+        return `<details class="card mdone"><summary><span class="name">${esc(st.label)}</span><span class="tag C">${n} completed</span></summary>${st.rows.map(({ a, c, name }) => `<div class="mdr"><b>${esc(name)}</b><span class="hint">${esc(a.id)} · ${fmtDate(c.start)} → ${fmtDate(c.finish)}</span></div>`).join('')}</details>`; }).join('')}</div>` : '<div class="empty">Nothing is completed here yet.</div>'}</div>
+      <div class="mside" id="mRem">
       <label class="bday"><span><b>Work done on</b><span class="hint">Fills the start and finish dates for all</span></span><input type="date" id="bDay" value="${esc(M.day)}" max="${todayISO()}"></label>
       ${common.length ? `${some.length ? '<h3>Steps in all of them</h3>' : ''}<div class="list">${common.map(card).join('')}</div>` : ''}
       ${some.length ? `<h3>${common.length ? 'Steps in some of them only' : 'No step is common to all of them'}</h3><div class="list">${some.map(card).join('')}</div>` : ''}
+      </div>
       <div class="savebar"><div class="err" id="bErr"></div><button class="btn primary block" id="bSave" type="button"></button></div>
     </div>`;
+  const setShow = bindUpdFilter(sheet, k => { $('#mDone', sheet).hidden = k !== 'done'; $('#mRem', sheet).hidden = k === 'done'; });
   const rowEl = key => sheet.querySelector(`[data-step="${CSS.escape(key)}"]`);
   const drawRow = st => {
     const row = rowEl(st.key), r = M.rows.get(st.key) || {}, q = sel => row.querySelector(sel);
@@ -2184,7 +2225,7 @@ function openMulti(M = state.multi) { // the structures selected on the map, or 
   };
   $('#bSave', sheet).onclick = async () => {
     const list = picks(), bad = list.find(p => p.problem);
-    if (bad) { $('#bErr', sheet).textContent = 'Check the step marked in red.'; rowEl(bad.st.key).scrollIntoView({ block: 'center' }); return; }
+    if (bad) { $('#bErr', sheet).textContent = 'Check the step marked in red.'; setShow('rem'); rowEl(bad.st.key).scrollIntoView({ block: 'center' }); return; }
     if (!list.length || saving) return;
     saving = true; $('#bSave', sheet).disabled = true; $('#bSave', sheet).textContent = 'Saving…';
     try {
@@ -2202,6 +2243,7 @@ function openMulti(M = state.multi) { // the structures selected on the map, or 
   };
   steps.forEach(drawRow); drawSave();
   showSheet();
+  sheet.scrollTop = 0;
 }
 
 

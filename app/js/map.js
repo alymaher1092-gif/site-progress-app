@@ -174,7 +174,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     <g id="lines">${lines.map(l => `<polyline data-k="i" points="${P(l.pts)}" fill="none" stroke="${NETCOL[l.net] || '#888'}" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</g>
     <g id="els"></g><g id="labels"></g><g id="net"></g><g id="dnames">${dnames ? [
       ...(dnames.c || []).map(([x, y, n]) => `<text x="${(x - X0).toFixed(2)}" y="${(Y1 - y + 1.25).toFixed(2)}" text-anchor="middle" class="map-dname">${n.replace(/[<&>]/g, '')}</text>`),
-      ...(dnames.p || []).map(([x, y, a, n]) => `<text transform="translate(${(x - X0).toFixed(2)} ${(Y1 - y).toFixed(2)}) rotate(${-a})" y="-.35" text-anchor="middle" class="map-dname p">${n.replace(/[<&>]/g, '')}</text>`)].join('') : ''}</g><g id="me"></g><g id="pins"></g>`;
+      ...(dnames.p || []).map(([x, y, a, n]) => `<text transform="translate(${(x - X0).toFixed(2)} ${(Y1 - y).toFixed(2)}) rotate(${-a})" y="-.35" text-anchor="middle" class="map-dname p">${n.replace(/[<&>]/g, '')}</text>`)].join('') : ''}</g><g id="marks"></g><g id="me"></g><g id="pins"></g>`;
   container.appendChild(svg);
   // When the user's position is outside the part of the map on screen, an arrow at the edge points to it.
   const meArrow = document.createElement('button');
@@ -183,7 +183,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   meArrow.onclick = () => { if (me) view.centerOn(me.x, me.y, Math.min(vb.w, 150)); };
   container.appendChild(meArrow);
   let me = null; // {x, y} on the plant grid
-  const gDn = svg.querySelector('#dnames');
+  const gDn = svg.querySelector('#dnames'), gMk = svg.querySelector('#marks');
   const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gLab = svg.querySelector('#labels'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
 
   let vb = start ? { x: start[0] - X0, y: sy(start[3]), w: start[2] - start[0], h: start[3] - start[1] } : { x: 0, y: 0, w: W, h: Y1 - Y0 };
@@ -203,6 +203,7 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     const px = vb.w / r.width; // metres per screen pixel
     sat?.update([vb.x + X0, Y1 - vb.y - vb.h, vb.x + X0 + vb.w, Y1 - vb.y], px / Math.min(window.devicePixelRatio || 1, 2));
     svg.style.setProperty('--px', px);
+    gMk.classList.toggle('nob', px > 0.6); gMk.classList.toggle('non', px > 0.3); // ticks only where there is room for them
     gNet.style.display = px < 0.9 ? '' : 'none';
     gDn.style.display = px < 0.06 ? '' : 'none'; // drawing names of chambers and pipes when zoomed right in
     placeMe(r, px);
@@ -364,6 +365,9 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
 
   const view = {
     redraw() { drawElements(); drawNetwork(); drawPicked(); },
+    marks(list) { // ticks of the weekly round: [{ x, y, k: works, net }]
+      gMk.innerHTML = list.map(m => `<g data-k="${m.k || 'b'}" class="${m.net ? 'mn' : 'mb'}" transform="translate(${(m.x - X0).toFixed(2)} ${sy(m.y).toFixed(2)})"><g class="mk"><circle r="8"/><path d="M-3.6 .2-1.1 2.8 3.8-2.6"/></g></g>`).join('');
+    },
     select(keys) { picked = new Set(keys); drawPicked(); },
     // old: the last known position, drawn grey
     showMe(x, y, acc, old = false) {

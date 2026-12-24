@@ -9,4 +9,6 @@ window.APP_CONFIG = {
   // Automatic sync runs when the app is opened or brought back to the screen
   // and the last successful sync is older than this many hours.
   AUTO_SYNC_HOURS: 24,
+  // First day of the week for the weekly round: 0 = Sunday, 1 = Monday ... 6 = Saturday.
+  WEEK_START: 6,
 };

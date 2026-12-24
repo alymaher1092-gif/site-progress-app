@@ -460,3 +460,27 @@ body.office .sheet:has(.ddate) { max-width: 460px; }
 .mtw th, .mtw td { padding: 6px 3px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); } .mtw th { font-weight: 600; } .mtw th[colspan] { text-align: center; } .mtw tr:first-child th:first-child, .mtw td:first-child { text-align: left; }
 .mtw tr.now td { font-weight: 700; } .mtw tr.fut td { color: var(--muted); } .mtw .neg { color: var(--bad); }
 .scurve .done { stroke: var(--accent); }
+/* undo, weekly round, quick confirm, updates sent back */
+.toast.act { pointer-events: auto; display: flex; align-items: center; gap: 14px; width: max-content; }
+.toast button { border: 0; background: rgba(255,255,255,.16); color: #fff; border-radius: 8px; min-height: 40px; padding: 0 16px; font-weight: 700; flex: none; cursor: pointer; }
+.section.undo { grid-template-columns: 1fr auto; align-items: center; } .undo .hint { display: block; }
+.section.back { border-left: 4px solid var(--accent); gap: 8px; } .back .why { font-size: 15px; overflow-wrap: anywhere; }
+.bk { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; } .bk .name { font-weight: 600; } .bkb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.mwback { border-left: 4px solid var(--accent); display: grid; gap: 2px; } .mwback span { color: var(--muted); font-size: 14px; }
+.mwtiles .wide { grid-column: 1 / -1; }
+.rok { background: #e3f4ea; color: #1e7b45; border-radius: 12px; padding: 10px 14px; font-weight: 600; } .rok .hint { color: inherit; display: block; }
+@media (prefers-color-scheme: dark) { .rok { background: #173a27; color: #7ddba4; } }
+.rsum { display: grid; gap: 2px; } .rsum .bar { margin-top: 2px; }
+.rrow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; } .rrow .btn { padding: 0 14px; font-size: 14px; }
+.ropen { border: 0; background: none; padding: 0; text-align: left; min-width: 0; cursor: pointer; } .ropen .name { margin: 0 0 2px; } .ropen .hint { display: block; }
+.qcf { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .qcf select { min-width: 0; }
+#qInfo:empty { display: none; } #qList { display: grid; gap: 8px; } #qList h3 { font-size: 15px; margin: 10px 0 0; } #qList h3 .hint { display: block; font-family: "Segoe UI", system-ui, sans-serif; }
+.qc .card { display: grid; gap: 8px; } .qc .card .name { margin: 0; } .qc .ask { font-size: 14.5px; } .qc .ask .hint { display: block; } .qc [hidden] { display: none !important; }
+.qb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qb button { border: 0; background: var(--chip); border-radius: 10px; min-height: 46px; font-weight: 600; cursor: pointer; } .qb button.on { background: var(--brand); color: var(--brand-ink); }
+@media (prefers-color-scheme: dark) { .qb button.on { background: #2f4f7f; } }
+.qx { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .qx label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; } .qx input { min-width: 0; color: var(--ink); }
+.map-pick .row { grid-template-columns: auto auto 1fr; } .map-pick .btn { padding: 0 12px; }
+.mk { transform: scale(var(--px)); pointer-events: none; } .mk circle { fill: #1e7b45; stroke: #fff; stroke-width: 1.5; } .mk path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mn .mk circle { r: 6.5px; } #marks { pointer-events: none; } #marks.nob .mb, #marks.non .mn { display: none; }
+.map-out #wkLeft.on { background: var(--accent); color: #fff; }

@@ -59,7 +59,7 @@ export async function openPhotoLabel(file, { id, area, name, activities, toast, 
 
   const d = document.createElement('dialog');
   d.className = 'sheet plabel';
-  d.innerHTML = `<div class="head"><div style="flex:1"><h2>Photo of ${esc(name)}</h2><div class="hint">Saved on this phone, shared with the team at the next sync.</div></div>
+  d.innerHTML = `<div class="head"><div style="flex:1"><h2>Photo of ${esc(name)}</h2><div class="hint">Saved on this phone, shared with the team when there is internet.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <form class="body" novalidate><div class="plpic"></div>
       ${steps.length ? `<label class="field">Activity<select id="plPick"><option value="">Choose from its activities</option>${steps.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : ''}
@@ -90,7 +90,7 @@ export async function openPhotoLabel(file, { id, area, name, activities, toast, 
       const [kept, onPhone] = await Promise.allSettled([keepPhoto(p, blob), saveFile(blob, photoFileName(p))]);
       if (kept.status === 'rejected') throw new Error('The photo could not be kept in the app. The phone may be out of space.');
       onKept();
-      toast(onPhone.value ? 'Photo saved. The team sees it after the next sync.' : 'Kept in the app only. The team sees it after the next sync.');
+      toast(onPhone.value ? 'Photo saved. The team sees it once it has uploaded.' : 'Kept in the app only. The team sees it once it has uploaded.');
       d.close();
     } catch (err) { d.querySelector('.err').textContent = err.message; }
     btn.disabled = false;

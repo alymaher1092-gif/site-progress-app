@@ -4,7 +4,9 @@ import { compressPhoto } from './photos.js';
 import { renderDash, sar, baselineOf, piece } from './dashboard.js';
 import { asOf, loadDataDate, openDataDate } from './datadate.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
-import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
+import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount, checkRejected, removeSent } from './sync.js';
+import { weekOf, structuresOf, roundState, latestVisits, areaName } from './round.js';
+import { openConfirm, confirmQuestions } from './confirm.js';
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { createTracker } from './mylocation.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
@@ -53,9 +55,14 @@ function showSheet(peek = false) {
   sheet.classList.toggle('peek', peek);
   if (peek) { sheet.show(); sheet.scrollTop = 0; } else sheet.showModal();
 }
-function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2800);
+function toast(msg, action = null) { // action: { label, run }, a button in the message
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show'); t.classList.toggle('act', !!action);
+  if (action) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label;
+    b.onclick = () => { t.classList.remove('show', 'act'); action.run(); };
+    t.append(b);
+  }
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show', 'act'), action ? 9000 : 2800);
 }
 
 // Network activities (manholes, duct banks, pipes...) are tracked per element and
@@ -100,16 +107,134 @@ function current(a) {
 }
 
 async function loadLocal() {
-  const entries = await store.all('entries');
+  const [entries, remote, rejected, visits, notYet] = await Promise.all([store.all('entries'), store.all('remote'), store.get('meta', 'rejected'), store.all('visits'), store.get('meta', 'notYet')]);
   state.local.clear(); state.localEl.clear(); state.rollCache.clear();
+  state.round = null; state.visits = visits; state.notYet = notYet || {};
+  state.rejected = new Map((rejected || []).map(e => [e.id, e]));
   for (const e of entries) {
+    if (state.rejected.has(e.id)) continue; // sent back by the office: the progress before it counts again
     const m = e.element_id ? state.localEl : state.local;
     const k = e.element_id ? elKey(e.activity_id, e.element_id) : e.activity_id;
     const prev = m.get(k);
     if (!prev || e.recorded_at > prev.recorded_at) m.set(k, e);
     if (e.element_id) state.local.set(e.activity_id, state.local.get(e.activity_id) || { ...e, _el: true });
   }
-  state.remote = new Map((await store.all('remote')).map(r => [r.element_id ? elKey(r.activity_id, r.element_id) : r.activity_id, r]));
+  state.remote = new Map(remote.map(r => [r.element_id ? elKey(r.activity_id, r.element_id) : r.activity_id, r]));
+  // Still to correct: no newer update on the same activity, and not put aside on this phone
+  const seen = new Set(seenRejected()), listed = new Set();
+  state.sentBack = (rejected || []).filter(e => { // newest first; one per activity
+    const k = keyOf(e), at = Date.parse(e.recorded_at), l = (e.element_id ? state.localEl : state.local).get(k), r = state.remote.get(k);
+    if (seen.has(e.id) || listed.has(k) || !state.byId.has(e.activity_id) || [l && !l._el && l, r].some(x => x && Date.parse(x.recorded_at) > at)) return false;
+    listed.add(k); return true;
+  });
+  const b = document.querySelector('#tabs button[data-tab="updates"] .badge');
+  if (b) { b.textContent = state.sentBack.length; b.hidden = !state.sentBack.length; }
+}
+const keyOf = e => e.element_id ? elKey(e.activity_id, e.element_id) : e.activity_id;
+function seenRejected() { try { return JSON.parse(localStorage.getItem(lsKey('rejectedSeen')) || '[]'); } catch { return []; } }
+
+// ---------- Saving ----------
+// One tap on Save = one save id on all its records, so that "Undo" can take the whole save back. The save does not wait for
+// the GPS: the position is added when it arrives, before the upload, which starts by itself when there is internet.
+const newSave = () => ({ id: uuid(), at: new Date().toISOString() });
+async function putEntry(save, e, photos = []) {
+  const id = uuid();
+  for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i], `${id}/${i}`);
+  await store.put('entries', { id, element_id: null, remaining_days: null, ...e, note: (e.note || '').trim(), photo_count: photos.length, lat: null, lng: null, gps_accuracy_m: null,
+    recorded_at: save.at, synced: false, user_email: state.user?.email || null, save_id: save.id, prev: state.remote.get(keyOf(e)) || null });
+}
+const waitingFixes = new Set();
+function addPosition(name, pick, posP) { // posP: a position already asked for while the form was open
+  const p = (async () => {
+    const pos = (await posP) || await getPosition();
+    if (!pos) return;
+    for (const x of (await store.all(name)).filter(pick)) await store.update(name, x.id, y => y.synced || y.tried ? null : { ...y, lat: pos.lat, lng: pos.lng, ...(name === 'entries' ? { gps_accuracy_m: pos.acc } : {}) });
+  })().catch(() => {}).finally(() => waitingFixes.delete(p));
+  waitingFixes.add(p);
+}
+const willSend = () => isConfigured && state.user && navigator.onLine;
+const sendText = many => willSend() ? 'Sending to the office…' : `${many ? 'They upload' : 'It uploads'} when there is internet.`;
+async function afterSave(save, n, { posP, text = '', back = false } = {}) {
+  addPosition('entries', e => e.save_id === save.id, posP);
+  await loadLocal(); refreshSyncButton(); if (!back) { keepMapView(); render(); }
+  toast(`Saved ${n} update${n === 1 ? '' : 's'}. ${text || sendText(n > 1)}`, { label: 'Undo', run: () => undoSave(save.id) });
+  push();
+}
+// Uploads what is waiting, quietly: no message, and the open form or list is left alone.
+async function push() {
+  if (!willSend()) return;
+  if (state.syncing || state.undoing) { state.pushNext = true; return; }
+  state.syncing = true; state.pushNext = false; refreshSyncButton();
+  let ok = false;
+  try {
+    await Promise.all([...waitingFixes]);
+    const res = await syncNow(() => {}, { pushOnly: true });
+    state.syncError = res.warning || null; state.checkedAt = Date.now(); ok = true;
+  } catch (e) { state.syncError = e.message; }
+  finally {
+    await loadLocal(); state.syncing = false; refreshSyncButton(); softRender();
+    if (ok) tellSentBack();
+    if (state.pushNext) push();
+  }
+}
+// Tags and counts changed: redraw the simple lists when nobody is typing or has a panel open.
+function softRender() {
+  if ($('#sheet').open || document.activeElement?.matches?.('input, select, textarea')) return;
+  if (state.tab === 'map') { if (!state.multi && !state.calib) { state.mapView?.redraw(); drawRound(); } }
+  else if (state.tab !== 'settings' && !(state.tab === 'updates' && state.updView)) render();
+}
+// When the app comes back to the screen or online: send what is waiting, otherwise look for updates the office sent back.
+async function lightSync() {
+  if (!willSend() || state.syncing) return;
+  if (await pendingCount()) return push();
+  if (Date.now() - (state.checkedAt || 0) < 10 * 60000) return;
+  state.checkedAt = Date.now();
+  try { if (await checkRejected()) { await loadLocal(); softRender(); tellSentBack(); } } catch { /* tried again later */ }
+}
+function tellSentBack() { // once per rejected update
+  if ($('#toast').classList.contains('act')) return void setTimeout(tellSentBack, 9500); // the Undo message stays first
+  const told = new Set(state.toldBack || (() => { try { return JSON.parse(localStorage.getItem(lsKey('rejectedTold')) || '[]'); } catch { return []; } })());
+  const fresh = state.sentBack.filter(e => !told.has(e.id));
+  state.toldBack = state.sentBack.map(e => e.id);
+  try { localStorage.setItem(lsKey('rejectedTold'), JSON.stringify(state.toldBack)); } catch { /* private mode */ }
+  if (fresh.length) toast(`The office sent back ${fresh.length} of your updates.`, { label: 'See why', run: () => { if ($('#sheet').open) $('#sheet').close(); state.tab = 'updates'; state.updView = ''; render(); window.scrollTo(0, 0); } });
+}
+
+// ---------- Undo ----------
+// The newest save of the last 24 hours (the server allows it that long): { id, at, entries, visits }
+async function lastSave() {
+  const all = [...(await store.all('entries')).map(e => ({ e, at: e.recorded_at })), ...(await store.all('visits')).map(v => ({ v, at: v.visited_at }))]
+    .filter(x => (x.e || x.v).save_id && !state.rejected.has(x.e?.id));
+  const top = all.reduce((m, x) => !m || x.at > m.at ? x : m, null);
+  if (!top || Date.now() - Date.parse(top.at) > 24 * 3600000) return null;
+  const id = (top.e || top.v).save_id;
+  return { id, at: top.at, entries: all.filter(x => x.e?.save_id === id).map(x => x.e), visits: all.filter(x => x.v?.save_id === id).map(x => x.v) };
+}
+const undoSave = id => takeBack(x => x.save_id === id, id);
+async function takeBack(pick, saveId = null) {
+  if (state.undoing) return;
+  state.undoing = true;
+  try {
+    while (state.syncing) await new Promise(r => setTimeout(r, 150)); // an upload under way is finished first
+    const entries = (await store.all('entries')).filter(pick), visits = (await store.all('visits')).filter(pick);
+    const sentE = entries.filter(e => e.synced || e.tried).map(e => e.id), sentV = visits.filter(v => !v.dirty || v.tried).map(v => v.id);
+    if ((sentE.length || sentV.length) && !willSend()) return toast('These were already sent to the office. Undo needs internet: try again when you have signal.');
+    const goneV = sentV.length ? await removeSent('site_visits', sentV) : new Set(), goneE = sentE.length ? await removeSent('progress_entries', sentE) : new Set();
+    let n = 0, kept = 0;
+    for (const e of entries) {
+      if (sentE.includes(e.id) && !goneE.has(e.id)) { kept++; continue; }
+      for (let i = 0; i < (e.photo_count || 0); i++) await store.del('photos', `${e.id}/${i}`);
+      await store.del('entries', e.id);
+      const k = keyOf(e), r = state.remote.get(k); // the team's list may already hold it: put back what was there before
+      if (r && Date.parse(r.recorded_at) === Date.parse(e.recorded_at)) { if (e.prev) await store.put('remote', e.prev); else await store.del('remote', k); }
+      n++;
+    }
+    for (const v of visits) if (!sentV.includes(v.id) || goneV.has(v.id)) { await store.del('visits', v.id); n++; } else kept++;
+    if (saveId) await store.put('meta', Object.fromEntries(Object.entries(state.notYet).filter(([, x]) => x.save !== saveId)), 'notYet');
+    await loadLocal(); refreshSyncButton(); keepMapView(); render();
+    toast(kept ? `${n ? `${n} taken back. ` : ''}${kept} ${kept === 1 ? 'was' : 'were'} already reviewed by the office and stay${kept === 1 ? 's' : ''}. Record the right value instead.` : `Undone. ${n} ${n === 1 ? 'record' : 'records'} taken back.`);
+  } catch (e) { toast('Undo did not work: ' + e.message); }
+  finally { state.undoing = false; if (state.pushNext) push(); }
 }
 
 // ---------- Sync status ----------
@@ -121,10 +246,11 @@ async function refreshSyncButton() {
 }
 
 async function runSync({ auto = false } = {}) {
-  if (state.syncing) return;
+  if (state.syncing || state.undoing) { if (!auto) toast('Already syncing. Try again in a moment.'); return; }
   if (!isConfigured) { if (!auto) toast('Demo mode: updates stay on this phone until the server is set up.'); return; }
   state.syncing = true; state.syncError = null; refreshSyncButton();
   try {
+    await Promise.all([...waitingFixes]);
     const res = await syncNow(msg => { $('#syncLabel').textContent = msg; });
     await loadLocal();
     setTimeout(() => concernReminder().catch(() => {}), 3200); // after the sync message
@@ -134,12 +260,15 @@ async function runSync({ auto = false } = {}) {
     state.syncError = e.message;
     if (!auto || navigator.onLine) toast(e.message);
   } finally {
-    state.syncing = false; refreshSyncButton(); render();
+    state.checkedAt = Date.now(); state.syncing = false; refreshSyncButton(); keepMapView();
+    if (auto) softRender(); else render();
+    if (state.pushNext) push();
   }
 }
 
 async function maybeAutoSync() {
-  if (isConfigured && state.user && navigator.onLine && await isAutoSyncDue()) runSync({ auto: true });
+  if (isConfigured && state.user && navigator.onLine && await isAutoSyncDue() && Date.now() - (state.autoTried || 0) > 15 * 60000) { state.autoTried = Date.now(); runSync({ auto: true }); }
+  else lightSync();
 }
 
 // ---------- Views ----------
@@ -409,14 +538,16 @@ async function renderUpdates() {
   if (state.updView) return renderVoiceNotes();
   const entries = (await store.all('entries')).sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
   const pending = entries.filter(e => !e.synced);
-  const last = await lastSyncAt();
+  const [last, save] = await Promise.all([lastSyncAt(), lastSave()]);
+  if (state.tab !== 'updates' || state.updView) return;
+  const saveText = !save ? '' : [save.entries.length && `${save.entries.length} update${save.entries.length === 1 ? '' : 's'}`, save.visits.length && `${save.visits.length} “no change”`].filter(Boolean).join(' and ');
   const row = e => {
     const a = state.byId.get(e.activity_id) || { n: '(activity not in list)' };
     return `<div class="card" ${e.element_id ? `data-elact="${esc(e.element_id)}" data-act="${esc(e.activity_id)}"` : `data-open="${esc(e.activity_id)}"`} role="button" tabindex="0">
       <div class="id">${esc(e.activity_id)} · ${fmtTime(e.recorded_at)}</div>
       <div class="name">${e.element_id ? esc(state.net.byKey.get(e.element_id)?.n || e.element_id) + ' · ' : ''}${esc(a.n)}</div>
       <div class="meta">
-        <span class="tag ${e.synced ? 'synced' : 'local'}">${e.synced ? 'Synced' : 'Waiting to sync'}</span>
+        ${state.rejected.has(e.id) ? '<span class="tag over">Sent back by the office</span>' : `<span class="tag ${e.synced ? 'synced' : 'local'}">${e.synced ? 'Synced' : 'Waiting to sync'}</span>`}
         <span>${e.pct_complete}%</span>
         <span>Start ${fmtDate(e.actual_start)}</span><span>Finish ${fmtDate(e.actual_finish)}</span>
         ${e.photo_count ? `<span>${e.photo_count} photo${e.photo_count > 1 ? 's' : ''}</span>` : ''}
@@ -425,20 +556,39 @@ async function renderUpdates() {
     </div>`;
   };
   $('#view').innerHTML = `${updSwitch()}
+    ${sentBackHtml()}
+    ${save ? `<div class="section undo" style="margin-bottom:12px"><div><b>Last save</b><span class="hint">${saveText} · ${fmtTime(save.at)}</span></div><button class="btn" id="undoLast" type="button">Undo last save</button></div>` : ''}
     <div class="section" style="margin-bottom:12px">
       <div><b>${pending.length}</b> update${pending.length === 1 ? '' : 's'} waiting to sync · last sync ${fmtTime(last)}</div>
       <button class="btn primary block" id="syncHere" type="button">Sync now</button>
     </div>
     <div class="list">${entries.map(row).join('') || '<div class="empty">You have not recorded any progress yet.</div>'}</div>`;
-  bindUpdSwitch();
+  bindUpdSwitch(); bindSentBack();
+  $('#undoLast')?.addEventListener('click', () => { if (confirm(`Undo the last save (${saveText})?`)) undoSave(save.id); });
   $('#syncHere').onclick = () => runSync();
   $('#view').querySelectorAll('[data-elact]').forEach(c => c.addEventListener('click', async ev => { if (ev.target.closest('[data-del]')) return; state._entries = await store.all('entries'); openActivity(c.dataset.act, c.dataset.elact); }));
   $('#view').querySelectorAll('[data-del]').forEach(b => b.onclick = async ev => {
     ev.stopPropagation();
-    if (!confirm('Delete this update? It has not been synced yet.')) return;
-    const e = entries.find(x => x.id === b.dataset.del);
-    for (let i = 0; i < (e.photo_count || 0); i++) await store.del('photos', `${e.id}/${i}`);
-    await store.del('entries', e.id); await loadLocal(); refreshSyncButton(); render();
+    if (!confirm('Delete this update?')) return;
+    takeBack(x => x.id === b.dataset.del);
+  });
+}
+// ---------- Updates the office sent back ----------
+function sentBackHtml() {
+  if (!state.sentBack.length) return '';
+  return `<div class="section back" style="margin-bottom:12px"><h3>Sent back by the office (${state.sentBack.length})</h3>
+    <div class="hint">These do not count. The activity shows its progress from before. Correct it with a new update, or dismiss it.</div>
+    ${state.sentBack.slice(0, 30).map(e => `<div class="bk"><div class="name">${e.element_id ? esc(state.net.byKey.get(e.element_id)?.n || e.element_id) + ' · ' : ''}${esc(state.byId.get(e.activity_id).n)}</div>
+      <div class="why">${e.review_note ? `“${esc(e.review_note)}”` : 'No reason was given.'}</div>
+      <div class="hint">You recorded ${Number(e.pct_complete)}% on ${fmtTime(e.recorded_at)}${e.reviewed_at ? ` · sent back ${fmtTime(e.reviewed_at)}${state._people?.[e.reviewed_by]?.name ? ' by ' + esc(state._people[e.reviewed_by].name) : ''}` : ''}</div>
+      <div class="bkb"><button type="button" class="btn primary" data-fix="${esc(e.id)}">Correct it</button><button type="button" class="btn" data-drop="${esc(e.id)}">Dismiss</button></div></div>`).join('')}
+    ${state.sentBack.length > 30 ? `<div class="hint">and ${state.sentBack.length - 30} more</div>` : ''}</div>`;
+}
+function bindSentBack() {
+  $('#view').querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => { const e = state.rejected.get(b.dataset.fix); state._entries = await store.all('entries'); openActivity(e.activity_id, e.element_id); });
+  $('#view').querySelectorAll('[data-drop]').forEach(b => b.onclick = async () => {
+    try { localStorage.setItem(lsKey('rejectedSeen'), JSON.stringify([...seenRejected().filter(id => state.rejected.has(id)), b.dataset.drop])); } catch { /* private mode */ }
+    await loadLocal(); render();
   });
 }
 
@@ -456,7 +606,7 @@ async function renderSettings() {
     </div>
     <div class="section"><h3>Sync</h3>
       <div>Last sync: <b>${fmtTime(last)}</b></div>
-      <div class="hint">The app syncs by itself once a day when you open it with internet. Use Sync now any time, for example before leaving site.</div>
+      <div class="hint">Your updates upload by themselves after each save when there is internet. The team's progress downloads once a day, or when you tap Sync now.</div>
       <button class="btn primary" id="syncHere" type="button">Sync now</button>
     </div>
     <div class="section"><h3>Site map</h3>
@@ -576,7 +726,7 @@ function renderLogin() {
     $('#loginErr').textContent = '';
     const { data, error } = await supa.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
     if (error) { $('#loginErr').textContent = navigator.onLine ? error.message : 'No internet. Signing in needs a connection the first time.'; return; }
-    state.user = data.user; await loadMyProjects(supa, data.user.id); render(); maybeAutoSync();
+    state.user = data.user; state.checkedAt = 0; await loadMyProjects(supa, data.user.id); render(); maybeAutoSync();
   };
 }
 
@@ -624,6 +774,8 @@ function workGroups(keys) {
     g.left++;
     if (isDue(a, c)) { g.due.push(a); if (!c.at || c.at < fresh) g.stale++; }
   }
+  const R = roundNow();
+  for (const r of R?.values() || []) { const g = m.get(groupKey(r.st.items[0].a)); if (g) { g.rn = (g.rn || 0) + 1; if (r.covered) g.rc = (g.rc || 0) + 1; } }
   return [...m.values()].filter(g => g.acts.length).sort((x, y) => y.stale - x.stale || y.due.length - x.due.length || natural(x.name, y.name));
 }
 function agoText(at) {
@@ -634,21 +786,28 @@ function agoText(at) {
 async function renderMyWork() {
   const { list, people } = await concernCtx();
   if (state.tab !== 'mywork') return;
-  const groups = workGroups(myBuildings(people)), stale = groups.reduce((t, g) => t + g.stale, 0);
+  if (!roundReady()) loadMapData().then(() => { if (state.tab === 'mywork' && roundReady()) renderMyWork(); }).catch(() => {});
+  const groups = workGroups(myBuildings(people)), mine = new Set(groups.map(g => g.key)), inMine = st => !mine.size || mine.has(groupKey(st.items[0].a));
+  const R = roundNow(), round = R && [...R.values()].filter(r => inMine(r.st)), asks = R && questions().filter(q => inMine(q.st)).length;
   const over = list.filter(c => isOverdue(c) && isMine(c)).length;
   $('#view').innerHTML = `<div class="mywork">
     <h1>My work</h1>
     <div class="two"><button type="button" class="btn primary" id="mwNear">📍 Where I am</button><button type="button" class="btn" id="mwFind">🔍 Find activity</button></div>
-    ${groups.length ? `<div class="two mwtiles">
-      <div class="card"><b>${stale.toLocaleString()}</b><span>due activit${stale === 1 ? 'y' : 'ies'} with no update in the last ${MW_FRESH} days</span></div>
-      <button type="button" class="card" id="mwCon"><b class="${over ? 'bad' : ''}">${over}</b><span>of my concerns overdue</span></button></div>` : ''}
+    ${state.sentBack.length ? `<button type="button" class="card mwback" id="mwBack"><b>${state.sentBack.length} update${state.sentBack.length === 1 ? '' : 's'} sent back by the office</b><span>See why and correct ${state.sentBack.length === 1 ? 'it' : 'them'}</span></button>` : ''}
+    <div class="two mwtiles">
+      <button type="button" class="card" id="mwRound"><b>${round ? `${round.filter(r => r.covered).length} of ${round.length}` : '…'}</b><span>structures covered this week${groups.length ? ' in my buildings' : ''}</span></button>
+      <button type="button" class="card" id="mwAsk"><b>${asks ?? '…'}</b><span>quick question${asks === 1 ? '' : 's'}: finished or started by now?</span></button>
+      ${groups.length || over ? `<button type="button" class="card wide" id="mwCon"><b class="${over ? 'bad' : ''}">${over}</b><span>of my concerns overdue</span></button>` : ''}</div>
     <div class="mwhead"><h2>My buildings</h2>${groups.length ? '<button type="button" class="linkbtn" id="mwPick">Add or remove</button>' : ''}</div>
-    ${groups.length ? `<div class="list">${groups.map(g => `<button type="button" class="card mwb" data-g="${esc(g.key)}"><span><span class="name">${esc(g.name)}</span><span class="hint">${esc(g.area)} · ${agoText(g.at)}</span></span>
+    ${groups.length ? `<div class="list">${groups.map(g => `<button type="button" class="card mwb" data-g="${esc(g.key)}"><span><span class="name">${esc(g.name)}</span><span class="hint">${esc(g.area)} · ${agoText(g.at)}${g.rn ? `<br>${g.rc === g.rn ? '✓ All covered this week' : `${g.rc || 0} of ${g.rn} covered this week`}` : ''}</span></span>
         <span class="tag ${g.due.length ? 'A' : g.left ? 'N' : 'C'}">${g.due.length ? g.due.length + ' due' : g.left ? 'Nothing due' : 'Complete'}</span></button>`).join('')}</div>`
       : `<div class="section"><div>Choose the buildings you follow, and what is due in them shows here. A building you record progress on is added by itself.</div><button type="button" class="btn primary block" id="mwPick">Choose my buildings</button></div>`}
   </div>`;
   $('#mwNear').onclick = () => { state.nearOnOpen = true; state.tab = 'map'; render(); };
   $('#mwFind').onclick = () => { state.tab = 'activities'; render(); window.scrollTo(0, 0); $('#q')?.focus(); };
+  $('#mwBack')?.addEventListener('click', () => { state.tab = 'updates'; state.updView = ''; render(); window.scrollTo(0, 0); });
+  $('#mwRound').onclick = () => { if (roundNow()) { state.rv = null; openRound(mine.size ? '__mine' : ''); } else toast('The site map is still loading.'); };
+  $('#mwAsk').onclick = () => roundNow() ? openAsk() : toast('The site map is still loading.');
   $('#mwCon')?.addEventListener('click', () => { state.cf = { area: '', status: 'mine' }; state.tab = 'concerns'; render(); });
   $('#mwPick').onclick = () => openPickBuildings(people);
   $('#view').querySelectorAll('[data-g]').forEach(b => b.onclick = () => openWorkGroup(groups.find(g => g.key === b.dataset.g)));
@@ -688,6 +847,116 @@ function openPickBuildings(people) {
   });
   $('.close', sheet).onclick = $('#mwDone', sheet).onclick = () => sheet.close();
   showSheet();
+}
+
+// ---------- Weekly round (round.js) ----------
+const roundReady = () => !!(state.layout || state.noMap);
+const allStructures = () => state.structs || (state.structs = structuresOf({ layout: state.layout, net: state.net, activities: state.activities, byId: state.byId }));
+function roundNow() { // structure key -> { st, due, covered, how, at, by }; null while the map data is loading
+  if (!roundReady()) return null;
+  if (state.round && state.roundDay === todayISO()) return state.round;
+  const wk = weekOf(), from = wk.from.toISOString(), touched = new Map();
+  for (const [k, e] of state.remote) if (Date.parse(e.recorded_at) >= wk.from) touched.set(k, { at: e.recorded_at, by: e.recorded_by || 'team' });
+  for (const m of [state.local, state.localEl]) for (const [k, e] of m) if (!e._el && e.recorded_at >= from && !(touched.get(k)?.at > e.recorded_at)) touched.set(k, { at: e.recorded_at, by: 'me' });
+  const visits = latestVisits(state.visits.filter(v => Date.parse(v.visited_at) >= wk.from), id => !id || id === state.user?.id ? 'me' : state._people?.[id]?.name || 'team');
+  state.roundDay = todayISO();
+  return state.round = roundState(allStructures(), { status: (a, el) => progressOf(a, el).status, touched, visits, last: wk.last });
+}
+const roundText = r => `${r.how === 'nochange' ? 'No change' : 'Updated'} ${fmtTime(r.at)}${r.by ? ` by ${r.by}` : ''}`;
+// The structures behind an outline or element on the map; a building with parts stands for all its parts.
+function roundOf({ el, b, s }) {
+  const R = roundNow(); if (!R) return [];
+  if (el) return [R.get('e:' + el.k)].filter(Boolean);
+  if (s?.ids) return [R.get(`p:${b.id}:${s.part}`)].filter(Boolean);
+  return [...R.values()].filter(r => r.st.b?.id === b.id);
+}
+function roundHtml(it) {
+  const list = roundOf(it), left = list.filter(r => !r.covered);
+  if (!list.length) return '';
+  if (left.length) return `<div><button type="button" class="btn block" id="rNo">✓ No change this week</button><div class="hint">For the weekly round: checked, and nothing moved${left.length > 1 ? ` in its ${left.length} parts` : ''}. The progress stays as it is.</div></div>`;
+  return `<div class="rok">✓ Covered this week <span class="hint">${esc(roundText(list.reduce((m, r) => r.at > m.at ? r : m)))}</span></div>`;
+}
+function bindRound(sheet, it) {
+  $('#rNo', sheet)?.addEventListener('click', () => { const left = roundOf(it).filter(r => !r.covered).map(r => r.st); sheet.close(); noChange(left); });
+}
+const visitOf = (st, save) => ({ id: uuid(), structure: st.key, name: st.name, area: st.area || null, user_id: state.user?.id || null, visited_at: save.at, dirty: true, save_id: save.id });
+async function noChange(sts, quiet = false) {
+  if (!sts.length) return null;
+  const save = newSave();
+  await store.putMany('visits', sts.map(st => visitOf(st, save)));
+  await loadLocal(); refreshSyncButton(); state.mapView?.redraw(); drawRound();
+  if (!quiet) toast(`${sts.length === 1 ? sts[0].name : `${sts.length} structures`}: no change this week.`, { label: 'Undo', run: () => undoSave(save.id) });
+  if (state.tab === 'mywork') renderMyWork();
+  push();
+  return save;
+}
+async function openStructure(st) {
+  state._entries = await store.all('entries');
+  if (st.el) return openNetElement(st.el);
+  if (st.b) return openBuilding(st.s ? asPart(st.b, st.s) : st.b, st.s || null);
+  const acts = st.items.map(i => i.a);
+  openBulk({ id: st.key, name: st.name }, acts);
+}
+const myGroups = () => { const k = myBuildings(state._people); return k.size ? st => k.has(groupKey(st.items[0].a)) : null; };
+const roundAreas = () => uniq(allStructures(), 'area');
+// The list behind the counts: what is left first, with No change on each line.
+function openRound(scope) {
+  const V = state.rv || (state.rv = { scope, view: 'left', limit: 60 }), sheet = $('#sheet'), wk = weekOf(), mine = myGroups(), kept = new Set();
+  if (V.scope === '__mine' && !mine) V.scope = '';
+  const draw = () => {
+    const all = [...roundNow().values()].filter(r => V.scope === '__mine' ? mine(r.st) : !V.scope || r.st.area === V.scope);
+    const cov = all.filter(r => r.covered), left = all.length - cov.length;
+    const list = (V.view === 'left' ? all.filter(r => !r.covered || kept.has(r.st.key)) : cov).sort((x, y) => natural(x.st.area, y.st.area) || !!x.st.el - !!y.st.el || natural(x.st.sub || '', y.st.sub || '') || natural(x.st.name, y.st.name));
+    const top = sheet.scrollTop;
+    sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Weekly round</h2><div class="hint">${fmtDate(wk.first)} to ${fmtDate(wk.last)}. Structures with work under way or due to start this week.</div></div><button class="close" type="button" aria-label="Close">×</button></div>
+      <div class="body round"><select id="rArea" aria-label="Area">${[mine && ['__mine', 'My buildings'], ['', 'All areas'], ...roundAreas().map(a => [a, a])].filter(Boolean).map(([k, l]) => `<option value="${esc(k)}" ${k === V.scope ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <div class="rsum"><b>${cov.length} of ${all.length} covered</b><div class="bar"><i style="width:${all.length ? cov.length / all.length * 100 : 0}%"></i></div></div>
+        <div class="chips"><button type="button" data-rv="left" class="${V.view === 'left' ? 'on' : ''}">Left (${left})</button><button type="button" data-rv="cov" class="${V.view === 'cov' ? 'on' : ''}">Covered (${cov.length})</button></div>
+        <div class="hint">The team's checks are as of your last sync.</div>
+        <div class="list">${list.slice(0, V.limit).map(r => `<div class="card rrow"><button type="button" class="ropen" data-ro="${esc(r.st.key)}"><span class="name">${esc(r.st.name)}</span><span class="hint">${esc([r.st.area, r.st.sub].filter(Boolean).join(' · '))}<br>${r.covered ? '✓ ' + esc(roundText(r)) : `${r.due.length} activit${r.due.length === 1 ? 'y' : 'ies'} open`}</span></button>
+          ${!r.covered ? `<button type="button" class="btn" data-rn="${esc(r.st.key)}">No change</button>` : kept.has(r.st.key) ? `<button type="button" class="btn" data-ru="${esc(r.st.key)}">Undo</button>` : ''}</div>`).join('') || `<div class="empty">${V.view === 'left' ? 'Everything here is covered this week.' : 'Nothing is covered yet this week.'}</div>`}</div>
+        ${list.length > V.limit ? `<button type="button" class="btn block" id="rMore">Show more (${list.length - V.limit} left)</button>` : ''}</div>`;
+    sheet.scrollTop = top;
+    $('.close', sheet).onclick = () => sheet.close();
+    $('#rArea', sheet).onchange = e => { V.scope = e.target.value; V.limit = 60; kept.clear(); draw(); };
+    sheet.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { V.view = b.dataset.rv; V.limit = 60; kept.clear(); draw(); });
+    $('#rMore', sheet)?.addEventListener('click', () => { V.limit += 60; draw(); });
+    sheet.querySelectorAll('[data-ro]').forEach(b => b.onclick = () => openStructure(roundNow().get(b.dataset.ro).st));
+    sheet.querySelectorAll('[data-rn]').forEach(b => b.onclick = async () => { b.disabled = true; const k = b.dataset.rn; kept.add(k); await noChange([roundNow().get(k).st], true); if (sheet.contains(b)) draw(); });
+    sheet.querySelectorAll('[data-ru]').forEach(b => b.onclick = async () => { b.disabled = true; const k = b.dataset.ru, v = state.visits.filter(x => x.structure === k && x.save_id).sort((x, y) => y.visited_at.localeCompare(x.visited_at))[0]; if (v) await undoSave(v.save_id); if (sheet.contains(b)) draw(); });
+  };
+  draw(); showSheet();
+}
+
+// ---------- Quick confirm (confirm.js) ----------
+const questions = () => confirmQuestions(allStructures(), { prog: progressOf, notYet: state.notYet, today: todayISO(), weekFrom: weekOf().from.toISOString() });
+function openAsk() {
+  openConfirm({ sheet: $('#sheet'), show: () => showSheet(), view: state.askView || (state.askView = {}), all: questions, areas: roundAreas(), mine: myGroups(), fmtDate,
+    near: async () => {
+      const cal = await getCalibration();
+      if (!cal) throw new Error('The map is not calibrated yet. Go to Settings > Calibrate map.');
+      const pos = await averagePosition(4), [x, y] = gpsToGrid(cal, pos.lat, pos.lng), R = 50;
+      const near = [...nearby(state.layout?.buildings || [], x, y, R).flatMap(({ b, s, d }) => (s.el ? ['e:' + s.el] : s.ids ? [`p:${b.id}:${s.part}`] : ['b:' + b.id]).map(k => [k, d])), ...nearbyNet(state.net.elements, x, y, R).map(({ e, d }) => ['e:' + e.k, d])];
+      return [...new Set(near.sort((p, q) => p[1] - q[1]).map(n => n[0]))];
+    },
+    onSave: async (list, done) => {
+      const save = newSave(), notYet = { ...state.notYet }, hit = new Set(), checked = new Map(); let n = 0;
+      for (const { q, r, v } of list) {
+        if (v.none) { checked.set(q.st.key, q.st); continue; }
+        await putBulkEntry(save, q.a, q.el, { c: q.c, pct: v.pct, start: v.start, finish: v.finish }, {});
+        hit.add(q.st.key); done(q); n++;
+      }
+      // "Not yet": somebody looked, so the structure is covered for the week and the question comes back next week
+      const seen = [...checked.values()].filter(st => !hit.has(st.key));
+      await store.putMany('visits', seen.map(st => visitOf(st, save)));
+      const from = weekOf().from.toISOString();
+      for (const k in notYet) if (notYet[k].at < from) delete notYet[k];
+      for (const { q, r } of list) if (r.ans === 'no') notYet[q.key] = { at: save.at, save: save.id };
+      await store.put('meta', notYet, 'notYet');
+      state.askView.ans.clear(); $('#sheet').close();
+      if (n) await afterSave(save, n);
+      else { await loadLocal(); refreshSyncButton(); render(); toast(`${list.length} answer${list.length === 1 ? '' : 's'} saved. Nothing changed in the progress.`, { label: 'Undo', run: () => undoSave(save.id) }); push(); }
+    } });
 }
 
 // ---------- Dashboard (shared with the office page: js/dashboard.js) ----------
@@ -803,7 +1072,7 @@ function openConcernForm() {
   const areas = uniq(state.activities, 'a');
   const sel = { general: false, areas: new Set(), buildings: new Set() };
   const photos = [];
-  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>New area of concern</h2><div class="hint">Saved on this phone, shared with the team at the next sync.</div></div>
+  sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>New area of concern</h2><div class="hint">Saved on this phone and shared with the team when there is internet.</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <form class="body cform" id="cForm" novalidate>
       ${canRecord ? '<div class="field" style="display:grid;gap:6px"><button class="btn block" id="cRec" type="button">🎙 Record this concern as a voice note</button><div id="cVoice"></div></div>' : ''}
@@ -870,19 +1139,19 @@ function openConcernForm() {
     if (problem) { $('#formErr', sheet).textContent = problem; return; }
     $('#saveBtn', sheet).disabled = true; $('#saveBtn', sheet).textContent = 'Saving…';
     if (!title) title = `Voice note: ${scopeText({ general: sel.general, areas: [...sel.areas], buildings: [...sel.buildings] })}`.slice(0, 200);
-    const pos = await getPosition();
     const c = {
       id: uuid(), title, details: $('#cDetails', sheet).value.trim(), general: sel.general,
       areas: sel.general ? [] : [...sel.areas], buildings: sel.general ? [] : [...sel.buildings],
-      photo_count: photos.length, photo_paths: [], lat: pos?.lat ?? null, lng: pos?.lng ?? null,
+      photo_count: photos.length, photo_paths: [], lat: null, lng: null,
       status: 'open', user_id: state.user?.id || null, created_at: new Date().toISOString(), dirty: true, isNew: true,
       ...readOwnerDue(sheet), ...(voice ? { voice_mime: voice.mime, voice_seconds: voice.seconds } : {}),
     };
     if (voice) await store.put('audio', voice.blob, c.id);
     for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i].blob, `c:${c.id}/${i}`);
     await store.put('concerns', c);
-    close(); refreshSyncButton(); state.tab = 'concerns'; render();
-    toast('Concern saved. It will be shared at the next sync.');
+    addPosition('concerns', x => x.id === c.id && x.isNew);
+    close(); refreshSyncButton(); state.tab = 'concerns'; render(); push();
+    toast(willSend() ? 'Concern saved. Sharing it with the team…' : 'Concern saved. It is shared when there is internet.');
   };
   drawScope();
   showSheet();
@@ -924,7 +1193,7 @@ async function openConcern(c) {
   } else if (c.photo_paths?.length) host.insertAdjacentHTML('beforeend', '<div class="hint">Photos show when you are online.</div>');
   $('#cAssign', sheet)?.addEventListener('click', async () => {
     await store.put('concerns', { ...c, ...readOwnerDue(sheet, people), dirty: true, assignChanged: !c.isNew });
-    sheet.close(); refreshSyncButton(); render(); toast('Saved. It updates for everyone at the next sync.');
+    sheet.close(); refreshSyncButton(); render(); push(); toast('Saved. It updates for everyone when there is internet.');
   });
   $('#cToggle', sheet)?.addEventListener('click', async () => {
     const closing = c.status === 'open';
@@ -933,8 +1202,8 @@ async function openConcern(c) {
     if (c.isNew) upd.statusChanged = false; // a new concern is uploaded with its final status below
     if (c.isNew && closing) { upd.statusChanged = true; }
     await store.put('concerns', upd);
-    sheet.close(); refreshSyncButton(); render();
-    toast(closing ? 'Marked as closed. It updates for everyone at the next sync.' : 'Reopened.');
+    sheet.close(); refreshSyncButton(); render(); push();
+    toast(closing ? 'Marked as closed. It updates for everyone when there is internet.' : 'Reopened.');
   });
   showSheet();
 }
@@ -953,6 +1222,8 @@ function openActivity(id, elId = null) {
     <div class="head"><div style="flex:1"><div class="id" style="font-size:12px;color:var(--muted)">${esc(a.id)}</div><h2>${el ? esc(el.n) + ' · ' : ''}${esc(a.n)}</h2>${el ? `<div class="hint">Progress for this ${esc(el.t.toLowerCase())} only. The P6 activity % is worked out from all its elements.</div>` : ''}</div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <form class="body" id="entryForm" novalidate>
+      ${(e => !e ? '' : `<div class="section back"><b>Sent back by the office</b><div class="why">${e.review_note ? `“${esc(e.review_note)}”` : 'No reason was given.'}</div>
+        <div class="hint">You recorded ${Number(e.pct_complete)}%${e.actual_start ? `, start ${fmtDate(e.actual_start)}` : ''}${e.actual_finish ? `, finish ${fmtDate(e.actual_finish)}` : ''}. It does not count: the values below are from before it.</div></div>`)(state.sentBack.find(e => e.activity_id === a.id && (e.element_id || null) === elId))}
       <dl class="facts">
         <dt>Area</dt><dd>${esc(a.a)}</dd>
         <dt>Building</dt><dd>${esc(a.b)}</dd>
@@ -1044,20 +1315,11 @@ function openActivity(id, elId = null) {
     err.textContent = '';
     $('#saveBtn', sheet).disabled = true;
     $('#saveBtn', sheet).textContent = 'Saving…';
-    const pos = await getPosition();
-    const entry = {
-      id: uuid(), activity_id: a.id, element_id: elId || null,
-      actual_start: start.value || null, actual_finish: finish.value || null, pct_complete: p,
-      remaining_days: rd, note: $('#note', sheet).value.trim(), photo_count: photos.length,
-      lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null,
-      recorded_at: new Date().toISOString(), synced: false, user_email: state.user?.email || null,
-    };
-    for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i].blob, `${entry.id}/${i}`);
-    await store.put('entries', entry);
-    await loadLocal();
+    const save = newSave();
+    await putEntry(save, { activity_id: a.id, element_id: elId || null, actual_start: start.value || null, actual_finish: finish.value || null, pct_complete: p,
+      remaining_days: rd, note: $('#note', sheet).value }, photos.map(x => x.blob));
     close();
-    refreshSyncButton(); render();
-    toast('Saved on this phone. It will upload at the next sync.');
+    await afterSave(save, 1);
   };
   showSheet();
 }
@@ -1077,10 +1339,12 @@ function historyHtml(id, elId = null) {
   const mine = [...(state._entries || [])].filter(e => e.activity_id === id && (e.element_id || null) === elId);
   if (!mine.length) return '';
   return `<div class="field" style="display:grid;gap:6px"><b style="font-size:14px">My earlier updates</b><div class="history">${
-    mine.map(e => `<div class="item">${fmtTime(e.recorded_at)} · ${e.pct_complete}%${e.remaining_days != null ? ` · ${e.remaining_days} d left` : ''} · ${e.synced ? 'synced' : 'not synced'}${e.note ? ' · ' + esc(e.note) : ''}</div>`).join('')}</div></div>`;
+    mine.map(e => `<div class="item">${fmtTime(e.recorded_at)} · ${e.pct_complete}%${e.remaining_days != null ? ` · ${e.remaining_days} d left` : ''} · ${state.rejected.has(e.id) ? 'sent back by the office' : e.synced ? 'synced' : 'not synced'}${e.note ? ' · ' + esc(e.note) : ''}</div>`).join('')}</div></div>`;
 }
 
 function getPosition() {
+  const live = tracker.pos; // the map follows the position already
+  if (live && Date.now() - live.at < 30000) return Promise.resolve({ lat: live.lat, lng: live.lng, acc: live.acc });
   if (!navigator.geolocation) return Promise.resolve(null);
   return new Promise(resolve => {
     const done = v => { clearTimeout(t); resolve(v); };
@@ -1139,7 +1403,7 @@ function bindPhoto(sheet, { area, name, left, all, el = null }) {
   $('#bPhoto', sheet).onchange = async e => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
-    try { await openPhotoLabel(file, { id: uuid(), area, name, activities: [...left, ...byStart(all.filter(a => !left.includes(a)), el)].map(a => a.n), toast, onKept: refreshSyncButton }); }
+    try { await openPhotoLabel(file, { id: uuid(), area, name, activities: [...left, ...byStart(all.filter(a => !left.includes(a)), el)].map(a => a.n), toast, onKept: () => { refreshSyncButton(); push(); } }); }
     catch { toast('Could not read that photo'); }
   };
 }
@@ -1163,7 +1427,7 @@ function openNetElement(el, at = null) {
       ${piece ? `<div class="hint"><b>${piece.kind} in ${esc(zname)}.</b> The tracking sheet tracks this zone's ${piece.kind === 'Pipe' ? 'pipes' : 'manholes and chambers'} as one item, so the progress below is for all of them together.</div>` : ''}
       <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z && !piece ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => netElProgress(el, o)))}</div>
     <button class="close" type="button" aria-label="Close">×</button></div>
-    <div class="body">${PHOTO_BTN}${acts.length ? `<div class="ebulk"><button type="button" class="btn primary block" id="eBulk">✎ Update all activities (${acts.length})</button>${state.bulk?.get(el.k)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
+    <div class="body">${PHOTO_BTN}${roundHtml({ el })}${acts.length ? `<div class="ebulk"><button type="button" class="btn primary block" id="eBulk">✎ Update all activities (${acts.length})</button>${state.bulk?.get(el.k)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
       <div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
       return `<button class="card" type="button" data-elact="${esc(el.k)}" data-act="${esc(a.id)}">
@@ -1182,6 +1446,7 @@ function openNetElement(el, at = null) {
     sheet.querySelectorAll('[data-sib]').forEach(b => b.onclick = () => openNetElement(state.net.byKey.get(b.dataset.sib)));
   }
   $('.close', sheet).onclick = () => sheet.close();
+  bindRound(sheet, { el });
   bindPhoto(sheet, { area: elArea(el), name: elPhotoName(el, piece), left: acts, all, el });
   $('#eBulk', sheet)?.addEventListener('click', () => { keepMapView(); openBulk({ id: el.k, name: el.n }, all, el); });
   bindElCards(sheet);
@@ -1232,8 +1497,36 @@ function laColorIds(ids) {
   return p >= 99.9 ? LA_COLORS[3][0] : p > 0 ? LA_COLORS[2][0] : LA_COLORS[1][0];
 }
 const isLA = () => state.tab === 'map' && (state.mapMode === 'la');
-const colorFor = b => isLA() ? laColorIds(b.ids) : colorOf(o => buildingProgress(b, o));
-const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorOf(o => netElProgress(el, o))) : colorFor(asPart(b, s)); };
+// Weekly round mode: covered this week or not; "only left" fades what is covered.
+const isWk = () => state.tab === 'map' && state.mapMode === 'wk';
+const WK_COLORS = [['#d9534f', 'Not checked yet'], ['#2e9e5b', '✓ Covered this week'], ['#dfe3e9', 'Nothing due this week']];
+function wkColor(it) {
+  const l = roundOf(it);
+  return !l.length ? WK_COLORS[2][0] : l.some(r => !r.covered) ? WK_COLORS[0][0] : state.onlyLeft ? WK_COLORS[2][0] : WK_COLORS[1][0];
+}
+const mapRound = () => { // the structures in the area and works chosen on the map
+  const all = [...roundNow()?.values() || []], kind = state.mapKind || '', ar = areaName(state.mapArea), some = roundAreas().includes(ar);
+  return { name: some ? state.mapArea === 'HV' ? 'High Voltage' : state.mapArea : 'All areas', area: some ? ar : '', list: all.filter(r => (!some || r.st.area === ar) && (!kind || (r.st.el || r.st.b)?.kind === kind)) };
+};
+function drawRound() { // ticks on the map, and the bar with the count
+  if (state.tab !== 'map' || !state.mapView) return;
+  const marks = [];
+  if (isWk() && !state.onlyLeft) for (const r of roundNow()?.values() || []) {
+    if (!r.covered) continue;
+    const { el, b, s } = r.st;
+    if (el) {
+      const at = el.p || (el.l || el.ls?.[0])?.reduce((m, q, i, l) => i === l.length >> 1 ? (l.length === 2 ? [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2] : q) : m, null) || el.ps?.[0];
+      if (at && !el.hide) marks.push({ x: at[0], y: at[1], k: el.kind, net: true });
+    } else if (b) {
+      const pts = s ? s.pts : b.shapes.flatMap(q => q.ids ? [] : q.pts);
+      if (pts.length) marks.push({ x: Math.max(...pts.map(q => q[0])), y: Math.max(...pts.map(q => q[1])), k: b.kind });
+    }
+  }
+  state.mapView.marks(marks);
+  drawOutBar();
+}
+const colorFor = b => isWk() ? wkColor({ b }) : isLA() ? laColorIds(b.ids) : colorOf(o => buildingProgress(b, o));
+const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); if (isWk()) return wkColor(el ? { el } : { b, s }); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorOf(o => netElProgress(el, o))) : colorFor(asPart(b, s)); };
 
 // ---------- Status without some activities ----------
 // state.mapOut holds the work steps (steps.js) left out when the map works out a status, so that a manhole missing only
@@ -1285,6 +1578,14 @@ const moreText = n => `${n} more complete`;
 function drawOutBar() {
   const bar = $('#mapOut');
   if (!bar) return;
+  if (isWk()) {
+    const { name, area, list } = mapRound(), n = list.filter(r => r.covered).length, left = list.length - n;
+    bar.hidden = !!state.calib;
+    bar.innerHTML = `<button type="button" id="wkList"><b>${esc(name)}: ${n} of ${list.length} covered</b> · List</button><button type="button" id="wkLeft" class="${state.onlyLeft ? 'on' : ''}" aria-pressed="${!!state.onlyLeft}">Show only the ${left} left</button>`;
+    $('#wkList').onclick = () => { state.rv = null; openRound(area); };
+    $('#wkLeft').onclick = () => { state.onlyLeft = !state.onlyLeft; state.mapView?.redraw(); drawRound(); };
+    return;
+  }
   const out = mapOut(), names = out ? outNames(out) : [];
   bar.hidden = isLA() || !!state.calib;
   bar.innerHTML = `<button type="button" id="outOpen" class="${out ? 'on' : ''}">${out ? `Without ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` + ${names.length - 2}` : ''} · ${moreText(moreComplete(out))}` : 'Status without…'}</button>${out ? '<button type="button" id="outClear" aria-label="Count all activities again">×</button>' : ''}`;
@@ -1337,14 +1638,14 @@ async function loadMapData() {
   await loadDashData().catch(() => {});
   if (!state.layout) {
     const lr = await fetch(dataUrl('layout.json'));
-    if (!lr.ok) return null; // project without a map yet
+    if (!lr.ok) { state.noMap = lr.status === 404; return null; } // project without a map yet
     const L = await lr.json();
     state.dnames = await fetch(dataUrl('dxf-names.json')).then(r => r.ok ? r.json() : null).catch(() => null);
     state.drawnEls = new Set(L.buildings.flatMap(b => b.shapes.map(s => s.el).filter(Boolean)));
     // Layer of each shape for the Buildings / Raceways / Infra filter
     for (const b of L.buildings) b.kind = /^(Manholes|Duct bank|Handholes|Joint bay|Direct buried)|Duct Banks and Manholes|Trench/i.test(b.name) ? 'r' : /(network|sump|Valve chamber|Pit Pump|Septic|^Circulating water \d)/i.test(b.name) ? 'i' : 'b';
     for (const e of state.net.elements) e.kind = /^Raceways/i.test(e.net) ? 'r' : 'i';
-    state.layout = L;
+    state.layout = L; state.structs = state.round = null;
   }
   return state.layout;
 }
@@ -1355,13 +1656,13 @@ async function renderMap() {
   if (!L) { $('#view').innerHTML = `<div class="empty">The ${esc(PROJECT.name)} site map is not added yet. It will appear here once the coordination drawing is linked to the schedule. Use the Activities tab meanwhile.</div>`; return; }
   const area = L.areas.find(x => x.name === state.mapArea);
   $('#view').innerHTML = `<div class="map-wrap ${isLA() ? 'la' : ''}" id="mapWrap">
-    <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')]].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')], ['wk', 'Weekly round']].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.filter(x => !x.plan).map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
     <div class="map-areas map-kinds" id="mapKinds">${KINDS.filter(([k]) => !k || L.buildings.some(b => b.kind === k) || state.net.elements.some(e => e.kind === k)).map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="map-areas map-out" id="mapOut"></div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
-    <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + `<div id="outLegend" hidden><i style="background:${OUT_COLOR}"></i>Only left-out work</div>`}</div>
+    <div class="map-legend">${isWk() ? WK_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + `<div id="outLegend" hidden><i style="background:${OUT_COLOR}"></i>Only left-out work</div>`}</div>
     <div class="map-credit" id="mapCredit" hidden>${esc(SAT_CREDIT)}</div>
     <div class="map-pick" id="mapPick" hidden></div>
     <div class="map-tools"><button class="me-note" id="meNote" type="button" hidden></button><button class="btn" id="pickBtn" type="button">Select several</button>${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
@@ -1372,7 +1673,7 @@ async function renderMap() {
     bounds: [L.bounds[0], Math.min(L.bounds[1], ...L.areas.map(x => x.bounds[1])), L.bounds[2], Math.max(L.bounds[3], ...L.areas.map(x => x.bounds[3]))],
     buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape, dnames: state.dnames,
     start: state.mapView0 || (area ? area.bounds : L.bounds),
-    network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => colorOf(o => netElProgress(el, o)),
+    network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => isWk() ? wkColor({ el }) : colorOf(o => netElProgress(el, o)),
     onTapNet: (el, x, y) => state.multi ? pickStructure({ el }) : openNetElement(el, x == null ? null : [x, y]),
     onTapShape: (b, s) => { if (state.multi) return pickStructure(s.el && state.net.byKey.has(s.el) ? { el: state.net.byKey.get(s.el) } : { b, s }); state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s), s); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
@@ -1394,13 +1695,14 @@ async function renderMap() {
     $('#mapAreas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
     const ar = L.areas.find(x => x.name === btn.dataset.area);
     state.mapView.fit(ar ? ar.bounds : L.bounds);
+    drawOutBar();
     mapToFilters();
   });
   $('#nearMe').onclick = nearMe;
   trackMe();
   $('#pickBtn').onclick = startPicking;
   drawPickBar();
-  drawOutBar();
+  drawRound();
   if ($('#satBtn')) {
     $('#satBtn').onclick = () => { const on = !satOn(); try { localStorage.setItem(lsKey('satellite'), on ? '1' : ''); } catch { /* private mode */ } state.satOn = on; applySatellite(true); };
     applySatellite(false);
@@ -1436,7 +1738,7 @@ function openBuilding(b, at = null) { // at: the outline that was tapped
   const val = state.dash?.values;
   const vTot = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0), 0) : 0;
   const vAct = val ? acts.reduce((t, a) => t + (val[a.id]?.[0] || 0) * Math.min(100, cur.get(a.id).pct) / 100, 0) : 0;
-  const items = groupItems(acts), own = bulkActs(acts).length;
+  const items = groupItems(acts), own = bulkActs(acts).length, rit = b.whole ? { b: b.whole, s: b.shapes[0] } : { b };
   const piece = items.length && at && !at.ids && !at.el && at.label && !/\(drawing\)/.test(at.label) ? at.label : '';
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>${esc(piece || b.name)}</h2>
@@ -1444,7 +1746,7 @@ function openBuilding(b, at = null) { // at: the outline that was tapped
       <div class="hint">${esc(b.area)}${b.whole ? ` · part of ${esc(b.whole.name)} <button class="link" type="button" data-whole>show all ${b.whole.shapes.length} parts</button>` : ''}${!b.whole && b.shapes.length > 1 ? ' · ' + b.shapes.length + (b.kind === 'i' ? ' chambers / pits on the layout' : ' foundations on the layout') : ''}${els ? ' · ' + els + ' network elements' : ''}</div></div>
       <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">
-      ${PHOTO_BTN}
+      ${PHOTO_BTN}${roundHtml(rit)}
       ${items.length ? `<div><button type="button" class="btn ${own ? '' : 'primary'} block" id="bGroup">✎ Update all activities of its ${items.length} network item${items.length === 1 ? '' : 's'}</button><div class="hint">${state.groups?.get(b.id)?.rows.size ? 'You have changes here that are not saved yet.' : 'One % and date per activity. You choose which items take it.'}</div></div>` : ''}
       <dl class="facts">
         <dt>Progress</dt><dd><b>${p == null ? '–' : Math.round(p) + '%'}</b> ${b.range ? `(${b.part_note || `${b.range[0]}–${b.range[1]}% of the activities' average`})` : `average of ${acts.length} activities`}
@@ -1474,6 +1776,7 @@ function openBuilding(b, at = null) { // at: the outline that was tapped
     M.items = new Map(items.map(el => ['e:' + el.k, { el }]));
     state.groups.set(b.id, M); keepMapView(); openMulti(M);
   });
+  bindRound(sheet, rit);
   bindPhoto(sheet, { area: b.area === 'HV' ? 'High Voltage' : b.area, name: piece || b.name, left, all: acts });
   $('#bVoice', sheet)?.addEventListener('click', e => buildingVoice(b, acts, e.currentTarget));
   drawBuildingNotes(b);
@@ -1506,7 +1809,7 @@ async function drawBuildingNotes(b) {
           user_id: state.user?.id || null, recorded_at: new Date().toISOString(), uploaded: false, dirty: true };
         await store.put('audio', v.blob, n.id);
         await store.put('voice', n);
-        refreshSyncButton(); toast('Voice note saved. The team can hear it after the next sync.');
+        refreshSyncButton(); push(); toast(willSend() ? 'Voice note saved. Sending it to the team…' : 'Voice note saved. The team hears it when there is internet.');
         return drawBuildingNotes(b);
       }
     } catch (err) { toast(err.message || 'The voice note could not be saved.'); }
@@ -1517,7 +1820,7 @@ async function drawBuildingNotes(b) {
     const n = await store.get('voice', x.dataset.vdel);
     if (n?.uploaded) { await store.put('voice', { ...n, deleted: true, dirty: true }); await store.del('audio', n.id); }
     else if (n) await dropNote(n.id);
-    refreshSyncButton(); drawBuildingNotes(b);
+    refreshSyncButton(); push(); drawBuildingNotes(b);
   });
 }
 function laListHtml(acts) {
@@ -1561,13 +1864,8 @@ function bulkValues(a, r = {}, day, el = null, sug = null, startFor = null) {
     finish && finish < start ? `Finish ${fmtDate(finish)} is before the start ${fmtDate(start)}. Change one of the dates.` : '';
   return { c, pct, start, finish, changed, problem };
 }
-async function putBulkEntry(a, el, { c, pct, start, finish }, { note, photos = [] }, pos, now) {
-  const id = uuid();
-  for (let i = 0; i < photos.length; i++) await store.put('photos', photos[i], `${id}/${i}`);
-  await store.put('entries', { id, activity_id: a.id, element_id: el ? el.k : null, actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct),
-    remaining_days: pct >= 100 ? null : c.rem ?? null, note: (note || '').trim(), photo_count: photos.length,
-    lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null, recorded_at: now, synced: false, user_email: state.user?.email || null });
-}
+const putBulkEntry = (save, a, el, { c, pct, start, finish }, { note, photos = [] }) => putEntry(save, { activity_id: a.id, element_id: el ? el.k : null,
+  actual_start: start || null, actual_finish: finish || null, pct_complete: Number(pct), remaining_days: pct >= 100 ? null : c.rem ?? null, note }, photos);
 // Links and baseline durations for the suggested dates, fetched once.
 const loadBackdate = () => state.backP || (state.backP = fetch(dataUrl('links.json')).then(r => { if (!r.ok) throw new Error('links'); return r.json(); }).then(makeBackdate).catch(() => { state.backP = null; return null; }));
 // all: the activities to list; scope: every activity of the structure, for the suggested dates
@@ -1581,6 +1879,7 @@ function openBulk(b, all, el = null, scope = all) {
   const D = drafts.get(b.id) || { day: todayISO(), rows: new Map() };
   drafts.set(b.id, D);
   let posP = null, saving = false, back = null, sugs = new Map();
+  const save = newSave();
   const share = id => el ? state.net.byAct.get(id)?.length || 1 : 1;
   const own1 = (a, sug) => bulkValues(a, D.rows.get(a.id), D.day, el, sug, back && (f => back.startFor(a.id, f, share(a.id))));
   const val = a => own1(a, sugs.get(a.id));
@@ -1714,13 +2013,13 @@ function openBulk(b, all, el = null, scope = all) {
     const skipped = acts.filter(pending).length;
     saving = true; $('#bSave', sheet).disabled = true; $('#bSave', sheet).textContent = 'Saving…';
     try {
-      const pos = await (posP || getPosition()), now = new Date().toISOString();
+      save.at = new Date().toISOString();
       for (const { a, r, c, pct, start, finish } of pick) {
-        await putBulkEntry(a, el, { c, pct, start, finish }, r, pos, now);
+        await putBulkEntry(save, a, el, { c, pct, start, finish }, r);
         D.rows.delete(a.id); // saved: a retry after a failure must not save it twice
       }
-      await loadLocal(); tidy(); sheet.close(); refreshSyncButton(); keepMapView(); render();
-      toast(`Saved ${pick.length} update${pick.length === 1 ? '' : 's'} on this phone. ${skipped ? `${skipped} suggested date${skipped === 1 ? ' was' : 's were'} not saved: open this screen again to check ${skipped === 1 ? 'it' : 'them'}.` : 'They upload at the next sync.'}`);
+      tidy(); sheet.close();
+      await afterSave(save, pick.length, { posP, text: skipped ? `${skipped} suggested date${skipped === 1 ? ' was' : 's were'} not saved: open this screen again to check ${skipped === 1 ? 'it' : 'them'}.` : '' });
     } catch (err) {
       saving = false; await loadLocal(); drawAll();
       $('#bErr', sheet).textContent = 'Could not save everything: ' + (err?.message || 'storage error') + '. Tap Save to try again.';
@@ -1738,10 +2037,12 @@ function openBulk(b, all, el = null, scope = all) {
 function startPicking() {
   state.multi = { items: new Map(), day: todayISO(), rows: new Map() };
   if ($('#sheet').open) $('#sheet').close();
+  $('#toast').classList.remove('show', 'act'); // it would cover the bar at the bottom
   drawPickBar();
 }
 const pickName = it => it.el ? it.el.n : asPart(it.b, it.s).name;
 const pickActs = it => (it.el ? it.el.a.map(x => x[0]) : asPart(it.b, it.s).ids).map(id => state.byId.get(id)).filter(Boolean);
+const pickedLeft = () => [...new Map([...state.multi.items.values()].flatMap(roundOf).filter(r => !r.covered).map(r => [r.st.key, r.st])).values()];
 function drawPickBar() {
   const M = state.multi, bar = $('#mapPick');
   if (!bar) return;
@@ -1752,8 +2053,9 @@ function drawPickBar() {
   const n = M.items.size;
   bar.innerHTML = `<div><b>${n ? `${n} selected` : 'Tap the structures that take the same update'}</b>
       <span class="hint">${n ? esc([...M.items.values()].map(pickName).join(', ')) : 'Manholes, duct banks, pipes or buildings. Tap one again to remove it.'}</span></div>
-    <div class="row"><button type="button" class="btn" id="pickCancel">Cancel</button><button type="button" class="btn primary" id="pickGo" ${n ? '' : 'disabled'}>Update ${n || ''} together</button></div>`;
+    <div class="row"><button type="button" class="btn" id="pickCancel">Cancel</button><button type="button" class="btn" id="pickNo" ${n && pickedLeft().length ? '' : 'disabled'}>No change</button><button type="button" class="btn primary" id="pickGo" ${n ? '' : 'disabled'}>Update ${n || ''} together</button></div>`;
   $('#pickCancel').onclick = () => { state.multi = null; drawPickBar(); };
+  $('#pickNo').onclick = () => { const l = pickedLeft(); state.multi = null; drawPickBar(); noChange(l); };
   $('#pickGo').onclick = () => { keepMapView(); openMulti(); };
 }
 function pickStructure({ el, b, s }) {
@@ -1793,7 +2095,7 @@ function multiSteps(items) {
 function openMulti(M = state.multi) { // the structures selected on the map, or the items of one group (M.group)
   const items = [...M.items.values()], steps = multiSteps(items), byKey = new Map(steps.map(s => [s.key, s]));
   const common = steps.filter(s => s.its.size === items.length), some = steps.filter(s => s.its.size < items.length);
-  const saved = new Set();
+  const saved = new Set(), save = newSave();
   let posP = null, saving = false;
   // What the step's shared % and dates do to one structure. A recorded start stays; one already at or above the % is left out unless ticked.
   const plan = (st, t) => {
@@ -1886,13 +2188,13 @@ function openMulti(M = state.multi) { // the structures selected on the map, or 
     if (!list.length || saving) return;
     saving = true; $('#bSave', sheet).disabled = true; $('#bSave', sheet).textContent = 'Saving…';
     try {
-      const pos = await (posP || getPosition()), now = new Date().toISOString();
+      save.at = new Date().toISOString();
       for (const p of list) {
-        await putBulkEntry(p.t.a, p.t.el, p, { note: M.rows.get(p.st.key).note }, pos, now);
+        await putBulkEntry(save, p.t.a, p.t.el, p, { note: M.rows.get(p.st.key).note });
         saved.add(p.t.k); // a retry after a failure must not save it twice
       }
-      await loadLocal(); if (M.group) state.groups.delete(M.group.id); else state.multi = null; sheet.close(); refreshSyncButton(); keepMapView(); render();
-      toast(`Saved ${list.length} update${list.length === 1 ? '' : 's'} on this phone. They upload at the next sync.`);
+      if (M.group) state.groups.delete(M.group.id); else state.multi = null; sheet.close();
+      await afterSave(save, list.length, { posP });
     } catch (err) {
       saving = false; await loadLocal(); steps.forEach(drawRow); drawSave();
       $('#bErr', sheet).textContent = 'Could not save everything: ' + (err?.message || 'storage error') + '. Tap Save to try again.';
@@ -1966,12 +2268,10 @@ function showVoicePlan(b, own, text, res, how, why) {
   $('#vApply', sheet).onclick = async () => {
     const pick = [...sheet.querySelectorAll('[data-pi]:checked')].map(c => plan[Number(c.dataset.pi)]);
     $('#vApply', sheet).disabled = true; $('#vApply', sheet).textContent = 'Saving…';
-    const pos = await getPosition(), now = new Date().toISOString();
-    for (const r of pick) await store.put('entries', { id: uuid(), activity_id: r.a.id, element_id: null, actual_start: r.start, actual_finish: r.finish, pct_complete: r.pct,
-      note: `Voice (building): ${text}`.slice(0, 500), photo_count: 0, lat: pos?.lat ?? null, lng: pos?.lng ?? null, gps_accuracy_m: pos?.acc ?? null,
-      recorded_at: now, synced: false, user_email: state.user?.email || null });
-    await loadLocal(); sheet.close(); refreshSyncButton(); keepMapView(); render();
-    toast(`Saved ${pick.length} update${pick.length === 1 ? '' : 's'} on this phone. They upload at the next sync.`);
+    const save = newSave();
+    for (const r of pick) await putEntry(save, { activity_id: r.a.id, actual_start: r.start, actual_finish: r.finish, pct_complete: r.pct, note: `Voice (building): ${text}`.slice(0, 500) });
+    sheet.close();
+    await afterSave(save, pick.length);
   };
   showSheet();
 }
@@ -2195,7 +2495,7 @@ async function boot() {
   maybeAutoSync();
   document.addEventListener('visibilitychange', () => { trackMe(); if (document.visibilityState === 'visible') maybeAutoSync(); });
   window.addEventListener('online', maybeAutoSync);
-  setInterval(maybeAutoSync, 15 * 60 * 1000);
+  setInterval(maybeAutoSync, 60 * 1000); // an upload that failed is tried again within a minute
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});

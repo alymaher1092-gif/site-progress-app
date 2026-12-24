@@ -213,3 +213,13 @@ While the site map is open the phone's position is followed and drawn as a blue 
 `app/js/app.js`). It stops when another tab or app is opened, to save battery, and needs the project's GPS calibration.
 - Outside the part of the map on screen: an arrow at the edge with the distance; a tap goes there. The map never moves by itself.
 - Grey dot: last known position, no GPS at the moment. A note above the map buttons says so, or that location is off, weak or far away.
+
+## Easier updates (24-Dec-2026)
+
+- **Upload after every save** (`push` in `app/js/app.js`): when there is internet, what was saved uploads at once, quietly. A failed upload is tried again within a minute, when the signal returns and when the app is opened. The team's progress still downloads once a day or with Sync now.
+- **Saving does not wait for GPS**: the position is added in the background, before the upload.
+- **Undo last save**: a button in the message after saving, and in Updates for 24 hours. All records of one Save share a `save_id` on the phone. Updates already uploaded are taken back from the server (needs internet), except those the office has already reviewed.
+- **Sent back by the office**: rejected updates no longer count on the phone that recorded them; they are listed with the reason in Updates and on My work until corrected or dismissed.
+- **Weekly round** (`app/js/round.js`): structures with work under way or due to start by the end of the week. Covered = an update in the week, or **No change** (table `site_visits`). Shown on My work, on the map (Weekly round), and on the office page. The week starts on `WEEK_START` in `app/config.js` (6 = Saturday).
+- **Quick confirm** (`app/js/confirm.js`): asks about activities expected to have started or finished by today. Done uses the expected finish date unless changed. Not yet counts as checked for the week and the question returns the next week.
+- Database: section 13 of `supabase/schema.sql`.

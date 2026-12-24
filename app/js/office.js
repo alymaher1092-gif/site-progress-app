@@ -3,6 +3,7 @@ import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
 import { asOf, loadDataDate, openDataDate } from './datadate.js';
 import { VOICE_BUCKET, concernFileName, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
+import { weekOf, structuresOf, roundState, latestVisits } from './round.js';
 import { loadPhotos, renderPhotoList } from './photolist.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
 const cfg = window.APP_CONFIG || {};
@@ -172,7 +173,7 @@ function renderReview() {
 async function review(ids, status) {
   if (!ids.length) return;
   let note = null;
-  if (status === 'rejected') { note = prompt('Reason for rejecting (shown to the team):', ''); if (note === null) return; }
+  if (status === 'rejected') { note = prompt('Reason for rejecting (shown on the phone of the person who recorded it):', ''); if (note === null) return; }
   const patch = { review_status: status, reviewed_by: S.user.id, reviewed_at: new Date().toISOString(), review_note: note || null };
   for (let i = 0; i < ids.length; i += 200) {
     const { error } = await supa.from('progress_entries').update(patch).in('id', ids.slice(i, i + 200));
@@ -301,6 +302,59 @@ async function renderDashboard() {
     onOpen: id => { S.tab = 'review'; S.f = { ...S.f, status: '', q: id }; render(); } });
 }
 
+// ---------- Weekly round: what was checked on site, with or without progress ----------
+async function renderRound() {
+  const V = S.rv || (S.rv = { back: 0, area: '', show: 'left', limit: 200 }), wk = weekOf(new Date(), V.back);
+  if (!S.structs || !S.visits) {
+    $('#view').innerHTML = '<div class="empty">Loading the weekly round…</div>';
+    try {
+      const layout = await fetch(dataUrl('layout.json')).then(r => r.ok ? r.json() : null);
+      const visits = [], since = weekOf(new Date(), 7).from.toISOString();
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supa.from('site_visits').select('*').eq('project', PID).gte('visited_at', since).order('visited_at').order('id').range(from, from + 999);
+        if (error) throw error;
+        visits.push(...data);
+        if (data.length < 1000) break;
+      }
+      S.structs = structuresOf({ layout, net: S.net, activities: S.actList, byId: S.acts }); S.visits = visits;
+    } catch (e) { if (S.tab === 'round') $('#view').innerHTML = `<div class="empty">Could not load the weekly round: ${esc(e.message)}</div>`; return; }
+  }
+  if (S.tab !== 'round') return;
+  const inWeek = at => { const t = Date.parse(at); return t >= wk.from && t < wk.to; }, touched = new Map();
+  for (const e of S.entries) { // newest first
+    const k = e.element_id ? `${e.activity_id}|${e.element_id}` : e.activity_id;
+    if (e.review_status !== 'rejected' && inWeek(e.recorded_at) && !touched.has(k)) touched.set(k, { at: e.recorded_at, by: S.names.get(e.user_id) || '' });
+  }
+  const latest = X().latestByActivity({ includePending: true, upTo: wk.last }); // as it stood at the end of that week
+  const status = (a, el) => {
+    const e = latest.get(el ? `${a.id}|${el.k}` : a.id), base = el?.a.find(x => x[0] === a.id);
+    const [p, s, f] = e ? [Number(e.pct_complete), e.actual_start, e.actual_finish] : el ? [base[2], base[3], base[4]] : [a.p || 0, a.as, a.af];
+    return f || p >= 100 ? 'C' : s || p > 0 ? 'A' : 'N';
+  };
+  const all = [...roundState(S.structs, { status, touched, visits: latestVisits(S.visits.filter(v => inWeek(v.visited_at)), id => S.names.get(id) || ''), last: wk.last }).values()];
+  const areas = new Map();
+  for (const r of all) { const g = areas.get(r.st.area) || { n: 0, update: 0, nochange: 0 }; g.n++; if (r.covered) g[r.how]++; areas.set(r.st.area, g); }
+  const tot = [...areas.values()].reduce((t, g) => ({ n: t.n + g.n, update: t.update + g.update, nochange: t.nochange + g.nochange }), { n: 0, update: 0, nochange: 0 });
+  const kinds = [['left', 'Not checked', r => !r.covered], ['nochange', 'Checked, no change', r => r.how === 'nochange'], ['update', 'Updated', r => r.how === 'update']];
+  const inArea = all.filter(r => !V.area || r.st.area === V.area), list = inArea.filter(kinds.find(k => k[0] === V.show)[2])
+    .sort((x, y) => x.st.area.localeCompare(y.st.area) || (x.st.sub || '').localeCompare(y.st.sub || '', undefined, { numeric: true }) || x.st.name.localeCompare(y.st.name, undefined, { numeric: true }));
+  const row = (k, l, g) => `<tr class="${V.area === k ? 'sel' : ''}"><td><button type="button" class="linkbtn" data-ra="${esc(k)}">${esc(l)}</button></td><td class="num">${g.n}</td><td class="num">${g.update}</td><td class="num">${g.nochange}</td><td class="num"><b>${g.n - g.update - g.nochange}</b></td>
+    <td><span class="meter"><i style="width:${(g.update + g.nochange) / (g.n || 1) * 100}%"></i></span>${Math.floor((g.update + g.nochange) / (g.n || 1) * 100)}%</td></tr>`;
+  $('#view').innerHTML = `<div class="ofilters"><label>Week<select id="rWeek">${[0, 1, 2, 3, 4, 5, 6, 7].map(b => { const w = weekOf(new Date(), b); return `<option value="${b}" ${b === V.back ? 'selected' : ''}>${b ? '' : 'This week, '}${fmtDate(w.first)} to ${fmtDate(w.last)}</option>`; }).join('')}</select></label></div>
+    <div class="hint" style="margin-bottom:8px">Structures with work under way or due to start in the week. <b>Updated</b>: progress was recorded. <b>Checked, no change</b>: someone was there and nothing moved. <b>Not checked</b>: nobody recorded anything. Phones send this after each save when they have internet. <button type="button" class="linkbtn" id="rLoad">Refresh</button></div>
+    <div class="tablewrap" style="margin-bottom:14px"><table><thead><tr><th>Area</th><th class="num">Structures</th><th class="num">Updated</th><th class="num">No change</th><th class="num">Not checked</th><th>Covered</th></tr></thead>
+      <tbody>${row('', 'All areas', tot)}${[...areas].sort().map(([k, g]) => row(k, k, g)).join('')}</tbody></table></div>
+    <div class="segs">${kinds.map(([k, l, f]) => `<button type="button" data-rs="${k}" class="${V.show === k ? 'on' : ''}">${l}<b>${inArea.filter(f).length}</b></button>`).join('')}</div>
+    <div class="tablewrap"><table><thead><tr><th>Structure</th><th>Area</th><th class="num">Open activities</th><th>Checked</th></tr></thead><tbody>${list.slice(0, V.limit).map(r => `<tr><td><b>${esc(r.st.name)}</b>${r.st.sub ? `<div class="sub">${esc(r.st.sub)}</div>` : ''}</td><td>${esc(r.st.area)}</td><td class="num">${r.due.length}</td>
+      <td>${r.covered ? `${fmtTime(r.at)}<div class="sub">${esc(r.by)}</div>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">None.</td></tr>'}</tbody></table></div>
+    ${list.length > V.limit ? `<button type="button" class="btn more" id="rMore">Show more (${list.length - V.limit} left)</button>` : ''}`;
+  $('#rWeek').onchange = e => { V.back = Number(e.target.value); V.limit = 200; renderRound(); };
+  $('#rLoad').onclick = async () => { S.visits = null; await loadEntries(); render(); };
+  $('#view').querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { V.area = b.dataset.ra; V.limit = 200; renderRound(); });
+  $('#view').querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { V.show = b.dataset.rs; V.limit = 200; renderRound(); });
+  $('#rMore')?.addEventListener('click', () => { V.limit += 200; renderRound(); });
+}
+
 // ---------- Export ----------
 function renderExport() {
   const today = isoDay(new Date());
@@ -376,7 +430,7 @@ function render() {
   document.querySelectorAll('#otabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
   const rv = document.querySelector('#otabs [data-tab="review"]'), np = S.entries.filter(e => e.review_status === 'pending').length;
   if (rv) rv.innerHTML = 'Review updates' + (np ? ` <span class="badge">${np}</span>` : '');
-  if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else if (S.tab === 'voice') renderVoice(); else if (S.tab === 'photos') renderPhotos(); else renderExport();
+  if (S.tab === 'dashboard') renderDashboard(); else if (S.tab === 'review') renderReview(); else if (S.tab === 'summary') renderSummary(); else if (S.tab === 'concerns') renderConcerns(); else if (S.tab === 'round') renderRound(); else if (S.tab === 'voice') renderVoice(); else if (S.tab === 'photos') renderPhotos(); else renderExport();
 }
 
 function renderLogin(msg = '') {

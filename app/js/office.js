@@ -1,6 +1,7 @@
 import { PID, PROJECT, PROJECTS, dataUrl, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
 import { makeExporter } from './p6export.js';
 import { renderDash } from './dashboard.js';
+import { asOf, loadDataDate, openDataDate } from './datadate.js';
 import { VOICE_BUCKET, concernFileName, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
 import { loadPhotos, renderPhotoList } from './photolist.js';
 // Office page: review site updates, see progress, export Excel for the P6 import.
@@ -290,10 +291,12 @@ function renderSummary() {
 async function renderDashboard() {
   if (!S.dash) { $('#view').innerHTML = '<div class="empty">Loading dashboard…</div>'; S.dash = await (await fetch(dataUrl('dashboard.json'))).json(); }
   if (S.tab !== 'dashboard') return;
+  if (!S.ddAsked) { S.ddAsked = true; await loadDataDate(supa); if (S.tab !== 'dashboard') return; }
   const latest = latestByActivity({ includePending: false });
   const X1 = X(), memo = new Map();
   const pctOf = a => { if (!memo.has(a.id)) memo.set(a.id, X1.stateFor(a, latest).p); return memo.get(a.id); };
-  renderDash($('#view'), { D: S.dash, byId: S.acts, pctOf, today: isoDay(new Date()), dataDate: S.dataDate,
+  renderDash($('#view'), { D: S.dash, byId: S.acts, pctOf, segsOf: a => X1.segsOf(a, latest), today: asOf(), now: isoDay(new Date()), dataDate: S.dataDate,
+    setDate: ['admin', 'reviewer'].includes(S.role) ? () => openDataDate({ sheet: $('#sheet'), supa, uid: S.user.id, p6Date: S.dataDate, onSaved: () => { toast('Data date saved for the team'); render(); } }) : null,
     source: 'approved site updates', view: S.dashView || (S.dashView = { split: 'area' }),
     onOpen: id => { S.tab = 'review'; S.f = { ...S.f, status: '', q: id }; render(); } });
 }

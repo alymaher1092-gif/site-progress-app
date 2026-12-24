@@ -424,3 +424,33 @@ body.office .vtools { grid-template-columns: 1fr auto; align-items: center; }
 .plimg { display: block; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--chip); } .plimg img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .plact { display: flex; justify-content: space-between; gap: 8px; } .plact .linkbtn { padding: 8px 0; }
 body.office .plfilter { grid-template-columns: 200px 200px auto; justify-content: start; } body.office .plfilter .btn { grid-column: auto; } body.office .plgrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+/* data date and month by month */
+.dash { grid-template-columns: minmax(0, 1fr); } #mBody { contain: inline-size; } .dash .mkpis { margin-bottom: 6px !important; }
+:root { --plan: #2f6fb5; --plan-rest: #bcd0e6; --act: #a11731; }
+@media (prefers-color-scheme: dark) { :root { --plan: #4b86cc; --plan-rest: #2f4a6d; --act: #e04b63; } }
+.ddbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 14px; }
+.ddbar > div { line-height: 1.5; } .ddbar span { font-size: 12.5px; color: var(--muted); } .ddbar b { margin: 0 8px; font: 600 16px var(--font-head); color: var(--head); white-space: nowrap; }
+.ddbar button { border: 0; background: var(--chip); color: var(--ink); border-radius: 999px; min-height: 40px; padding: 0 16px; font-weight: 600; cursor: pointer; flex: none; }
+.ddopts { display: grid; gap: 8px; }
+.ddopts button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); cursor: pointer; text-align: left; }
+.ddopts span { color: var(--muted); font-size: 13px; } .ddopts button.on { border-color: var(--plan); box-shadow: inset 0 0 0 1px var(--plan); }
+body.office .sheet:has(.ddate) { max-width: 460px; }
+.mfilter { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; margin: 8px 0; } .mfilter select { flex: 1; max-width: 320px; min-height: 42px; }
+.mchart { display: flex; } .mchart svg { display: block; flex: none; font-size: 10px; fill: var(--muted); }
+.mscroll { overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: thin; }
+.mchart .grid { stroke: var(--line); stroke-width: 1; }
+.mcol { cursor: pointer; outline: none; } .mcol .hit { fill: transparent; } .mcol:hover .hit { fill: color-mix(in srgb, var(--plan) 6%, transparent); }
+.mcol.on .hit { fill: color-mix(in srgb, var(--plan) 13%, transparent); } .mcol:focus-visible .hit { stroke: var(--plan); } .mcol.on text { fill: var(--ink); font-weight: 700; } .mcol .yr { font-weight: 700; }
+.mp { fill: var(--plan); } .mp.rest { fill: var(--plan-rest); } .ma { fill: var(--act); }
+.kp, .dkey i.kp { background: var(--plan); } .dkey i.kr { background: var(--plan-rest); } .ka, .dkey i.ka { background: var(--act); }
+.mhead { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 8px; } .mhead b { font: 600 16px var(--font-head); color: var(--head); } .mhead span { font-size: 13px; color: var(--muted); }
+.dash .mkpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; } .mkpis .kpi { background: var(--bg); box-shadow: none; } .mkpis .kpi span { display: block; } .dash .mkpis .kpi b { font-size: 18px; white-space: nowrap; }
+.mrow { display: grid; gap: 5px; padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 13px; }
+.mrow .top { display: flex; justify-content: space-between; gap: 8px; } .mrow b { font-weight: 600; } .mrow .top span { color: var(--muted); text-align: right; } .mrow em { font-style: normal; font-weight: 700; color: var(--ink); }
+.mbars { display: grid; gap: 2px; } .mbars i { display: block; height: 6px; border-radius: 0 3px 3px 0; }
+.mmore { border: 0; background: none; color: var(--accent); font-weight: 600; min-height: 40px; padding: 0; cursor: pointer; }
+.mtable { margin: 6px 0; } .mtable summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; cursor: pointer; color: var(--accent); font-size: 14px; }
+.mtw { overflow-x: auto; } .mtw table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mtw th, .mtw td { padding: 6px 3px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); } .mtw th { font-weight: 600; } .mtw th[colspan] { text-align: center; } .mtw tr:first-child th:first-child, .mtw td:first-child { text-align: left; }
+.mtw tr.now td { font-weight: 700; } .mtw tr.fut td { color: var(--muted); } .mtw .neg { color: var(--bad); }
+.scurve .done { stroke: var(--accent); }

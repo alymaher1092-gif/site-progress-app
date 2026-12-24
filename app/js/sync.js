@@ -1,5 +1,6 @@
 import { store } from './store.js';
 import { PID } from './project.js';
+import { loadDataDate } from './datadate.js';
 import { uploadPhotos } from './photolist.js';
 import { VOICE_BUCKET, concernPath, syncVoiceNotes } from './voicenote.js';
 
@@ -148,6 +149,7 @@ export function syncNow(onProgress = () => {}) {
         await store.put('meta', { ...r, points: cal[0].points, savedAt: cal[0].created_at }, 'calibration');
       }
     }
+    await loadDataDate(supa);
     await store.clear('remote');
     await store.putMany('remote', latest.map(r => ({ ...r, key: r.element_id ? `${r.activity_id}|${r.element_id}` : r.activity_id })));
     const at = new Date().toISOString();

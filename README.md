@@ -197,3 +197,13 @@ only: recorded progress, dashboard and exports do not change, and it is off agai
 Some outlines on the map (pipes and drain points from the drawing, Valve Chamber 04) have no line in the tracking sheet. A tap
 opens the nearest item of the same network, otherwise the whole group, where **Update all activities of its N network items**
 gives a work step one % and date for the items ticked (the Select several screen).
+
+## Data date and month by month (24-Dec-2026)
+Dashboard › **Data date › Change** (reviewers and admins, phone or office page): planned and actual are read up to that day. One date per
+project, shared by the team (`project_settings`, supabase/schema.sql section 12; `app/js/datadate.js`). "Today" moves on every day.
+It also sets the planned % on activities. Exports, due lists and overdue concerns keep using today.
+- **Month by month**: planned (baseline) and actual value of work per month, for the project or one area, with the month's
+  areas or buildings and a table of all months (`monthlyHtml` in `app/js/dashboard.js`).
+- Actual by month: P6 and the updates keep only the latest %, so each activity's (or network element's) % is spread evenly from
+  its actual start to its actual finish, or to the day the % was recorded while it is open (`piece`). Checked against the P6 data
+  held at 26-Nov and 3-Dec (activities outside the networks): within about 1 point.

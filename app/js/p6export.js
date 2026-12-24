@@ -1,4 +1,5 @@
 import { PROJECT, supersededIn } from './project.js';
+import { piece } from './dashboard.js';
 // P6 export: the Excel file for the P6 update, shared by the office page and the phone app (admin).
 // ctx = { entries (newest first), actList, acts (Map id -> activity), dataDate, net {byAct, byKey, dataDate}, names (Map user id -> name) }
 const isoDay = d => new Date(new Date(d).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -43,6 +44,16 @@ function stateFor(a, latest) {
   }
   const e = latest.get(a.id);
   return e ? { p: Number(e.pct_complete), s: e.actual_start, f: e.actual_finish, upd: true, last: e } : { p: a.p || 0, s: a.as, f: a.af, upd: false };
+}
+
+// When the progress was made: one piece per element (or one for the activity), for the dashboard's months and data date.
+function segsOf(a, latest) {
+  const from = (e, v) => e ? { pct: Number(e.pct_complete), start: e.actual_start, finish: e.actual_finish, at: e.recorded_at } : v;
+  const els = S.net.byAct.get(a.id);
+  if (!els) return [piece(from(latest.get(a.id), { pct: a.p, start: a.as, finish: a.af }), 1, a, S.dataDate)];
+  const bases = els.map(el => el.a.find(x => x[0] === a.id)), sum = bases.reduce((t, b) => t + (b[1] || 0), 0);
+  return els.map((el, i) => piece(from(latest.get(`${a.id}|${el.k}`), { pct: bases[i][2], start: bases[i][3], finish: bases[i][4] }),
+    sum ? (bases[i][1] || 0) / sum : 1 / els.length, a, S.net.dataDate));
 }
 
 function p6Status(e) { return e.actual_finish ? 'Completed' : e.actual_start ? 'In Progress' : 'Not Started'; }
@@ -118,5 +129,5 @@ function exportExcel({ upTo, includePending, onlyChanged }) {
 }
 
 
-return { latestByActivity, stateFor, exportExcel };
+return { latestByActivity, stateFor, segsOf, exportExcel };
 }

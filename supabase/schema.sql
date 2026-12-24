@@ -322,3 +322,25 @@ create policy "users upload own labelled photo files" on storage.objects for ins
 drop policy if exists "users delete own labelled photo files" on storage.objects;
 create policy "users delete own labelled photo files" on storage.objects for delete to authenticated
   using (bucket_id = 'labelled-photos' and (storage.foldername(name))[2] = auth.uid()::text);
+
+-- 12. Data date per project (24-Dec-2026) ---------------------------------------
+-- The day planned and actual are read up to in the app (app/js/datadate.js). Null or no row = today.
+-- The whole team reads it; reviewers and admins change it, for the projects they may open.
+create table if not exists public.project_settings (
+  project     text primary key,
+  data_date   date,
+  updated_by  uuid default auth.uid() references auth.users,
+  updated_at  timestamptz not null default now()
+);
+alter table public.project_settings enable row level security;
+grant select, insert, update on public.project_settings to authenticated;
+
+drop policy if exists "team reads project settings" on public.project_settings;
+create policy "team reads project settings" on public.project_settings for select to authenticated using (public.can_see(project));
+drop policy if exists "reviewers add project settings" on public.project_settings;
+create policy "reviewers add project settings" on public.project_settings for insert to authenticated
+  with check (public.is_reviewer() and public.can_see(project) and updated_by = auth.uid());
+drop policy if exists "reviewers change project settings" on public.project_settings;
+create policy "reviewers change project settings" on public.project_settings for update to authenticated
+  using (public.is_reviewer() and public.can_see(project))
+  with check (public.is_reviewer() and public.can_see(project) and updated_by = auth.uid());

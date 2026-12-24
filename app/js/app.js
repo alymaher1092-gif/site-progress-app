@@ -1,7 +1,8 @@
 import { store } from './store.js';
 import { PID, PROJECT, PROJECTS, dataUrl, lsKey, switchProject, visibleProjects, loadMyProjects, forgetMyProjects, superseded } from './project.js';
 import { compressPhoto } from './photos.js';
-import { renderDash, sar, baselineOf } from './dashboard.js';
+import { renderDash, sar, baselineOf, piece } from './dashboard.js';
+import { asOf, loadDataDate, openDataDate } from './datadate.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
@@ -246,7 +247,7 @@ function options(values, selected, label) {
   return `<option value="">${label}</option>` + values.map(v => `<option ${v === selected ? 'selected' : ''}>${esc(v)}</option>`).join('');
 }
 
-const blOf = (a, pct) => state.dash ? baselineOf(state.dash, a, todayISO(), pct) : null;
+const blOf = (a, pct) => state.dash ? baselineOf(state.dash, a, asOf(), pct) : null;
 function activityCard(a, el = null) {
   const c = el ? elState(el, a.id) : current(a);
   const bl = blOf(a, c.pct);
@@ -491,7 +492,7 @@ async function renderSettings() {
   getCalibration().then(c => { const el = $('#calInfo'); if (el) el.textContent = c ? `Calibrated ${fmtTime(c.savedAt)} from ${c.points?.length || 2} points${c.points?.length > 2 && c.rms != null ? ` (average error ${c.rms.toFixed(1)} m)` : ` (${c.gridDist.toFixed(0)} m apart)`}. Recalibrate only if "Near me" looks wrong.` : 'Not calibrated yet. Stand at two or more known points on site to line up GPS with the drawing.'; });
   $('#signOut')?.addEventListener('click', async () => {
     if (await pendingCount() && !confirm('Some updates are not synced yet. They stay on this phone. Sign out anyway?')) return;
-    await supa.auth.signOut(); state.user = null; forgetMyProjects(); render();
+    await supa.auth.signOut(); state.user = null; state.role = null; state.ddAsked = false; forgetMyProjects(); render();
   });
 }
 
@@ -693,10 +694,28 @@ async function loadDashData() {
   if (!state.dash) state.dash = await (await fetch(dataUrl('dashboard.json'))).json();
   return state.dash;
 }
+// When an activity's progress was made (see piece in js/dashboard.js); network activities have one piece per element.
+function segsOf(a) {
+  const c = current(a);
+  if (!c.parts) return [piece(c, 1, a, state.dataDate)];
+  const sum = c.parts.reduce((t, p) => t + (p.s.w || 0), 0);
+  return c.parts.map(p => piece(p.s, sum ? (p.s.w || 0) / sum : 1 / c.parts.length, a, state.net.dataDate));
+}
 async function renderDashboard() {
   const D = await loadDashData();
   if (state.tab !== 'dashboard') return;
-  renderDash($('#view'), { D, byId: state.byId, pctOf: a => current(a).pct, today: todayISO(), dataDate: state.dataDate,
+  const admin = isConfigured && state.user && ['admin', 'reviewer'].includes(state.role);
+  // once per opening: the project's data date from the server, and whether this user may change it
+  if (isConfigured && state.user && !state.ddAsked) {
+    state.ddAsked = true;
+    Promise.all([loadDataDate(supa), myRole().catch(() => null)]).then(([changed, role]) => {
+      const first = role !== state.role; state.role = role;
+      if ((changed || first) && state.tab === 'dashboard') renderDashboard();
+    });
+  }
+  renderDash($('#view'), { D, byId: state.byId, pctOf: a => current(a).pct, segsOf, today: asOf(), now: todayISO(), dataDate: state.dataDate,
+    setDate: admin ? () => openDataDate({ sheet: $('#sheet'), supa, uid: state.user.id, p6Date: state.dataDate,
+      onSaved: () => { toast('Data date saved for the team'); render(); } }) : null,
     source: 'site updates on this phone', view: state.dashView || (state.dashView = { split: 'area' }) });
 }
 
@@ -942,7 +961,7 @@ function openActivity(id, elId = null) {
         ${a.q ? `<dt>Quantity</dt><dd>${a.q.toLocaleString()} ${esc(a.u || '')}</dd>` : ''}
         ${(() => { const bl = blOf(a, c.pct); if (!bl) return '';
           return `<dt>Planned</dt><dd>${fmtDate(bl.bs)} → ${fmtDate(bl.bf)}${bl.slip > 0 ? ` <span class="tag slip">finish +${bl.slip} d</span>` : bl.slip < 0 ? ` <span class="tag C">${-bl.slip} d early</span>` : ''}</dd>
-          <dt>Planned today</dt><dd>${Math.round(bl.pl)}% planned by today${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
+          <dt>${asOf() === todayISO() ? 'Planned today' : 'Planned to date'}</dt><dd>${Math.round(bl.pl)}% planned by ${asOf() === todayISO() ? 'today' : fmtDate(asOf())}${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
           ${bl.mp ? `<dt>Manpower</dt><dd>${bl.mp} ${bl.mp === 1 ? 'person' : 'people'} per day on average <span class="hint">(baseline labour hours ÷ duration)</span></dd>` : ''}`; })()}
         <dt>Now</dt><dd><span class="tag ${c.status}">${STATUS[c.status]} · ${Math.round(c.pct)}%</span>
           <span class="hint">${c.source === 'P6' ? 'from P6 ' + fmtDate(state.dataDate) : c.source === 'tracking sheet' ? 'from tracking sheet ' + fmtDate(state.net.dataDate) : 'updated ' + fmtTime(c.at) + ' by ' + esc(c.source)}</span></dd>

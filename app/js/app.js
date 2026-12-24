@@ -6,6 +6,7 @@ import { asOf, loadDataDate, openDataDate } from './datadate.js';
 import { voiceSupported, listen, parseProgress, parseBuilding } from './voice.js';
 import { isConfigured, supa, syncNow, isAutoSyncDue, lastSyncAt, pendingCount } from './sync.js';
 import { canRecord, recordVoice, mountPlayer, getAudio, noteFileName, concernFileName, buildingNotes, dropNote, dropExpiredNotes, daysLeft, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
+import { createTracker } from './mylocation.js';
 import { createMapView, solveCalibration, gpsToGrid, averagePosition, getCalibration, setCalibration, nearby, nearbyNet } from './map.js';
 import { openPhotoLabel } from './photolabel.js';
 import { loadPhotos, renderPhotoList } from './photolist.js';
@@ -584,7 +585,7 @@ function render() {
   $('#tabs').hidden = false;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
   document.body.classList.toggle('map-mode', state.tab === 'map');
-  if (state.tab !== 'map') state.mapView = null; else if (state.mapView && !state.mapView0) state.mapView0 = state.mapView.view();
+  if (state.tab !== 'map') { state.mapView = null; tracker.stop(); } else if (state.mapView && !state.mapView0) state.mapView0 = state.mapView.view();
   if (state.tab === 'activities') renderActivities();
   else if (state.tab === 'map') renderMap();
   else if (state.tab === 'updates') renderUpdates();
@@ -1363,7 +1364,7 @@ async function renderMap() {
     <div class="map-legend">${isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + `<div id="outLegend" hidden><i style="background:${OUT_COLOR}"></i>Only left-out work</div>`}</div>
     <div class="map-credit" id="mapCredit" hidden>${esc(SAT_CREDIT)}</div>
     <div class="map-pick" id="mapPick" hidden></div>
-    <div class="map-tools"><button class="btn" id="pickBtn" type="button">Select several</button>${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
+    <div class="map-tools"><button class="me-note" id="meNote" type="button" hidden></button><button class="btn" id="pickBtn" type="button">Select several</button>${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
   </div>`;
   const top = document.querySelector('.topbar').getBoundingClientRect().height + ($('#banner').hidden ? 0 : $('#banner').getBoundingClientRect().height);
   $('#mapWrap').style.setProperty('--top', top + 'px');
@@ -1396,6 +1397,7 @@ async function renderMap() {
     mapToFilters();
   });
   $('#nearMe').onclick = nearMe;
+  trackMe();
   $('#pickBtn').onclick = startPicking;
   drawPickBar();
   drawOutBar();
@@ -1990,12 +1992,43 @@ async function applySatellite(tapped) {
   $('#mapCredit').hidden = !cal;
 }
 
+// My location: always on the map while it is open. The phone's GPS stops when another tab or app is opened.
+const tracker = createTracker(() => drawMe());
+const FAR = 3000; // metres outside the map from which the position is told in words only
+async function trackMe() {
+  if (state.tab !== 'map' || document.visibilityState !== 'visible') return tracker.stop();
+  state.cal = await getCalibration();
+  if (state.tab !== 'map' || document.visibilityState !== 'visible') return;
+  if (state.cal) tracker.start(); // without a calibration there is no place on the drawing, so location is not asked for
+  drawMe();
+}
+function drawMe() {
+  const note = $('#meNote'), { pos, state: st } = tracker;
+  if (!state.mapView || !note) return;
+  let say = '', tap = null;
+  if (!state.cal) { say = state.calib || state.calNoteSeen ? '' : 'Your location: map not calibrated'; tap = () => { state.calNoteSeen = true; drawMe(); toast('A reviewer calibrates the map once on site: Settings > Calibrate map.'); }; state.mapView.showMe(null); }
+  else {
+    const xy = pos && gpsToGrid(state.cal, pos.lat, pos.lng), b = state.layout.bounds;
+    const out = xy ? Math.hypot(Math.max(b[0] - xy[0], 0, xy[0] - b[2]), Math.max(b[1] - xy[1], 0, xy[1] - b[3])) : 0;
+    if (xy && out < FAR) state.mapView.showMe(...xy, pos.acc, st !== 'ok'); else state.mapView.showMe(null);
+    if (st === 'off') { say = 'Location is off. Tap to turn on'; tap = () => { toast('If nothing happens, allow location for this app in the phone settings.'); trackMe(); }; }
+    else if (st === 'wait') say = 'Finding your location…';
+    else if (st === 'lost') say = `No GPS signal. Last seen ${new Date(pos.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+    else if (out >= FAR) say = `You are ${Math.round(out / 1000).toLocaleString('en-GB')} km from the site`;
+    else if (pos.acc > 100) say = `Weak GPS, about ±${Math.round(pos.acc)} m`;
+  }
+  note.hidden = !say; note.textContent = say; note.onclick = tap; note.disabled = !tap;
+}
+
 async function nearMe() {
   const cal = await getCalibration();
   if (!cal) { toast('The map is not calibrated yet. Go to Settings > Calibrate map.'); return; }
   const btn = $('#nearMe'); btn.disabled = true; btn.textContent = 'Finding you…';
   try {
-    const pos = await averagePosition(4);
+    // the position followed on the map answers at once when it is recent and precise
+    const { pos: live, state: st } = tracker, now = st === 'ok' && live;
+    const pos = now && Date.now() - now.at < 5000 && now.acc <= 20 ? now
+      : await averagePosition(4).catch(err => { if (now) return now; throw err; });
     const [x, y] = gpsToGrid(cal, pos.lat, pos.lng);
     state.mapView?.showMe(x, y, pos.acc);
     state.mapView?.centerOn(x, y, Math.max(60, pos.acc * 6));
@@ -2084,6 +2117,7 @@ function drawCalibBanner() {
 async function measurePoint() {
   const c = state.calib;
   c.busy = 'Hold still…'; drawCalibBanner();
+  tracker.stop(); // the measurement reads the GPS on its own
   try {
     const t0 = Date.now();
     const secs = calSeconds();
@@ -2093,6 +2127,7 @@ async function measurePoint() {
     c.tap = null; c.busy = null; c.redo = null; c.adding = false;
     c.result = c.points.length >= 2 ? solveCalibration(c.points) : null;
   } catch (err) { c.busy = null; c.result = c.points.length >= 2 ? c.result : null; toast(err.message); }
+  trackMe();
   drawCalibPins(); drawCalibBanner();
 }
 
@@ -2158,7 +2193,7 @@ async function boot() {
   store.get('meta', 'people').then(p => { state._people = p || {}; }).catch(() => {});
   setTimeout(() => concernReminder().catch(() => {}), 1500);
   maybeAutoSync();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') maybeAutoSync(); });
+  document.addEventListener('visibilitychange', () => { trackMe(); if (document.visibilityState === 'visible') maybeAutoSync(); });
   window.addEventListener('online', maybeAutoSync);
   setInterval(maybeAutoSync, 15 * 60 * 1000);
 

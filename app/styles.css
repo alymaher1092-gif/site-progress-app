@@ -117,7 +117,13 @@ body.map-mode main { padding: 0; max-width: none; }
 .map-areas button { flex: none; border: 1px solid var(--line, #d0d7de); background: var(--card); color: inherit; border-radius: 16px; padding: 6px 12px; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
 .map-areas button.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
 .me-acc { fill: rgba(26,115,232,.15); stroke: rgba(26,115,232,.6); vector-effect: non-scaling-stroke; }
-.me-dot { fill: #1a73e8; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.me-dot { fill: #1a73e8; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+#me { pointer-events: none; } /* a tap where you stand opens the structure under you */
+#me.old .me-dot { fill: #7b8794; } #me.old .me-acc { fill: rgba(123,135,148,.12); stroke: rgba(123,135,148,.5); }
+.me-arrow { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 1px; min-width: 48px; min-height: 48px; padding: 5px 8px;
+  border: 2px solid #fff; border-radius: 14px; background: #1a73e8; color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; white-space: nowrap; }
+.me-arrow[hidden], .me-note[hidden] { display: none; } .me-arrow svg { width: 20px; height: 20px; fill: currentColor; } .me-arrow.old { background: #667382; }
+.me-note { position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 210px; border: 0; border-radius: 12px; padding: 7px 11px; background: var(--card); color: var(--ink); font-size: 12.5px; font-weight: 600; text-align: right; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .pin { fill: #d81b60; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .pin-label { fill: #d81b60; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: .3; }
 .map-tools { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 8px; z-index: 2; }

@@ -644,18 +644,19 @@ async function renderSettings() {
       <button class="btn" id="calBtn" type="button">Calibrate map</button>
     </div>
     <div class="section" id="exportSec" hidden><h3>Export for P6 (reviewers)</h3>
-      <div class="hint">Same Excel as the office page: newest approved update per activity up to the cut-off, laid out for the P6 import. Needs internet.</div>
+      <div class="hint">For the P6 (XER) update. Same Excel as the office page: newest approved update per activity up to the cut-off, laid out for the P6 import. Needs internet.</div>
       <label class="field">Cut-off (data date)<input type="date" id="exCut" value="${todayISO()}"></label>
       <label class="check"><input type="checkbox" id="exPend"> Also include updates still waiting for review</label>
       <label class="check"><input type="checkbox" id="exChanged" checked> Only activities that differ from P6 (${fmtDate(state.dataDate)})</label>
-      <button class="btn primary" id="exGo" type="button">Download Excel</button>
+      <button class="btn primary" id="exGo" type="button">Download P6 file</button>
       <div class="hint" id="exInfo"></div>
+      ${PID === 'mrj' ? '<div id="tsBox" style="display:grid;gap:10px;margin-top:8px"></div>' : ''}
       <h3 style="margin-top:8px">AutoCAD status drawing</h3>
       <div class="hint">One DXF file with ${PID === 'yanbu' ? '6 layouts: buildings substructure and superstructure, raceways, oily, storm and sewage networks' : '7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks'}, coloured by status. Uses the progress shown on this phone.</div>
       <button class="btn" id="cadGo" type="button">Download AutoCAD (DXF)</button>
       <div class="hint" id="cadInfo"></div>
       <h3 style="margin-top:8px">Import progress from Excel</h3>
-      <div class="hint">Load progress from an Excel file (the export above after editing, a P6 export, the tracking sheets or the import template). Shows what will change before saving. Needs internet.</div>
+      <div class="hint">Load progress from an Excel file (your tracking sheet, the P6 file above after editing, a P6 export, the tracking sheets or the import template). Shows what will change before saving. Needs internet.</div>
       <button class="btn" id="impGo" type="button">Import from Excel…</button>
       <div class="hint" id="impInfo"></div>
     </div>
@@ -669,7 +670,7 @@ async function renderSettings() {
   $('#view').querySelectorAll('[data-proj]').forEach(b => b.onclick = () => switchProject(b.dataset.proj));
   $('#syncHere').onclick = () => runSync();
   $('#calBtn').onclick = startCalibration;
-  myRole().then(r => { if (['admin', 'reviewer'].includes(r) && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; $('#impGo').onclick = importFromPhone; } });
+  myRole().then(r => { if (['admin', 'reviewer'].includes(r) && $('#exportSec')) { $('#exportSec').hidden = false; $('#exGo').onclick = exportFromPhone; $('#cadGo').onclick = cadFromPhone; $('#impGo').onclick = importFromPhone; trackFromPhone(); } });
   getCalibration().then(c => { const el = $('#calInfo'); if (el) el.textContent = c ? `Calibrated ${fmtTime(c.savedAt)} from ${c.points?.length || 2} points${c.points?.length > 2 && c.rms != null ? ` (average error ${c.rms.toFixed(1)} m)` : ` (${c.gridDist.toFixed(0)} m apart)`}. Recalibrate only if "Near me" looks wrong.` : 'Not calibrated yet. Stand at two or more known points on site to line up GPS with the drawing.'; });
   $('#signOut')?.addEventListener('click', async () => {
     if (await pendingCount() && !confirm('Some updates are not synced yet. They stay on this phone. Sign out anyway?')) return;
@@ -720,6 +721,18 @@ async function importFromPhone() {
         tracking: await fetch(dataUrl('tracking.json')).then(r => r.json()).catch(() => []) }),
       onDone: () => runSync() });
   } catch (e) { info.textContent = 'Import failed: ' + e.message; }
+}
+// Tracking sheet in the team's own layout, filled with the progress (same cut-off and pending choice as the P6 file).
+async function trackFromPhone() {
+  const box = $('#tsBox'); if (!box) return;
+  const { trackingHtml, bindTracking } = await import('./trackexport.js');
+  box.innerHTML = trackingHtml();
+  bindTracking({ root: box, supa, getCtx: async () => {
+    const upTo = $('#exCut').value, includePending = $('#exPend').checked;
+    const { makeExporter } = await import('./p6export.js');
+    const x = makeExporter({ entries: await allEntries(), actList: state.activities, acts: state.byId, dataDate: state.dataDate, net: state.net });
+    return { latest: x.latestByActivity({ upTo, includePending }), stateFor: x.stateFor, acts: state.byId, net: state.net, label: upTo || todayISO() };
+  } });
 }
 async function exportFromPhone() {
   const info = $('#exInfo'), btn = $('#exGo');

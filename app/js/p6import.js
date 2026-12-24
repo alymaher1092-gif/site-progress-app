@@ -16,7 +16,11 @@ const HEAD = {
   note: ['note', 'notes', 'remarks', 'comment', 'comments'],
 };
 const HEADN = Object.fromEntries(Object.entries(HEAD).map(([k, v]) => [k, v.map(norm)]));
-const SKIP_SHEETS = new Set(['all updates']); // the export's history sheet: one row per old update, not current progress
+// The export's history sheet (one row per old update), and the tabs of the full tracking sheet that only repeat other tabs.
+const SKIP_SHEETS = new Set(['all updates', 'exdaily', 'group activities', 'workshop mh (raceways)', 'workshop pits (infra)']);
+// The Buildings tab of the full tracking sheet: "Activity ID_DIV" twice (the last one is the P6 ID), % as 0..1, "-" for no
+// date, and expected dates in the same columns as actual ones.
+const BLD = { id: norm('Activity ID_DIV'), s: norm('(Actual / Expected)Start'), f: norm('(Actual / Expected)Finish'), p: norm('Actual%') };
 const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const pad = n => String(n).padStart(2, '0');
 const localISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -26,13 +30,14 @@ const todayISO = () => localISO(new Date());
 function toDate(cell) {
   if (!cell || cell.v == null || cell.v === '') return null;
   const v = cell.v;
+  if (v instanceof Date && v.getFullYear() < 2000) return null; // a 0 formatted as a date
   if (v instanceof Date) return isNaN(v) ? undefined : localISO(new Date(v.getTime() + 30000)); // SheetJS dates can be a few seconds early
   if (typeof v === 'number') { // date serial that was not formatted as a date
     if (v < 20000 || v > 80000) return undefined;
     return localISO(new Date(Math.round((v - 25569) * 86400000) + new Date().getTimezoneOffset() * 60000));
   }
   let s = String(v).trim().replace(/\s*[A*]$/i, '').trim(); // P6 marks actual dates "03-Dec-26 A"
-  if (!s) return null;
+  if (!s || s === '-') return null;
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return mk(+m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})[-\s/.]([A-Za-z]{3})[A-Za-z]*[-\s/.,]*(\d{2,4})/);
@@ -169,6 +174,7 @@ export function analyse(wb, ctx, { progressDate = todayISO() } = {}) {
         // A row as the export writes it (tracking-sheet values, or a site update) is not an edit: leave it alone.
         if (untouched().get(`${actId}|${elId}`)?.has(sig3(v))) { items.pop(); continue; }
         const el = ctx.net.byKey.get(elId);
+        if (!el && /^HRSG-1\d-(OILY|STOR)-\w+ZoneG1\d-(LINES|MH-CH)$/.test(elId)) { it.status = 'skip'; it.msg.push('One row for the whole zone: the app follows its pipes and chambers one by one. Update them in the app.'); continue; }
         if (!el) { err(it, `Element "${elId}" is not in the app's ${PROJECT.name} list`); continue; }
         it.elName = el.n;
         if (!el.a.some(x => x[0] === actId)) { err(it, `Activity ${actId} is not linked to this element in the app`); continue; }
@@ -182,6 +188,7 @@ export function analyse(wb, ctx, { progressDate = todayISO() } = {}) {
     for (let r = 0; r < Math.min(rows.length, 12) && !cols; r++) {
       const h = rows[r].map(c => norm(text(c)));
       const find = k => h.findIndex(x => HEADN[k].includes(x));
+      if (Object.values(BLD).every(x => h.includes(x))) { cols = { id: h.lastIndexOf(BLD.id), s: h.indexOf(BLD.s), f: h.indexOf(BLD.f), p: h.indexOf(BLD.p), rem: -1, note: -1, bld: true }; hr = r; break; }
       const c = { id: find('id'), s: find('s'), f: find('f'), p: find('p'), rem: find('rem'), note: find('note') };
       if (c.id >= 0 && (c.s >= 0 || c.f >= 0 || c.p >= 0)) { cols = c; hr = r; }
     }
@@ -203,11 +210,17 @@ export function analyse(wb, ctx, { progressDate = todayISO() } = {}) {
       }
       const v = {
         s: cols.s >= 0 ? toDate(row[cols.s]) : null, f: cols.f >= 0 ? toDate(row[cols.f]) : null,
-        p: cols.p >= 0 ? toPct(row[cols.p], false) : null, rem: cols.rem >= 0 ? toNum(row[cols.rem]) : null,
+        p: cols.p >= 0 ? toPct(row[cols.p], !!cols.bld) : null, rem: cols.rem >= 0 ? toNum(row[cols.rem]) : null,
       };
+      if (cols.bld) { // expected dates are not progress
+        if (!v.p) { v.s = null; v.f = null; } else if (v.p < 100) v.f = null;
+        if (!v.p && !cur(actId, null).p) { items.pop(); continue; }
+      }
       it.note = cols.note >= 0 ? text(row[cols.note]).slice(0, 500) : '';
       if (dup(it, actId, JSON.stringify(v))) continue;
       check(it, v, cur(actId, null));
+      // Buildings tab: the sheet's own dates often differ from P6's by a few days. Without a different % that is not progress.
+      if (cols.bld && it.status === 'change' && Math.abs(it.neu.p - it.old.p) < 0.05 && it.old.src === 'P6') { it.status = 'same'; it.msg = []; }
       // P6 keeps the remaining duration of a finished activity at 0: not a change by itself.
       if (it.status === 'change' && it.neu.f && it.neu.rem === 0 && Math.abs(it.neu.p - it.old.p) < 0.05 && it.neu.s === it.old.s && it.neu.f === it.old.f) it.status = 'same';
     }
@@ -288,7 +301,7 @@ export function openImport({ supa, userId, getCtx, canApprove = false, onDone = 
   sheet.classList.remove('peek');
   sheet.innerHTML = `<div class="head"><div style="flex:1"><h2>Import progress from Excel</h2><div class="hint">${esc(PROJECT.name)}</div></div><button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body imp">
-      <div class="hint">Use the Excel from <b>Export for P6</b> (TASK sheet and the Infra / Raceways tabs), a P6 activity export, or the template below. Any sheet with an <b>Activity ID</b> column and <b>Actual Start</b>, <b>Actual Finish</b> or <b>% Complete</b> is read; manholes, pipes and other network elements are read from the tracking tabs. Blank cells keep the current value. Only rows that differ from the current progress are saved, as updates waiting for review.</div>
+      <div class="hint">Use your <b>tracking sheet</b> (Buildings, raceways and infra tabs), the P6 file from <b>Export</b> (TASK sheet and the Infra / Raceways tabs), a P6 activity export, or the template below. Any sheet with an <b>Activity ID</b> column and <b>Actual Start</b>, <b>Actual Finish</b> or <b>% Complete</b> is read; manholes, pipes and other network elements are read from the tracking tabs. Blank cells keep the current value. Only rows that differ from the current progress are saved, as updates waiting for review.</div>
       <label class="field">Progress date (recorded on)<input type="date" id="impDate" value="${todayISO()}" max="${todayISO()}"></label>
       <label class="field">Excel file<input type="file" id="impFile" accept=".xlsx,.xlsm,.xls,.csv"></label>
       <div><button class="btn" id="impTpl" type="button">Download template</button></div>

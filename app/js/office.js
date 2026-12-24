@@ -1,5 +1,6 @@
 import { PID, PROJECT, PROJECTS, dataUrl, switchProject, visibleProjects, loadMyProjects, forgetMyProjects } from './project.js';
 import { makeExporter } from './p6export.js';
+import { trackingHtml, bindTracking } from './trackexport.js';
 import { renderDash } from './dashboard.js';
 import { asOf, loadDataDate, openDataDate } from './datadate.js';
 import { VOICE_BUCKET, concernFileName, fmtLen, NOTE_DAYS, voiceItems, renderVoiceList } from './voicenote.js';
@@ -359,18 +360,19 @@ async function renderRound() {
 function renderExport() {
   const today = isoDay(new Date());
   $('#view').innerHTML = `<div class="exportbox">
+    ${PID === 'mrj' ? `<div class="section" id="tsBox">${trackingHtml()}</div>` : ''}
     <div class="section">
-      <h3>Excel for the P6 update</h3>
+      <h3>P6 update file (for the XER)</h3>
       <div class="hint">Takes the newest approved update for each activity, up to the cut-off date. Rejected updates are never exported.</div>
       <label class="field">Cut-off (data date)<input type="date" id="cut" value="${today}"></label>
       <label class="check"><input type="checkbox" id="incP"> Also include updates still waiting for review</label>
       <label class="check"><input type="checkbox" id="onlyChanged" checked> Only activities that differ from the P6 data (${fmtDate(S.dataDate)})</label>
-      <button class="btn primary" id="go" type="button">Download Excel</button>
+      <button class="btn primary" id="go" type="button">Download P6 file</button>
       <div id="exInfo" class="hint"></div>
     </div>
     <div class="section">
       <h3>Import progress from Excel</h3>
-      <div class="hint">Load progress from an Excel file: this page's export (TASK sheet and the Infra / Raceways tabs) after editing it, a P6 activity export, the Infra / Raceways tracking sheets, or the import template. You see what will change and any errors before anything is saved. Only changed rows are saved, as updates in Review updates.</div>
+      <div class="hint">Load progress from an Excel file: your tracking sheet, this page's P6 file (TASK sheet and the Infra / Raceways tabs) after editing it, a P6 activity export, the Infra / Raceways tracking sheets, or the import template. You see what will change and any errors before anything is saved. Only changed rows are saved, as updates in Review updates.</div>
       <button class="btn primary" id="impGo" type="button">Import from Excel…</button>
     </div>
     <div class="section">
@@ -382,7 +384,7 @@ function renderExport() {
       <div id="cadInfo" class="hint"></div>
     </div>
     <div class="section">
-      <h3>What's in the file</h3>
+      <h3>What's in the P6 file</h3>
       <ul>
         <li><b>TASK</b> sheet in P6's Excel import layout: row 1 holds the P6 field names, row 2 the column titles. Activity ID, status, actual start, actual finish, Activity % Complete and Remaining Duration (days; the site's value where one was entered, 0 when finished, otherwise P6's own value so it does not change). Import it in P6 with File, Import, Spreadsheet (XLS/XLSX).</li>
         <li><b>Infra - Element Activities</b>, <b>Infra - Sumps &amp; Valve Ch</b> and <b>Raceways - Activity Tracker</b>: the tracking sheets in their own layout, with Actual Start, Actual Finish and % filled from the site updates (other rows keep the tracking-sheet values). Status, Earned and the other formula columns recalculate.</li>
@@ -393,6 +395,11 @@ function renderExport() {
       <div class="hint">Before the first real import, test it on a copy of the project. Export a few activities from P6 to Excel once and check that the column names in row 1 match your P6 version.</div>
     </div>
   </div>`;
+  if ($('#tsBox')) bindTracking({ root: $('#tsBox'), supa, getCtx: async () => {
+    await loadEntries();
+    const x = X(), upTo = $('#cut').value;
+    return { latest: x.latestByActivity({ upTo, includePending: $('#incP').checked }), stateFor: x.stateFor, acts: S.acts, net: S.net, label: upTo || isoDay(new Date()) };
+  } });
   $('#cadGo').onclick = exportCadOffice;
   $('#impGo').onclick = async () => {
     const { openImport } = await import('./p6import.js');

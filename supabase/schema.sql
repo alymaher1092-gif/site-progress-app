@@ -375,3 +375,20 @@ grant delete on public.progress_entries to authenticated;
 drop policy if exists "users undo own new progress" on public.progress_entries;
 create policy "users undo own new progress" on public.progress_entries for delete to authenticated
   using (user_id = auth.uid() and review_status = 'pending' and public.can_see(project) and synced_at > now() - interval '24 hours');
+
+-- 14. Tracking sheet template (24-Dec-2026) ----------------------------------------
+-- The team's own tracking workbook, filled by the app on download (app/js/trackexport.js). It holds rates and amounts, so it
+-- is kept in a private bucket: only reviewers and admins of the project can read, upload or replace it.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('tracking-sheets', 'tracking-sheets', false, 41943040, array['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+on conflict (id) do nothing;
+
+drop policy if exists "reviewers read tracking sheets" on storage.objects;
+create policy "reviewers read tracking sheets" on storage.objects for select to authenticated
+  using (bucket_id = 'tracking-sheets' and public.is_reviewer() and public.can_see((storage.foldername(name))[1]));
+drop policy if exists "reviewers upload tracking sheets" on storage.objects;
+create policy "reviewers upload tracking sheets" on storage.objects for insert to authenticated
+  with check (bucket_id = 'tracking-sheets' and public.is_reviewer() and public.can_see((storage.foldername(name))[1]));
+drop policy if exists "reviewers remove tracking sheets" on storage.objects;
+create policy "reviewers remove tracking sheets" on storage.objects for delete to authenticated
+  using (bucket_id = 'tracking-sheets' and public.is_reviewer() and public.can_see((storage.foldername(name))[1]));

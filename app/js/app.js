@@ -650,7 +650,7 @@ async function renderSettings() {
       <label class="check"><input type="checkbox" id="exChanged" checked> Only activities that differ from P6 (${fmtDate(state.dataDate)})</label>
       <button class="btn primary" id="exGo" type="button">Download P6 file</button>
       <div class="hint" id="exInfo"></div>
-      ${PID === 'mrj' ? '<div id="tsBox" style="margin-top:8px"></div>' : ''}
+      ${PID === 'mrj' ? '<div id="tsBox" style="display:grid;gap:10px;margin-top:8px"></div>' : ''}
       <h3 style="margin-top:8px">AutoCAD status drawing</h3>
       <div class="hint">One DXF file with ${PID === 'yanbu' ? '6 layouts: buildings substructure and superstructure, raceways, oily, storm and sewage networks' : '7 layouts: buildings substructure and superstructure, raceways, oily, chemical, storm and sea water networks'}, coloured by status. Uses the progress shown on this phone.</div>
       <button class="btn" id="cadGo" type="button">Download AutoCAD (DXF)</button>

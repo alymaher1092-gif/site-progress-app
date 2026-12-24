@@ -262,7 +262,7 @@ async function store(supa, file) {
 
 // ---------- Screen block, shared by the office page and the phone app ----------
 export const trackingHtml = () => `<h3>Tracking sheet</h3>
-  <div class="hint">Your own tracking sheet, with the same tabs, colours, formulas and charts, and the app's progress filled in. A newer site update replaces the sheet's value; a row the sheet already has ahead stays as it is.</div>
+  <div class="hint">Your own tracking sheet, with the same tabs, colours, formulas and charts, and the app's progress filled in. A newer site update replaces the sheet's value; a row the sheet already has ahead stays as it is. Uses the cut-off date and review choice of the P6 file.</div>
   <div class="hint" id="tsNow">Checking the stored sheet…</div>
   <button class="btn primary" id="tsGo" type="button" disabled>Download tracking sheet</button>
   <button class="btn" id="tsUp" type="button">Upload a newer sheet…</button>

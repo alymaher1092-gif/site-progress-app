@@ -489,3 +489,9 @@ body.office .sheet:has(.ddate) { max-width: 460px; }
 .updf { flex: 1 0 100%; } .chips.updf button { min-height: 44px; flex: 1 1 auto; padding: 7px 8px; }
 .mside { display: grid; gap: 14px; } .mdone summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; cursor: pointer; } .mdone summary .name { margin: 0; } .mdone summary .tag { flex: none; }
 .bulk-up .card.mdone { display: block; } .mdr { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-size: 14px; } .mdr .hint { display: block; }
+
+/* Inspection requests (IRs) */
+.tag.noir { background: #fbe3e6; color: var(--accent); }
+.tag.irq { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.irrow { margin-top: 4px; overflow-wrap: anywhere; } .irrow b { display: block; font-size: 13px; }
+@media (prefers-color-scheme: dark) { .tag.noir { background: #4a1d26; color: #ff8095; } }

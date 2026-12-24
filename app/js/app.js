@@ -14,6 +14,7 @@ import { openPhotoLabel } from './photolabel.js';
 import { loadPhotos, renderPhotoList } from './photolist.js';
 import { stepOf, workType, WORK_TYPES } from './steps.js';
 import { makeBackdate } from './backdate.js';
+import { makeIrs, irTag, irFacts, irColor, IR_COLORS } from './irs.js';
 import { satelliteKey, SAT_CREDIT } from './satellite.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -290,6 +291,19 @@ function netScope(acts) {
   for (const a of acts) for (const el of state.net.byAct.get(a.id) || []) seen.set(el.k, el);
   return [...seen.values()];
 }
+// A row of buttons wider than the screen: slide it so the chosen one shows.
+function showOn(row) {
+  const b = row?.querySelector('.on');
+  if (b && b.offsetLeft + b.offsetWidth > row.offsetLeft + row.clientWidth) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
+}
+// Completed work the IR log has nothing for. A network activity counts when one of its elements is complete without an IR.
+const irDone = c => c.pct >= 99.95; // a finish date alone (0% with a finish left over from a correction) is not enough
+function noIr(a, el = null, c = null) {
+  if (!state.irs) return false;
+  if (el) return state.irs.missing(a.id, el.k) && irDone(c || elState(el, a.id));
+  if (state.net?.byAct.has(a.id)) return state.net.byAct.get(a.id).some(e => noIr(a, e));
+  return state.irs.missing(a.id) && irDone(c || current(a));
+}
 // The status chip (Due now, Remaining, ...) also narrows every drop list.
 function chipOk(a, el = null) {
   const chip = state.f.chip;
@@ -299,6 +313,7 @@ function chipOk(a, el = null) {
   if (chip === 'due') return c.status !== 'C' && a.ps && a.ps <= todayISO();
   if (chip === 'rem') return c.status !== 'C';
   if (chip === 'behind') return !!blOf(a, c.pct)?.behind;
+  if (chip === 'noir') return noIr(a, el, c);
   return c.status === chip;
 }
 // Buildings / Raceways / Infra works, as on the site map: from the map outlines and networks an activity belongs to,
@@ -378,6 +393,14 @@ function options(values, selected, label) {
 }
 
 const blOf = (a, pct) => state.dash ? baselineOf(state.dash, a, asOf(), pct) : null;
+// Shown only where IRs are being looked at: the "Completed without IR" list and the IRs view of the map.
+function irCardTag(a, el, c) {
+  if (!state.irs || !irDone(c) && !(state.net?.byAct.has(a.id) && !el) || !(isIR() || state.tab === 'activities' && state.f.chip === 'noir')) return '';
+  const parts = !el && state.net?.byAct.get(a.id);
+  if (!parts) return irTag(state.irs.of(a.id, el?.k));
+  const n = parts.filter(e => noIr(a, e)).length;
+  return n ? `<span class="tag noir">${n} of ${parts.length} without IR</span>` : '';
+}
 function activityCard(a, el = null) {
   const c = el ? elState(el, a.id) : current(a);
   const bl = blOf(a, c.pct);
@@ -388,7 +411,7 @@ function activityCard(a, el = null) {
       <span>${esc(a.b || a.a)}</span>
       <span>${fmtDate(a.ps)} → ${fmtDate(a.pf)}</span>
       ${c.local ? '<span class="tag local">Not synced</span>' : ''}
-      ${bl?.slip > 0 ? `<span class="tag slip">+${bl.slip} d vs baseline</span>` : ''}${bl?.behind ? `<span class="tag over">${Math.round(bl.pl)}% planned</span>` : ''}
+      ${bl?.slip > 0 ? `<span class="tag slip">+${bl.slip} d vs baseline</span>` : ''}${bl?.behind ? `<span class="tag over">${Math.round(bl.pl)}% planned</span>` : ''}${irCardTag(a, el, c)}
     </div>
     <div class="pbar"><div class="bar"><i style="width:${Math.min(100, c.pct)}%"></i></div><b>${Math.round(c.pct)}%</b></div>
   </button>`;
@@ -402,7 +425,7 @@ function renderActivities() {
   const inArea = f.area ? pool.filter(a => a.a === f.area) : pool;
   const inBuilding = f.building ? inArea.filter(a => a.b === f.building) : inArea;
   const list = filtered();
-  const chips = [['due', 'Due now'], ['rem', 'Remaining'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['behind', 'Behind baseline'], ['mine', 'Updated by me'], ['all', 'All']];
+  const chips = [['due', 'Due now'], ['rem', 'Remaining'], ['A', 'In progress'], ['N', 'Not started'], ['C', 'Completed'], ['behind', 'Behind baseline'], ...(state.irs || f.chip === 'noir' ? [['noir', 'Completed without IR']] : []), ['mine', 'Updated by me'], ['all', 'All']];
   const nf = netFilterSets();
   const isRw = nf && nf.types.every(t => t === 'Manholes' || t === 'Duct banks');
   const el = f.el ? state.net.byKey.get(f.el) : null;
@@ -441,6 +464,7 @@ function renderActivities() {
   bindElCards($('#view'));
   let tmr; $('#q').oninput = e => { clearTimeout(tmr); tmr = setTimeout(() => { f.q = e.target.value; state.limit = PAGE; saveFilters(); render(); $('#q').focus(); const v = $('#q').value; $('#q').setSelectionRange(v.length, v.length); }, 250); };
   $('#view').querySelectorAll('[data-chip]').forEach(b => b.onclick = () => set('chip', b.dataset.chip));
+  showOn($('#view .chips'));
   $('#more')?.addEventListener('click', () => { state.limit += PAGE; render(); });
   $('#vFind')?.addEventListener('click', e => voiceFind(e.currentTarget));
   $('.fpanel')?.addEventListener('toggle', e => { state.fOpen = e.target.open; });
@@ -1235,6 +1259,7 @@ function openActivity(id, elId = null) {
           return `<dt>Planned</dt><dd>${fmtDate(bl.bs)} → ${fmtDate(bl.bf)}${bl.slip > 0 ? ` <span class="tag slip">finish +${bl.slip} d</span>` : bl.slip < 0 ? ` <span class="tag C">${-bl.slip} d early</span>` : ''}</dd>
           <dt>${asOf() === todayISO() ? 'Planned today' : 'Planned to date'}</dt><dd>${Math.round(bl.pl)}% planned by ${asOf() === todayISO() ? 'today' : fmtDate(asOf())}${bl.behind ? ` <span class="tag over">${Math.round(bl.pl - c.pct)} pts behind</span>` : ''}</dd>
           ${bl.mp ? `<dt>Manpower</dt><dd>${bl.mp} ${bl.mp === 1 ? 'person' : 'people'} per day on average <span class="hint">(baseline labour hours ÷ duration)</span></dd>` : ''}`; })()}
+        ${state.irs ? irFacts(state.irs.of(a.id, el?.k), irDone(c), state.irs.log, { esc, fmtDate }) : ''}
         <dt>Now</dt><dd><span class="tag ${c.status}">${STATUS[c.status]} · ${Math.round(c.pct)}%</span>
           <span class="hint">${c.source === 'P6' ? 'from P6 ' + fmtDate(state.dataDate) : c.source === 'tracking sheet' ? 'from tracking sheet ' + fmtDate(state.net.dataDate) : 'updated ' + fmtTime(c.at) + ' by ' + esc(c.source)}</span></dd>
         ${el ? `<dt>Network</dt><dd>${esc(el.net)} · ${esc(el.g)}</dd>` : ''}
@@ -1360,7 +1385,7 @@ function elCard(el, actId) {
   return `<button class="card" type="button" data-elact="${esc(el.k)}" data-act="${esc(actId)}">
     <div class="name">${esc(el.n)}</div>
     <div class="meta"><span class="tag ${s.status}">${STATUS[s.status]} · ${Math.round(s.pct)}%</span><span>${esc(el.t)}</span>
-      ${s.local ? '<span class="tag local">Not synced</span>' : ''}${!el.p && !el.l ? '<span>not on map</span>' : el.ax ? '<span>approx. on map</span>' : ''}</div>
+      ${noIr({ id: actId }, el, s) ? '<span class="tag noir">No IR found</span>' : ''}${s.local ? '<span class="tag local">Not synced</span>' : ''}${!el.p && !el.l ? '<span>not on map</span>' : el.ax ? '<span>approx. on map</span>' : ''}</div>
     <div class="bar"><i style="width:${Math.min(100, s.pct)}%"></i></div></button>`;
 }
 function bindElCards(sheet) {
@@ -1428,6 +1453,7 @@ function openNetElement(el, at = null) {
       <div class="hint">${esc(el.t)} · ${esc(el.net)} · ${esc(el.g)}${el.z && !piece ? ' · whole zone shown: its pipes and chambers on that side of the HRSG' : el.ax ? ' · position approximate' : el.m ? ' · no label on the drawing, placed by matching its length and type' : ''}${el.n0 ? ` · tracking sheet: ${esc(el.n0)}` : ''}${el.dn ? ` · <b>the drawing names it ${esc(el.dn)}</b>` : ''}${el.df ? ` · the drawing shows this name ${el.df} m away` : ''}. ${acts.length} remaining of ${all.length} activities${(() => { const p = netElProgress(el); return p == null ? '' : ` · ${Math.round(p)}% done overall`; })()}.</div>${(t => t && `<div class="hint">${t}</div>`)(outNote(o => netElProgress(el, o)))}</div>
     <button class="close" type="button" aria-label="Close">×</button></div>
     <div class="body">${PHOTO_BTN}${roundHtml({ el })}${acts.length ? `<div class="ebulk"><button type="button" class="btn primary block" id="eBulk">✎ Update all activities (${acts.length})</button>${state.bulk?.get(el.k)?.rows.size ? '<div class="hint">You have changes here that are not saved yet.</div>' : ''}</div>` : ''}
+      ${isIR() ? irGapList(all, el) : ''}
       <div class="list">${acts.length ? '' : '<div class="empty">Everything for this element is complete.</div>'}${acts.map(a => {
       const s = elState(el, a.id);
       return `<button class="card" type="button" data-elact="${esc(el.k)}" data-act="${esc(a.id)}">
@@ -1497,6 +1523,11 @@ function laColorIds(ids) {
   return p >= 99.9 ? LA_COLORS[3][0] : p > 0 ? LA_COLORS[2][0] : LA_COLORS[1][0];
 }
 const isLA = () => state.tab === 'map' && (state.mapMode === 'la');
+// IRs mode: completed work against the IR log.
+const isIR = () => state.tab === 'map' && state.mapMode === 'ir' && !!state.irs;
+const irListEl = el => el.a.filter(x => state.byId.has(x[0]) && irDone(elState(el, x[0]))).map(x => state.irs.of(x[0], el.k));
+const irList = ids => ids.map(id => state.byId.get(id)).filter(Boolean).flatMap(a => state.net.byAct.has(a.id)
+  ? state.net.byAct.get(a.id).filter(el => irDone(elState(el, a.id))).map(el => state.irs.of(a.id, el.k)) : irDone(current(a)) ? [state.irs.of(a.id)] : []);
 // Weekly round mode: covered this week or not; "only left" fades what is covered.
 const isWk = () => state.tab === 'map' && state.mapMode === 'wk';
 const WK_COLORS = [['#d9534f', 'Not checked yet'], ['#2e9e5b', '✓ Covered this week'], ['#dfe3e9', 'Nothing due this week']];
@@ -1525,8 +1556,8 @@ function drawRound() { // ticks on the map, and the bar with the count
   state.mapView.marks(marks);
   drawOutBar();
 }
-const colorFor = b => isWk() ? wkColor({ b }) : isLA() ? laColorIds(b.ids) : colorOf(o => buildingProgress(b, o));
-const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); if (isWk()) return wkColor(el ? { el } : { b, s }); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorOf(o => netElProgress(el, o))) : colorFor(asPart(b, s)); };
+const colorFor = b => isIR() ? irColor(irList(b.ids)) : isWk() ? wkColor({ b }) : isLA() ? laColorIds(b.ids) : colorOf(o => buildingProgress(b, o));
+const colorForShape = (b, s) => { const el = state.net.byKey.get(s.el); if (isIR() && el) return irColor(irListEl(el)); if (isWk()) return wkColor(el ? { el } : { b, s }); return el ? (isLA() ? laColorIds(el.a.map(x => x[0])) : colorOf(o => netElProgress(el, o))) : colorFor(asPart(b, s)); };
 
 // ---------- Status without some activities ----------
 // state.mapOut holds the work steps (steps.js) left out when the map works out a status, so that a manhole missing only
@@ -1586,12 +1617,26 @@ function drawOutBar() {
     $('#wkLeft').onclick = () => { state.onlyLeft = !state.onlyLeft; state.mapView?.redraw(); drawRound(); };
     return;
   }
+  if (isIR()) {
+    const { area, building } = mapAreaFilter(state.mapArea), kind = state.mapKind;
+    const n = state.activities.filter(a => (!area || a.a === area) && (!building || a.b === building)).reduce((t, a) => t + irGaps(a, kind), 0);
+    bar.hidden = !!state.calib;
+    bar.innerHTML = `<button type="button" id="irOpen"><b>${n.toLocaleString()} completed item${n === 1 ? '' : 's'} without IR</b> · List</button>`;
+    $('#irOpen').onclick = () => { if ($('#sheet').open) $('#sheet').close(); mapToFilters(); state.f.chip = 'noir'; saveFilters(); keepMapView(); state.tab = 'activities'; render(); window.scrollTo(0, 0); };
+    return;
+  }
   const out = mapOut(), names = out ? outNames(out) : [];
   bar.hidden = isLA() || !!state.calib;
   bar.innerHTML = `<button type="button" id="outOpen" class="${out ? 'on' : ''}">${out ? `Without ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` + ${names.length - 2}` : ''} · ${moreText(moreComplete(out))}` : 'Status without…'}</button>${out ? '<button type="button" id="outClear" aria-label="Count all activities again">×</button>' : ''}`;
   $('#outOpen').onclick = openMapOut;
   $('#outClear')?.addEventListener('click', () => setMapOut(new Set()));
   const lg = $('#outLegend'); if (lg) lg.hidden = !out;
+}
+// How many completed items of an activity have no IR (its elements, or itself), for the works chosen on the map.
+function irGaps(a, kind) {
+  const els = state.net.byAct.get(a.id);
+  if (els) return els.filter(e => (!kind || e.kind === kind) && noIr(a, e)).length;
+  return kindOk(a) && noIr(a) ? 1 : 0;
 }
 function setMapOut(out) { state.mapOut = out; state.mapView?.redraw(); drawOutBar(); }
 function openMapOut() {
@@ -1628,7 +1673,7 @@ function openMapOut() {
 }
 // The same figure on a structure opened from the map, so that its colour is explained.
 function outNote(progress) {
-  const out = state.tab === 'map' && !isLA() && mapOut();
+  const out = state.tab === 'map' && !isLA() && !isIR() && mapOut();
   if (!out) return '';
   const p = progress(out);
   return `<b>${p == null ? 'Only has activities left out' : `${p >= 99.9 ? 'Complete' : Math.floor(p) + '%'}`}</b>${p == null ? '' : ' without'}: ${esc(outNames(out).join(', '))}`;
@@ -1656,13 +1701,13 @@ async function renderMap() {
   if (!L) { $('#view').innerHTML = `<div class="empty">The ${esc(PROJECT.name)} site map is not added yet. It will appear here once the coordination drawing is linked to the schedule. Use the Activities tab meanwhile.</div>`; return; }
   const area = L.areas.find(x => x.name === state.mapArea);
   $('#view').innerHTML = `<div class="map-wrap ${isLA() ? 'la' : ''}" id="mapWrap">
-    <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')], ['wk', 'Weekly round']].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="map-areas map-mode" id="mapMode">${[['', 'Site progress'], ['la', esc(state.dash?.lookahead?.name?.replace(/^\w+\s*-\s*/, '') || 'Lookahead') + ' · ' + (state.dash?.lookahead?.month ? new Date(state.dash.lookahead.month + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' }) : '')], ['wk', 'Weekly round'], ...(state.irs ? [['ir', 'IRs']] : [])].map(([k, l]) => `<button type="button" data-mode="${k}" class="${(state.mapMode || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="map-areas" id="mapAreas">${['Overall', ...L.areas.filter(x => !x.plan).map(x => x.name)].map(n => `<button type="button" data-area="${esc(n)}" class="${(state.mapArea || 'Overall') === n ? 'on' : ''}">${esc(n === 'HV' ? 'High Voltage' : n)}</button>`).join('')}</div>
     <div class="map-areas map-kinds" id="mapKinds">${KINDS.filter(([k]) => !k || L.buildings.some(b => b.kind === k) || state.net.elements.some(e => e.kind === k)).map(([k, l]) => `<button type="button" data-kind="${k}" class="${(state.mapKind || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="map-areas map-out" id="mapOut"></div>
     <div id="mapHost" style="position:absolute;inset:0"></div>
     <div class="map-banner" id="mapBanner" hidden></div>
-    <div class="map-legend">${isWk() ? WK_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + `<div id="outLegend" hidden><i style="background:${OUT_COLOR}"></i>Only left-out work</div>`}</div>
+    <div class="map-legend">${isIR() ? IR_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : isWk() ? WK_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : isLA() ? `<div><b>${esc(state.dash?.lookahead?.name || 'Lookahead')}</b></div>` + LA_COLORS.map(([c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') : PROGRESS_COLORS.map(([, c, l]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + `<div id="outLegend" hidden><i style="background:${OUT_COLOR}"></i>Only left-out work</div>`}</div>
     <div class="map-credit" id="mapCredit" hidden>${esc(SAT_CREDIT)}</div>
     <div class="map-pick" id="mapPick" hidden></div>
     <div class="map-tools"><button class="me-note" id="meNote" type="button" hidden></button><button class="btn" id="pickBtn" type="button">Select several</button>${satelliteKey() ? '<button class="btn" id="satBtn" type="button" aria-pressed="false">Satellite</button>' : ''}<button class="btn primary" id="nearMe" type="button">📍 Near me</button></div>
@@ -1673,7 +1718,7 @@ async function renderMap() {
     bounds: [L.bounds[0], Math.min(L.bounds[1], ...L.areas.map(x => x.bounds[1])), L.bounds[2], Math.max(L.bounds[3], ...L.areas.map(x => x.bounds[3]))],
     buildings: L.buildings, areas: L.areas, lines: L.lines, colorFor, colorForShape, dnames: state.dnames,
     start: state.mapView0 || (area ? area.bounds : L.bounds),
-    network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => isWk() ? wkColor({ el }) : colorOf(o => netElProgress(el, o)),
+    network: state.net.elements.filter(e => (e.p || e.l) && !e.hide && !state.drawnEls.has(e.k)), colorForNet: el => isIR() ? irColor(irListEl(el)) : isWk() ? wkColor({ el }) : colorOf(o => netElProgress(el, o)),
     onTapNet: (el, x, y) => state.multi ? pickStructure({ el }) : openNetElement(el, x == null ? null : [x, y]),
     onTapShape: (b, s) => { if (state.multi) return pickStructure(s.el && state.net.byKey.has(s.el) ? { el: state.net.byKey.get(s.el) } : { b, s }); state.mapView.highlight(b.id, s.el || s.ids ? b.shapes.indexOf(s) : null); s.el && state.net.byKey.has(s.el) ? openNetElement(state.net.byKey.get(s.el)) : openBuilding(asPart(b, s), s); },
     onTapPoint: (x, y) => state.calib?.onTap?.(x, y),
@@ -1707,6 +1752,7 @@ async function renderMap() {
     $('#satBtn').onclick = () => { const on = !satOn(); try { localStorage.setItem(lsKey('satellite'), on ? '1' : ''); } catch { /* private mode */ } state.satOn = on; applySatellite(true); };
     applySatellite(false);
   }
+  showOn($('#mapMode'));
   $('#mapMode').querySelectorAll('[data-mode]').forEach(btn => btn.onclick = async () => {
     if (btn.dataset.mode === 'la' && !state.dash) { try { await loadDashData(); } catch { return toast('The lookahead is not loaded yet. Try again online.'); } }
     state.mapMode = btn.dataset.mode; keepMapView(); renderMap();
@@ -1722,6 +1768,14 @@ function groupItems(acts) {
   return [...els].filter(el => bulkActs(pickActs({ el }), el).length).sort((x, y) => natural(x.n, y.n));
 }
 // Tapping a building lists the work still to do there (in progress or not started).
+// IRs view: the completed activities without an IR (or with one to check), above the remaining ones.
+function irGapList(acts, el = null) {
+  const done = acts.filter(a => irDone(el ? elState(el, a.id) : current(a)) || !el && state.net.byAct.has(a.id));
+  const isNet = a => !el && state.net.byAct.has(a.id);
+  const gap = done.filter(a => noIr(a, el)), rest = done.filter(a => !isNet(a) && ['check', 'open'].includes(state.irs.of(a.id, el?.k)?.state));
+  const part = (t, l) => l.length ? `<b style="font-size:15px">${t} (${l.length})</b><div class="list">${l.map(a => activityCard(a, el)).join('')}</div>` : '';
+  return (part('Completed without IR', gap) + part('IR not closed or to check', rest) || '<div class="hint">No completed activity here is without an IR.</div>') + `<div class="hint">IR log up to ${fmtDate(state.irs.log)}. Steps the log never covers (curing, scaffolding, polyethylene...) are left out.</div>`;
+}
 function openBuilding(b, at = null) { // at: the outline that was tapped
   const acts = b.ids.map(id => state.byId.get(id)).filter(Boolean);
   const cur = new Map(acts.map(a => [a.id, current(a)]));
@@ -1762,6 +1816,7 @@ function openBuilding(b, at = null) { // at: the outline that was tapped
         <div class="langs">${[['en-US', 'EN'], ['ar-SA', 'عربي']].map(([k, l]) => `<button type="button" data-lang="${k}" class="${voiceLang() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="hint" style="grid-column:1/-1">${voiceLang() === 'ar-SA' ? 'مثال: «الحفر خلص امبارح والنظافة خمسين في المية»' : 'e.g. “Excavation finished yesterday, blinding 50 percent, formwork started today”'}. ${voiceLang() === 'ar-SA' ? 'سجّل حتى ٥ دقائق للمبنى كله ثم اضغط تم.' : 'Record up to 5 minutes for the whole building, then tap Done.'} You will see what will change before anything is saved.</div></div>` : ''}
       <div class="vnotes" id="vNotes"></div>
+      ${isIR() ? irGapList(acts) : ''}
       ${isLA() ? laListHtml(acts) : `<b style="font-size:15px">Remaining activities (${left.length})</b>
       <div class="list">${left.map(a => activityCard(a)).join('') || `<div class="empty">${acts.length ? 'Everything here is complete.' : 'No P6 activities are linked to this building.'}</div>`}</div>`}</div>`;
   $('.close', sheet).onclick = () => sheet.close();
@@ -2514,6 +2569,7 @@ async function boot() {
   const res = await fetch(dataUrl('activities.json'));
   const data = await res.json();
   state.activities = data.activities; state.dataDate = data.dataDate; state.wbsPath = data.wbsPath || {};
+  fetch(dataUrl('irs.json')).then(r => r.ok ? r.json() : null).then(d => { if (d?.items) { state.irs = makeIrs(d); if (state.tab === 'activities' || state.tab === 'map' && !state.multi) { keepMapView(); render(); } } }).catch(() => {}); // Mourjan only
   fetch(dataUrl('shopdrawings.json')).then(r => r.ok ? r.json() : null).then(d => { state.sd = d; }).catch(() => {});
   state.byId = new Map(state.activities.map(a => [a.id, a]));
   const net = await (await fetch(dataUrl('network.json'))).json();

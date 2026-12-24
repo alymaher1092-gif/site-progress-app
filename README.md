@@ -229,3 +229,18 @@ While the site map is open the phone's position is followed and drawn as a blue 
 **Update all activities** has a filter at the top: **Remaining** (opens first), **Completed** and **All**, each with its count.
 Tap a completed activity to correct its % or dates. Changes made under one filter stay when switching, and Save takes them all.
 For several structures or a network group, **Completed** lists each finished step with its structures and dates, to read only.
+
+## Completed work without IRs (24-Dec-2026)
+
+`tools/ir_log.py` reads the civil IR log workbook and matches every inspection request to an activity, or to an activity on one manhole,
+duct bank, chamber or pipe, and writes `app/data/irs.json` (Mourjan only). Run it again with each new log, and after a schedule,
+layout or tracking sheet rebuild, then bump `app/sw.js`:
+
+    python3 tools/ir_log.py "<10 Inspection Request log Civil Scope.xlsx>" [--dump out.json]
+
+- A match needs the same area, structure and work step. An uncertain one is `check` and is never shown as missing.
+- Steps the log never has IRs for (curing, formwork removal, scaffolding, epoxy paint, embedded parts in manholes, bedding of pits...)
+  are left out. A closed release IR also counts for concrete pouring. The rules are in `STEPS` and the comments of the tool.
+- The file holds IR numbers, types, dates and status only: no descriptions and no names, because the app's data files are public.
+- In the app (`app/js/irs.js`): chip **Completed without IR** in Activities, **IRs** on the site map, the missing ones in a structure's
+  sheet, and the IRs found in the activity details. Whether work is complete always comes from the live progress.

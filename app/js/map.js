@@ -176,6 +176,13 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
       ...(dnames.c || []).map(([x, y, n]) => `<text x="${(x - X0).toFixed(2)}" y="${(Y1 - y + 1.25).toFixed(2)}" text-anchor="middle" class="map-dname">${n.replace(/[<&>]/g, '')}</text>`),
       ...(dnames.p || []).map(([x, y, a, n]) => `<text transform="translate(${(x - X0).toFixed(2)} ${(Y1 - y).toFixed(2)}) rotate(${-a})" y="-.35" text-anchor="middle" class="map-dname p">${n.replace(/[<&>]/g, '')}</text>`)].join('') : ''}</g><g id="marks"></g><g id="me"></g><g id="pins"></g>`;
   container.appendChild(svg);
+  // When the user's position is outside the part of the map on screen, an arrow at the edge points to it.
+  const meArrow = document.createElement('button');
+  meArrow.type = 'button'; meArrow.className = 'me-arrow'; meArrow.hidden = true;
+  meArrow.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 17-7-4-7 4z"/></svg><span></span>';
+  meArrow.onclick = () => { if (me) view.centerOn(me.x, me.y, Math.min(vb.w, 150)); };
+  container.appendChild(meArrow);
+  let me = null; // {x, y} on the plant grid
   const gDn = svg.querySelector('#dnames'), gMk = svg.querySelector('#marks');
   const gNet = svg.querySelector('#net'), gEls = svg.querySelector('#els'), gLab = svg.querySelector('#labels'), gMe = svg.querySelector('#me'), gPins = svg.querySelector('#pins');
 
@@ -199,8 +206,27 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     gMk.classList.toggle('nob', px > 0.6); gMk.classList.toggle('non', px > 0.3); // ticks only where there is room for them
     gNet.style.display = px < 0.9 ? '' : 'none';
     gDn.style.display = px < 0.06 ? '' : 'none'; // drawing names of chambers and pipes when zoomed right in
+    placeMe(r, px);
     if (px !== namesPx) { namesPx = px; gDn.setAttribute('font-size', textSize(px, DNAME) * px); drawNames(); }
   };
+
+  function placeMe(r, px) {
+    if (!me) { meArrow.hidden = true; return; }
+    gMe.querySelector('.me-dot').setAttribute('r', 8 * px); // same size on screen at every zoom
+    const sx = (me.x - X0 - vb.x) / px, sY = (sy(me.y) - vb.y) / px;
+    meArrow.hidden = sx >= 0 && sx <= r.width && sY >= 0 && sY <= r.height;
+    if (meArrow.hidden) return;
+    // on the line from the middle of the screen to the position, clear of the buttons at the top and bottom
+    const x0 = 44, x1 = r.width - 44, y0 = Math.min(180, r.height * 0.35), y1 = r.height - Math.min(200, r.height * 0.35);
+    const cx = r.width / 2, cy = (y0 + y1) / 2, dx = sx - cx, dy = sY - cy;
+    const k = Math.min(1, dx ? (dx > 0 ? x1 - cx : cx - x0) / Math.abs(dx) : 1, dy ? (y1 - y0) / 2 / Math.abs(dy) : 1);
+    meArrow.style.left = cx + dx * k + 'px'; meArrow.style.top = cy + dy * k + 'px';
+    meArrow.firstChild.style.transform = `rotate(${Math.atan2(dx, -dy) * 180 / Math.PI}deg)`;
+    const m = Math.hypot(me.x - X0 - vb.x - vb.w / 2, sy(me.y) - vb.y - vb.h / 2); // from the middle of the map on screen
+    const d = m < 995 ? Math.round(m / 5) * 5 + ' m' : (m / 1000).toFixed(1) + ' km';
+    meArrow.lastChild.textContent = d;
+    meArrow.setAttribute('aria-label', `Your location is ${d} away. Show it.`);
+  }
 
   // Building names, laid out again for each zoom level
   let namesPx = 0, names = [];
@@ -337,15 +363,19 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
   new ResizeObserver(apply).observe(container);
   apply();
 
-  return {
+  const view = {
     redraw() { drawElements(); drawNetwork(); drawPicked(); },
     marks(list) { // ticks of the weekly round: [{ x, y, k: works, net }]
       gMk.innerHTML = list.map(m => `<g data-k="${m.k || 'b'}" class="${m.net ? 'mn' : 'mb'}" transform="translate(${(m.x - X0).toFixed(2)} ${sy(m.y).toFixed(2)})"><g class="mk"><circle r="8"/><path d="M-3.6 .2-1.1 2.8 3.8-2.6"/></g></g>`).join('');
     },
     select(keys) { picked = new Set(keys); drawPicked(); },
-    showMe(x, y, acc) {
-      gMe.innerHTML = x == null ? '' : `<circle cx="${x - X0}" cy="${sy(y)}" r="${Math.max(acc, 1)}" class="me-acc"/>
-        <circle cx="${x - X0}" cy="${sy(y)}" r="${Math.max(vb.w / 90, 0.6)}" class="me-dot"/>`;
+    // old: the last known position, drawn grey
+    showMe(x, y, acc, old = false) {
+      me = x == null ? null : { x, y };
+      gMe.innerHTML = !me ? '' : `<circle cx="${x - X0}" cy="${sy(y)}" r="${Math.max(acc, 1)}" class="me-acc"/><circle cx="${x - X0}" cy="${sy(y)}" class="me-dot"/>`;
+      gMe.classList.toggle('old', old); meArrow.classList.toggle('old', old);
+      const r = container.getBoundingClientRect();
+      if (r.width) placeMe(r, vb.w / r.width);
     },
     centerOn(x, y, width = 80) { const r = container.getBoundingClientRect(); vb = { x: x - X0 - width / 2, y: sy(y) - (width * r.height / r.width) / 2, w: width, h: width * r.height / r.width }; apply(); },
     fit(bb) { vb = { x: bb[0] - X0, y: sy(bb[3]), w: bb[2] - bb[0], h: bb[3] - bb[1] }; fitTo = { w: vb.w, h: vb.h }; apply(); },
@@ -360,4 +390,5 @@ export function createMapView(container, { bounds, buildings, areas = [], lines 
     show(kind) { if (kind) svg.dataset.show = kind; else delete svg.dataset.show; drawNames(); },
     highlight(id, si) { highlightB(id, si); if (id == null) hlNet(null); },
   };
+  return view;
 }

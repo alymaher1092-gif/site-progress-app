@@ -208,6 +208,12 @@ It also sets the planned % on activities. Exports, due lists and overdue concern
   its actual start to its actual finish, or to the day the % was recorded while it is open (`piece`). Checked against the P6 data
   held at 26-Nov and 3-Dec (activities outside the networks): within about 1 point.
 
+## My location on the map (24-Dec-2026)
+While the site map is open the phone's position is followed and drawn as a blue dot (`app/js/mylocation.js`, `trackMe` / `drawMe` in
+`app/js/app.js`). It stops when another tab or app is opened, to save battery, and needs the project's GPS calibration.
+- Outside the part of the map on screen: an arrow at the edge with the distance; a tap goes there. The map never moves by itself.
+- Grey dot: last known position, no GPS at the moment. A note above the map buttons says so, or that location is off, weak or far away.
+
 ## Easier updates (24-Dec-2026)
 
 - **Upload after every save** (`push` in `app/js/app.js`): when there is internet, what was saved uploads at once, quietly. A failed upload is tried again within a minute, when the signal returns and when the app is opened. The team's progress still downloads once a day or with Sync now.

@@ -245,3 +245,17 @@ layout or tracking sheet rebuild, then bump `app/sw.js`:
 - In the app (`app/js/irs.js`): chip **Completed without IR** in Activities, **IRs** on the site map, the missing ones in a structure's
   sheet, and the IRs found in the activity details. Not counted (Aly, 24-Dec): backfilling of buildings and raceways,
   and excavation of the Gas Turbine and HRSG buildings (`irLeftOut` in `app/js/app.js`). Whether work is complete always comes from the live progress.
+
+## Tracking sheet export (24-Dec-2026)
+
+Export > **Download tracking sheet** (office page and phone Settings, reviewers, Mourjan only) gives the team's own workbook
+("Tracking sheet almourjan Civil") back with the app's progress filled in: `app/js/trackexport.js`. The workbook is **not in this
+repository** (it holds rates and amounts): a reviewer uploads it on the same screen, it is kept in the private Supabase bucket
+`tracking-sheets` (`supabase/schema.sql` section 14), and a newer sheet can be uploaded at any time without a rebuild.
+
+- Tabs are found by their column titles: Buildings ("Activity ID_DIV", "Actual%"), R.Activity Tracker, Element Activities, Sumps.
+  Only Actual Start, Actual Finish, % and the Buildings "Daily Activity date" are written, in the workbook's XML, so
+  slicers, charts and formulas stay. Filters are cleared so filled rows are visible. Excel recalculates on opening.
+- A site update older than the sheet's last save counts only where it is ahead of the sheet; a newer one always counts.
+- HRSG Oily / Storm zone rows get the average of the zone's pipes / chambers.
+- The Excel import reads this workbook too. In Buildings a row whose dates differ from P6 but whose % does not is no change.

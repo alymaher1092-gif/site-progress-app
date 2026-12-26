@@ -1,5 +1,5 @@
 // Keeps the app and the activity list available with no signal on site.
-const VERSION = 'v59';
+const VERSION = 'v60';
 const SHELL = [
   './', 'index.html', 'styles.css', 'config.js', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/sync.js', 'js/photos.js', 'js/photolabel.js', 'js/photolist.js', 'js/map.js', 'js/mylocation.js', 'js/satellite.js', 'js/steps.js', 'js/round.js', 'js/irs.js', 'js/confirm.js', 'js/backdate.js', 'js/p6export.js', 'js/trackexport.js', 'js/dashboard.js', 'js/datadate.js', 'js/voice.js', 'js/voicenote.js', 'js/project.js', 'js/cadexport.js', 'js/p6import.js', 'data/yanbu/activities.json', 'data/yanbu/network.json', 'data/yanbu/dashboard.json', 'data/yanbu/layout.json', 'data/yanbu/dxf-names.json', 'data/yanbu/plans/site.svg', 'data/links.json', 'data/irs.json', 'data/yanbu/links.json', 'data/layout.json', 'data/network.json', 'data/dashboard.json', 'data/dxf-names.json',

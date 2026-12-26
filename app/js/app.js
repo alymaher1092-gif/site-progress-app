@@ -298,10 +298,9 @@ function showOn(row) {
 }
 // Completed work the IR log has nothing for. A network activity counts when one of its elements is complete without an IR.
 const irDone = c => c.pct >= 99.95; // a finish date alone (0% with a finish left over from a correction) is not enough
-// Work whose IRs are not counted (Aly, 24-Dec): backfilling of buildings and raceways, and excavation of the Gas Turbine and HRSG buildings.
-const IR_NO_EXC = /^(Gas Turbine and Generator|Heat Recovery Steam Generator)$/i; // P6 building
+// Work whose IRs are not counted (Aly, 24 and 26-Dec): backfilling of buildings and raceways, and excavation of buildings.
 const irLeftOut = (a, el, ir) => ir?.step === 'Backfilling' ? (el ? /^Raceways/i.test(el.net) : !kindsOf(a).has('i'))
-  : ir?.step === 'Excavation' && !el && IR_NO_EXC.test(a.b);
+  : ir?.step === 'Excavation' && !el && kindsOf(a).has('b');
 function irFor(a, el = null) { // the IR result that counts for the filter and the map colours
   const ir = state.irs.of(a.id, el?.k);
   return irLeftOut(a, el, ir) ? null : ir;
@@ -1793,7 +1792,7 @@ function irGapList(acts, el = null) {
   const isNet = a => !el && state.net.byAct.has(a.id);
   const gap = done.filter(a => noIr(a, el)), rest = done.filter(a => !isNet(a) && ['check', 'open'].includes(irFor(a, el)?.state));
   const part = (t, l) => l.length ? `<b style="font-size:15px">${t} (${l.length})</b><div class="list">${l.map(a => activityCard(a, el)).join('')}</div>` : '';
-  return (part('Completed without IR', gap) + part('IR not closed or to check', rest) || '<div class="hint">No completed activity here is without an IR.</div>') + `<div class="hint">IR log up to ${fmtDate(state.irs.log)}. Steps the log never covers (curing, scaffolding, polyethylene...) are left out, and so are backfilling of buildings and raceways and excavation of the Gas Turbine and HRSG buildings.</div>`;
+  return (part('Completed without IR', gap) + part('IR not closed or to check', rest) || '<div class="hint">No completed activity here is without an IR.</div>') + `<div class="hint">IR log up to ${fmtDate(state.irs.log)}. Steps the log never covers (curing, scaffolding, polyethylene...) are left out, and so are backfilling of buildings and raceways and excavation of buildings.</div>`;
 }
 function openBuilding(b, at = null) { // at: the outline that was tapped
   const acts = b.ids.map(id => state.byId.get(id)).filter(Boolean);

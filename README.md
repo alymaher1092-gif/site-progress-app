@@ -243,8 +243,8 @@ layout or tracking sheet rebuild, then bump `app/sw.js`:
   are left out. A closed release IR also counts for concrete pouring. The rules are in `STEPS` and the comments of the tool.
 - The file holds IR numbers, types, dates and status only: no descriptions and no names, because the app's data files are public.
 - In the app (`app/js/irs.js`): chip **Completed without IR** in Activities, **IRs** on the site map, the missing ones in a structure's
-  sheet, and the IRs found in the activity details. Not counted (Aly, 24-Dec): backfilling of buildings and raceways,
-  and excavation of the Gas Turbine and HRSG buildings (`irLeftOut` in `app/js/app.js`). Whether work is complete always comes from the live progress.
+  sheet, and the IRs found in the activity details. Not counted (Aly, 24 and 26-Dec): backfilling of buildings and
+  raceways, and excavation of buildings (`irLeftOut` in `app/js/app.js`). Whether work is complete always comes from the live progress.
 
 ## Tracking sheet export (24-Dec-2026)
 
